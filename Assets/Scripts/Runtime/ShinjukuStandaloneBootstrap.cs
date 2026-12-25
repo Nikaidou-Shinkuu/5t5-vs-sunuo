@@ -1,0 +1,558 @@
+// Standalone bootstrap for 《咒术回战：新宿决战》 independent game build.
+// Renders the new 16:9 key art Title Screen with spinning golden Mahoraga wheel,
+// preserves 100% of the original Shinjuku battle / pause / defeat / victory UI,
+// and provides standalone Settings (Quality / Display / Audio / Mouse Sensitivity).
+using System;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+#if UNITY_POST_PROCESSING_STACK_V2
+using UnityEngine.Rendering.PostProcessing;
+#endif
+using WarGod.Core;
+
+namespace WarGod.Runtime
+{
+    public class ShinjukuStandaloneBootstrap : MonoBehaviour
+    {
+        private Camera _cam;
+        private Light _dirLight, _fillLight;
+        private AudioManager _audio;
+        private VfxManager _vfx;
+        private KeybindManager _keybinds;
+        private ShinjukuController _shinjuku;
+
+        private Canvas _canvas;
+        private Font _uiFont;
+        private GameObject _titlePanel, _settingsModal;
+        private RectTransform _titleWheelRt;
+        private Slider _slMaster, _slBgm, _slSfx, _slSens;
+        private Text _sensLbl, _invXLbl, _invYLbl;
+        private readonly Image[] _qBtns = new Image[4];
+        private readonly Image[] _dBtns = new Image[3];
+        private string _qualityId = "high";
+        private int _displayMode; // 0 = FullScreenWindow, 1 = ExclusiveFullScreen, 2 = Windowed 1280x720
+
+        private string _captureTitlePath;
+        private float _captureTimer = -1f;
+        private bool _captureDone;
+
+#if UNITY_POST_PROCESSING_STACK_V2
+        public PostProcessResources postProcessResources;
+        private PostProcessLayer _ppLayer;
+        private PostProcessVolume _ppVol;
+        private Bloom _bloom;
+#endif
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        private static void AutoCreate()
+        {
+            if (FindObjectOfType<ShinjukuStandaloneBootstrap>() == null)
+            {
+                GameObject go = new GameObject("ShinjukuStandaloneBootstrap");
+                go.AddComponent<ShinjukuStandaloneBootstrap>();
+            }
+        }
+
+        private void Awake()
+        {
+            Application.targetFrameRate = 144;
+            _qualityId = PlayerPrefs.GetString("jjk_quality", "high");
+            _displayMode = Mathf.Clamp(PlayerPrefs.GetInt("jjk_display_mode", 0), 0, 2);
+
+            bool cliFullscreenOverride = false;
+            string[] cliArgs = Environment.GetCommandLineArgs();
+            for (int i = 0; i < cliArgs.Length; i++)
+            {
+                if (string.Equals(cliArgs[i], "-screen-fullscreen", StringComparison.OrdinalIgnoreCase))
+                    cliFullscreenOverride = true;
+                else if (string.Equals(cliArgs[i], "-captureTitle", StringComparison.OrdinalIgnoreCase) && i + 1 < cliArgs.Length)
+                {
+                    _captureTitlePath = cliArgs[i + 1];
+                    _captureTimer = 1.6f;
+                }
+            }
+            if (!cliFullscreenOverride) SetDisplayMode(_displayMode, false);
+            else _displayMode = Screen.fullScreen ? (Screen.fullScreenMode == FullScreenMode.ExclusiveFullScreen ? 1 : 0) : 2;
+
+            _cam = Camera.main;
+            if (_cam == null)
+            {
+                GameObject cGo = new GameObject("Main Camera");
+                cGo.tag = "MainCamera";
+                _cam = cGo.AddComponent<Camera>();
+                cGo.AddComponent<AudioListener>();
+            }
+            _cam.nearClipPlane = 0.25f;
+            _cam.farClipPlane = 420f;
+            _cam.allowHDR = true;
+            _cam.clearFlags = CameraClearFlags.Skybox;
+
+            Material skyMat = ProceduralMaterials.FromShader("Shaders/WarGodNightSky");
+            if (skyMat != null) RenderSettings.skybox = skyMat;
+            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
+
+            _dirLight = FindObjectOfType<Light>();
+            if (_dirLight == null)
+            {
+                GameObject lGo = new GameObject("Directional Light");
+                _dirLight = lGo.AddComponent<Light>();
+                _dirLight.type = LightType.Directional;
+            }
+            _dirLight.transform.rotation = Quaternion.Euler(48f, -32f, 0f);
+            _dirLight.intensity = 1.85f;
+            _dirLight.color = new Color(0.77f, 0.87f, 1.0f);
+
+            GameObject flGo = new GameObject("NightBounceFillLight");
+            _fillLight = flGo.AddComponent<Light>();
+            _fillLight.type = LightType.Directional;
+            _fillLight.shadows = LightShadows.None;
+            _fillLight.color = new Color(0.56f, 0.66f, 0.86f);
+            _fillLight.intensity = 0.78f;
+            _fillLight.transform.rotation = Quaternion.Euler(32f, 145f, 0f);
+
+            _vfx = new GameObject("VfxManager").AddComponent<VfxManager>();
+            _vfx.Init();
+
+            _audio = new GameObject("AudioManager").AddComponent<AudioManager>();
+            _audio.Init();
+            _audio.PlayMusic("title");
+
+            _keybinds = new KeybindManager();
+            _keybinds.Load();
+
+            SetupPostProcessing();
+            SetupCanvas();
+            BuildTitleScreen();
+            BuildSettingsModal();
+            ApplyQuality(_qualityId);
+
+            _shinjuku = gameObject.AddComponent<ShinjukuController>();
+            _shinjuku.Init(_cam, _audio, _vfx, _keybinds, _canvas.transform, _uiFont, _dirLight, _fillLight, OnExitShinjukuToTitle);
+            _shinjuku.SetTitleButtonVisible(false);
+        }
+
+        private void Update()
+        {
+            if (_titlePanel != null && _titlePanel.activeSelf && _titleWheelRt != null)
+            {
+                _titleWheelRt.Rotate(0f, 0f, -22f * Time.unscaledDeltaTime);
+            }
+            if (_shinjuku != null && !_shinjuku.IsActive)
+            {
+                _shinjuku.SetTitleButtonVisible(false);
+            }
+            if (_captureTimer > 0f && !_captureDone && !string.IsNullOrEmpty(_captureTitlePath))
+            {
+                _captureTimer -= Time.unscaledDeltaTime;
+                if (_captureTimer <= 0f)
+                {
+                    _captureDone = true;
+                    ScreenCapture.CaptureScreenshot(_captureTitlePath);
+                    Debug.Log("[ShinjukuStandalone] Captured title screenshot -> " + _captureTitlePath);
+                }
+            }
+        }
+
+        private void OnEnterBattle()
+        {
+            if (_settingsModal != null) _settingsModal.SetActive(false);
+            if (_titlePanel != null) _titlePanel.SetActive(false);
+            _shinjuku.Enter();
+        }
+
+        private void OnEnterKashimoPreview()
+        {
+            if (_settingsModal != null) _settingsModal.SetActive(false);
+            if (_titlePanel != null) _titlePanel.SetActive(false);
+            _shinjuku.EnterKashimoPreview();
+        }
+
+        private void OnExitShinjukuToTitle()
+        {
+            if (_titlePanel != null) _titlePanel.SetActive(true);
+            if (_settingsModal != null) _settingsModal.SetActive(false);
+            if (_shinjuku != null) _shinjuku.SetTitleButtonVisible(false);
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
+        }
+
+        private void SetupPostProcessing()
+        {
+#if UNITY_POST_PROCESSING_STACK_V2
+            if (postProcessResources == null) return;
+            _ppLayer = _cam.gameObject.GetComponent<PostProcessLayer>();
+            if (_ppLayer == null) _ppLayer = _cam.gameObject.AddComponent<PostProcessLayer>();
+            _ppLayer.Init(postProcessResources);
+            _ppLayer.volumeTrigger = _cam.transform;
+            _ppLayer.volumeLayer = ~0;
+
+            GameObject volGo = new GameObject("PostProcessVolume");
+            _ppVol = volGo.AddComponent<PostProcessVolume>();
+            _ppVol.isGlobal = true;
+            _ppVol.priority = 10f;
+            PostProcessProfile prof = ScriptableObject.CreateInstance<PostProcessProfile>();
+            _bloom = prof.AddSettings<Bloom>();
+            _bloom.enabled.Override(true);
+            _bloom.intensity.Override(0.42f);
+            _bloom.threshold.Override(0.95f);
+            _bloom.softKnee.Override(0.55f);
+            _ppVol.profile = prof;
+#endif
+        }
+
+        private void ApplyQuality(string qid)
+        {
+            _qualityId = qid;
+            PlayerPrefs.SetString("jjk_quality", qid);
+            PlayerPrefs.Save();
+            if (qid == "low")
+            {
+                QualitySettings.shadows = ShadowQuality.Disable;
+                QualitySettings.antiAliasing = 0;
+#if UNITY_POST_PROCESSING_STACK_V2
+                if (_ppLayer != null) _ppLayer.enabled = false;
+#endif
+            }
+            else if (qid == "med")
+            {
+                QualitySettings.shadows = ShadowQuality.HardOnly;
+                QualitySettings.shadowDistance = 38f;
+                QualitySettings.antiAliasing = 2;
+#if UNITY_POST_PROCESSING_STACK_V2
+                if (_ppLayer != null) _ppLayer.enabled = false;
+#endif
+            }
+            else if (qid == "ultra")
+            {
+                QualitySettings.shadows = ShadowQuality.All;
+                QualitySettings.shadowResolution = ShadowResolution.VeryHigh;
+                QualitySettings.shadowDistance = 95f;
+                QualitySettings.antiAliasing = 4;
+#if UNITY_POST_PROCESSING_STACK_V2
+                if (_ppLayer != null) _ppLayer.enabled = true;
+                if (_bloom != null) _bloom.intensity.Override(0.55f);
+#endif
+            }
+            else
+            {
+                _qualityId = "high";
+                QualitySettings.shadows = ShadowQuality.All;
+                QualitySettings.shadowResolution = ShadowResolution.High;
+                QualitySettings.shadowDistance = 65f;
+                QualitySettings.antiAliasing = 4;
+#if UNITY_POST_PROCESSING_STACK_V2
+                if (_ppLayer != null) _ppLayer.enabled = true;
+                if (_bloom != null) _bloom.intensity.Override(0.42f);
+#endif
+            }
+            RefreshSettingsVisuals();
+        }
+
+        private void SetDisplayMode(int mode, bool save)
+        {
+            _displayMode = Mathf.Clamp(mode, 0, 2);
+            if (save)
+            {
+                PlayerPrefs.SetInt("jjk_display_mode", _displayMode);
+                PlayerPrefs.Save();
+            }
+            int nw = Display.main.systemWidth > 0 ? Display.main.systemWidth : 1920;
+            int nh = Display.main.systemHeight > 0 ? Display.main.systemHeight : 1080;
+            if (_displayMode == 0) Screen.SetResolution(nw, nh, FullScreenMode.FullScreenWindow);
+            else if (_displayMode == 1) Screen.SetResolution(nw, nh, FullScreenMode.ExclusiveFullScreen);
+            else Screen.SetResolution(1280, 720, FullScreenMode.Windowed);
+            RefreshSettingsVisuals();
+        }
+
+        private void SetupCanvas()
+        {
+            if (FindObjectOfType<EventSystem>() == null)
+            {
+                GameObject es = new GameObject("EventSystem");
+                es.AddComponent<EventSystem>();
+                es.AddComponent<StandaloneInputModule>();
+            }
+            GameObject cGo = new GameObject("ShinjukuStandaloneCanvas");
+            _canvas = cGo.AddComponent<Canvas>();
+            _canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            CanvasScaler cs = cGo.AddComponent<CanvasScaler>();
+            cs.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            cs.referenceResolution = new Vector2(1280f, 720f);
+            cs.matchWidthOrHeight = 0.5f;
+            cGo.AddComponent<GraphicRaycaster>();
+
+            _uiFont = Font.CreateDynamicFontFromOSFont(new[] { "Microsoft YaHei", "SimHei", "Arial" }, 24);
+            if (_uiFont == null) _uiFont = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            if (_uiFont == null) _uiFont = Resources.GetBuiltinResource<Font>("Arial.ttf");
+        }
+
+        private void BuildTitleScreen()
+        {
+            _titlePanel = MakePanel(_canvas.transform, "StandaloneTitleRoot", new Color(0.02f, 0.02f, 0.05f, 1f),
+                Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+
+            // Full-bleed 16:9 New Key Art Wallpaper
+            Texture2D bgTex = Resources.Load<Texture2D>("Textures/shinjuku_title_bg");
+            if (bgTex != null)
+            {
+                GameObject bgGo = new GameObject("TitleKeyArt");
+                bgGo.transform.SetParent(_titlePanel.transform, false);
+                RawImage raw = bgGo.AddComponent<RawImage>();
+                raw.texture = bgTex;
+                raw.raycastTarget = false;
+                RectTransform bgRt = raw.rectTransform;
+                bgRt.anchorMin = Vector2.zero; bgRt.anchorMax = Vector2.one;
+                bgRt.offsetMin = Vector2.zero; bgRt.offsetMax = Vector2.zero;
+                AspectRatioFitter arf = bgGo.AddComponent<AspectRatioFitter>();
+                arf.aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent;
+                arf.aspectRatio = bgTex.height > 0 ? (float)bgTex.width / bgTex.height : 16f / 9f;
+            }
+
+            // Smooth horizontal left atmospheric gradient (no hard vertical seam!)
+            GameObject vigGo = new GameObject("LeftVignette");
+            vigGo.transform.SetParent(_titlePanel.transform, false);
+            RawImage vigRaw = vigGo.AddComponent<RawImage>();
+            vigRaw.texture = CreateHorizontalFadeTexture();
+            vigRaw.raycastTarget = false;
+            RectTransform vigRt = vigRaw.rectTransform;
+            vigRt.anchorMin = new Vector2(0f, 0f); vigRt.anchorMax = new Vector2(0.56f, 1f);
+            vigRt.offsetMin = Vector2.zero; vigRt.offsetMax = Vector2.zero;
+
+            MakePanel(_titlePanel.transform, "LeftEdgeAccent", new Color(0.88f, 0.16f, 0.24f, 0.85f),
+                new Vector2(0.036f, 0.14f), new Vector2(0.039f, 0.88f), Vector2.zero, Vector2.zero).GetComponent<Image>().raycastTarget = false;
+
+            // Spinning golden Mahoraga Wheel + Header Block
+            Sprite wheelSp = ShinjukuModels.CreateMahoragaWheelSprite();
+            GameObject wGo = new GameObject("TitleWheel");
+            wGo.transform.SetParent(_titlePanel.transform, false);
+            Image wImg = wGo.AddComponent<Image>();
+            wImg.sprite = wheelSp; wImg.preserveAspect = true; wImg.raycastTarget = false;
+            _titleWheelRt = wImg.rectTransform;
+            _titleWheelRt.anchorMin = new Vector2(0.088f, 0.785f);
+            _titleWheelRt.anchorMax = new Vector2(0.088f, 0.785f);
+            _titleWheelRt.sizeDelta = new Vector2(78f, 78f);
+
+            MakeLabel(_titlePanel.transform, "12月24日 · 新宿人外魔境 · 独立版", 14, new Color(1f, 0.76f, 0.42f),
+                TextAnchor.MiddleLeft, new Vector2(0.132f, 0.82f), new Vector2(0.48f, 0.875f));
+            Text mainTitle = MakeLabel(_titlePanel.transform, "咒术回战 · 新宿决战", 46, new Color(1f, 0.96f, 0.88f),
+                TextAnchor.MiddleLeft, new Vector2(0.130f, 0.725f), new Vector2(0.58f, 0.835f));
+            AddOutline(mainTitle.gameObject, new Color(0.10f, 0.02f, 0.04f, 0.95f), new Vector2(2.5f, -2.5f));
+            MakeLabel(_titlePanel.transform, "两面宿傩 vs 五条悟  →  雷神 · 鹿紫云一（幻兽琥珀）", 17, new Color(0.72f, 0.92f, 1f),
+                TextAnchor.MiddleLeft, new Vector2(0.062f, 0.645f), new Vector2(0.48f, 0.70f));
+
+            // Left Vertical Menu Buttons (styled to match original Shinjuku UI)
+            MakeMenuBtn(_titlePanel.transform, "开始决战  （五条悟 → 鹿紫云一）", new Color(0.72f, 0.14f, 0.20f, 0.94f),
+                new Color(1f, 0.80f, 0.42f, 0.95f), new Vector2(0.062f, 0.50f), new Vector2(0.355f, 0.595f), OnEnterBattle, 18);
+            MakeMenuBtn(_titlePanel.transform, "直面雷神  （腰斩五条悟 → 鹿紫云一）", new Color(0.10f, 0.34f, 0.48f, 0.94f),
+                new Color(0.45f, 0.94f, 1f, 0.95f), new Vector2(0.062f, 0.385f), new Vector2(0.355f, 0.480f), OnEnterKashimoPreview, 17);
+            MakeMenuBtn(_titlePanel.transform, "游戏设置  （画质 / 显示 / 音量 / 视角）", new Color(0.16f, 0.11f, 0.22f, 0.90f),
+                new Color(0.74f, 0.64f, 0.88f, 0.85f), new Vector2(0.062f, 0.270f), new Vector2(0.355f, 0.365f), () => _settingsModal.SetActive(true), 16);
+            MakeMenuBtn(_titlePanel.transform, "退出游戏", new Color(0.10f, 0.08f, 0.12f, 0.84f),
+                new Color(0.55f, 0.42f, 0.48f, 0.75f), new Vector2(0.062f, 0.160f), new Vector2(0.240f, 0.242f), () => Application.Quit(), 15);
+
+            // Bottom-Right Compact Frosted Controls Card
+            GameObject legend = MakePanel(_titlePanel.transform, "ControlsLegend", new Color(0.04f, 0.04f, 0.09f, 0.82f),
+                new Vector2(0.515f, 0.035f), new Vector2(0.975f, 0.175f), Vector2.zero, Vector2.zero);
+            legend.GetComponent<Image>().raycastTarget = false;
+            MakePanel(legend.transform, "TopRim", new Color(0.42f, 0.88f, 1f, 0.75f), new Vector2(0f, 0.96f), Vector2.one, Vector2.zero, Vector2.zero).GetComponent<Image>().raycastTarget = false;
+            MakeLabel(legend.transform, "操作指南", 14, new Color(1f, 0.86f, 0.44f), TextAnchor.MiddleLeft,
+                new Vector2(0.028f, 0.68f), new Vector2(0.97f, 0.94f));
+            Text legendBody = MakeLabel(legend.transform,
+                "WASD 移动  |  左键 解  |  右键 捌  |  E 灶「开」  |  Q 伏魔御厨子  |  C 十种影法术\n" +
+                "F 反转术式  |  Shift 闪避  |  Z 世界斩(原身)  |  V 切换视角  |  Tab 锁定  |  Esc 暂停",
+                12, new Color(0.86f, 0.92f, 0.98f), TextAnchor.MiddleLeft,
+                new Vector2(0.028f, 0.10f), new Vector2(0.972f, 0.70f));
+            legendBody.horizontalOverflow = HorizontalWrapMode.Wrap;
+            legendBody.lineSpacing = 1.25f;
+        }
+
+        private static Texture2D CreateHorizontalFadeTexture()
+        {
+            int w = 256, h = 4;
+            Texture2D tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
+            tex.wrapMode = TextureWrapMode.Clamp;
+            for (int x = 0; x < w; x++)
+            {
+                float u = x / (float)(w - 1);
+                float a = Mathf.Pow(1f - u, 1.85f) * 0.62f;
+                Color c = new Color(0.025f, 0.025f, 0.07f, a);
+                for (int y = 0; y < h; y++) tex.SetPixel(x, y, c);
+            }
+            tex.Apply();
+            return tex;
+        }
+
+        private void BuildSettingsModal()
+        {
+            _settingsModal = MakePanel(_canvas.transform, "StandaloneSettingsModal", new Color(0.01f, 0.01f, 0.03f, 0.80f),
+                Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            GameObject card = MakePanel(_settingsModal.transform, "Card", new Color(0.09f, 0.06f, 0.13f, 0.97f),
+                new Vector2(0.20f, 0.12f), new Vector2(0.80f, 0.88f), Vector2.zero, Vector2.zero);
+            MakePanel(card.transform, "Rim", new Color(1f, 0.76f, 0.34f, 0.85f), new Vector2(0f, 0.99f), Vector2.one, Vector2.zero, Vector2.zero).GetComponent<Image>().raycastTarget = false;
+            MakeLabel(card.transform, "游戏设置", 28, new Color(1f, 0.86f, 0.40f), TextAnchor.MiddleCenter,
+                new Vector2(0f, 0.87f), new Vector2(1f, 0.98f));
+
+            // Quality row
+            MakeLabel(card.transform, "画质档位", 15, Color.white, TextAnchor.MiddleLeft, new Vector2(0.06f, 0.76f), new Vector2(0.26f, 0.84f));
+            string[] qIds = { "low", "med", "high", "ultra" };
+            string[] qNames = { "低", "中", "高", "极致" };
+            for (int i = 0; i < 4; i++)
+            {
+                string cap = qIds[i];
+                GameObject b = MakePlainBtn(card.transform, qNames[i], new Color(0.20f, 0.18f, 0.28f),
+                    new Vector2(0.27f + i * 0.168f, 0.765f), new Vector2(0.42f + i * 0.168f, 0.835f), () => ApplyQuality(cap), 14);
+                _qBtns[i] = b.GetComponent<Image>();
+            }
+
+            // Display Mode row
+            MakeLabel(card.transform, "显示模式", 15, Color.white, TextAnchor.MiddleLeft, new Vector2(0.06f, 0.65f), new Vector2(0.26f, 0.73f));
+            string[] dNames = { "无边框全屏", "独占全屏", "窗口 1280×720" };
+            for (int i = 0; i < 3; i++)
+            {
+                int cap = i;
+                GameObject b = MakePlainBtn(card.transform, dNames[i], new Color(0.20f, 0.18f, 0.28f),
+                    new Vector2(0.27f + i * 0.226f, 0.655f), new Vector2(0.48f + i * 0.226f, 0.725f), () => SetDisplayMode(cap, true), 13);
+                _dBtns[i] = b.GetComponent<Image>();
+            }
+
+            // Volume sliders
+            _slMaster = MakeSlider(card.transform, "主音量", 0.54f, _audio.volMaster, (v) => _audio.SetVolumes(v, _slBgm.value, _slSfx.value));
+            _slBgm = MakeSlider(card.transform, "BGM 音量", 0.44f, _audio.volBgm, (v) => _audio.SetVolumes(_slMaster.value, v, _slSfx.value));
+            _slSfx = MakeSlider(card.transform, "音效音量", 0.34f, _audio.volSfx, (v) => _audio.SetVolumes(_slMaster.value, _slBgm.value, v));
+
+            // Mouse sensitivity & Invert X/Y
+            _slSens = MakeSlider(card.transform, "视角灵敏度", 0.24f, (_keybinds.mouseSensitivity - 0.3f) / 2.2f, (v) =>
+            {
+                _keybinds.mouseSensitivity = 0.3f + v * 2.2f;
+                _keybinds.Save();
+                RefreshSettingsVisuals();
+            });
+            _sensLbl = MakeLabel(card.transform, "", 13, new Color(0.75f, 0.92f, 1f), TextAnchor.MiddleRight,
+                new Vector2(0.76f, 0.21f), new Vector2(0.94f, 0.28f));
+
+            GameObject ix = MakePlainBtn(card.transform, "水平反转: 关", new Color(0.22f, 0.18f, 0.30f),
+                new Vector2(0.06f, 0.13f), new Vector2(0.48f, 0.20f), () =>
+                {
+                    _keybinds.invertMouseX = !_keybinds.invertMouseX;
+                    _keybinds.Save();
+                    RefreshSettingsVisuals();
+                }, 13);
+            _invXLbl = ix.GetComponentInChildren<Text>();
+
+            GameObject iy = MakePlainBtn(card.transform, "垂直反转: 关", new Color(0.22f, 0.18f, 0.30f),
+                new Vector2(0.52f, 0.13f), new Vector2(0.94f, 0.20f), () =>
+                {
+                    _keybinds.invertMouseY = !_keybinds.invertMouseY;
+                    _keybinds.Save();
+                    RefreshSettingsVisuals();
+                }, 13);
+            _invYLbl = iy.GetComponentInChildren<Text>();
+
+            MakePlainBtn(card.transform, "完 成", new Color(0.76f, 0.20f, 0.24f),
+                new Vector2(0.32f, 0.03f), new Vector2(0.68f, 0.105f), () => _settingsModal.SetActive(false), 16);
+
+            _settingsModal.SetActive(false);
+            RefreshSettingsVisuals();
+        }
+
+        private void RefreshSettingsVisuals()
+        {
+            string[] qIds = { "low", "med", "high", "ultra" };
+            for (int i = 0; i < 4; i++)
+                if (_qBtns[i] != null)
+                    _qBtns[i].color = (_qualityId == qIds[i]) ? new Color(0.78f, 0.24f, 0.28f) : new Color(0.18f, 0.16f, 0.24f);
+            for (int i = 0; i < 3; i++)
+                if (_dBtns[i] != null)
+                    _dBtns[i].color = (_displayMode == i) ? new Color(0.16f, 0.48f, 0.68f) : new Color(0.18f, 0.16f, 0.24f);
+            if (_sensLbl != null && _keybinds != null) _sensLbl.text = $"{_keybinds.mouseSensitivity:F2}x";
+            if (_invXLbl != null && _keybinds != null) _invXLbl.text = _keybinds.invertMouseX ? "水平反转: 开" : "水平反转: 关";
+            if (_invYLbl != null && _keybinds != null) _invYLbl.text = _keybinds.invertMouseY ? "垂直反转: 开" : "垂直反转: 关";
+        }
+
+        // Compact UGUI helpers
+        private GameObject MakePanel(Transform parent, string name, Color col, Vector2 aMin, Vector2 aMax, Vector2 oMin, Vector2 oMax)
+        {
+            GameObject go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            Image img = go.AddComponent<Image>(); img.color = col;
+            RectTransform rt = img.rectTransform;
+            rt.anchorMin = aMin; rt.anchorMax = aMax;
+            rt.offsetMin = oMin; rt.offsetMax = oMax;
+            return go;
+        }
+
+        private Text MakeLabel(Transform parent, string text, int size, Color col, TextAnchor align, Vector2 aMin, Vector2 aMax)
+        {
+            GameObject go = new GameObject("Lbl");
+            go.transform.SetParent(parent, false);
+            Text t = go.AddComponent<Text>();
+            t.font = _uiFont; t.text = text; t.fontSize = size; t.color = col;
+            t.alignment = align; t.raycastTarget = false;
+            t.horizontalOverflow = HorizontalWrapMode.Overflow;
+            t.verticalOverflow = VerticalWrapMode.Overflow;
+            RectTransform rt = t.rectTransform;
+            rt.anchorMin = aMin; rt.anchorMax = aMax;
+            rt.offsetMin = Vector2.zero; rt.offsetMax = Vector2.zero;
+            return t;
+        }
+
+        private void AddOutline(GameObject go, Color col, Vector2 dist)
+        {
+            Outline ol = go.AddComponent<Outline>();
+            ol.effectColor = col; ol.effectDistance = dist;
+        }
+
+        private GameObject MakeMenuBtn(Transform parent, string label, Color bg, Color rim, Vector2 aMin, Vector2 aMax, Action onClick, int fontSize)
+        {
+            GameObject go = MakePanel(parent, "MenuBtn", bg, aMin, aMax, Vector2.zero, Vector2.zero);
+            MakePanel(go.transform, "RimL", rim, new Vector2(0f, 0f), new Vector2(0.018f, 1f), Vector2.zero, Vector2.zero).GetComponent<Image>().raycastTarget = false;
+            Button btn = go.AddComponent<Button>();
+            ColorBlock cb = btn.colors;
+            cb.normalColor = Color.white;
+            cb.highlightedColor = new Color(1.18f, 1.12f, 1.12f);
+            cb.pressedColor = new Color(0.84f, 0.80f, 0.84f);
+            btn.colors = cb;
+            btn.onClick.AddListener(delegate { _audio.PlaySfx("select"); onClick?.Invoke(); });
+            Text t = MakeLabel(go.transform, label, fontSize, Color.white, TextAnchor.MiddleLeft, new Vector2(0.06f, 0f), new Vector2(0.96f, 1f));
+            AddOutline(t.gameObject, new Color(0f, 0f, 0f, 0.8f), new Vector2(1.2f, -1.2f));
+            return go;
+        }
+
+        private GameObject MakePlainBtn(Transform parent, string label, Color bg, Vector2 aMin, Vector2 aMax, Action onClick, int fontSize)
+        {
+            GameObject go = MakePanel(parent, "Btn", bg, aMin, aMax, Vector2.zero, Vector2.zero);
+            Button btn = go.AddComponent<Button>();
+            btn.onClick.AddListener(delegate { _audio.PlaySfx("select"); onClick?.Invoke(); });
+            MakeLabel(go.transform, label, fontSize, Color.white, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one);
+            return go;
+        }
+
+        private Slider MakeSlider(Transform parent, string label, float yCenter, float initVal, Action<float> onChanged)
+        {
+            MakeLabel(parent, label, 15, Color.white, TextAnchor.MiddleLeft, new Vector2(0.06f, yCenter - 0.04f), new Vector2(0.28f, yCenter + 0.04f));
+            GameObject go = new GameObject("Slider_" + label);
+            go.transform.SetParent(parent, false);
+            RectTransform rt = go.AddComponent<RectTransform>();
+            rt.anchorMin = new Vector2(0.28f, yCenter - 0.024f);
+            rt.anchorMax = new Vector2(0.74f, yCenter + 0.024f);
+            rt.offsetMin = Vector2.zero; rt.offsetMax = Vector2.zero;
+
+            MakePanel(go.transform, "Bg", new Color(0.18f, 0.14f, 0.24f), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero).GetComponent<Image>().raycastTarget = false;
+            GameObject fillArea = new GameObject("FillArea"); fillArea.transform.SetParent(go.transform, false);
+            RectTransform faRt = fillArea.AddComponent<RectTransform>(); faRt.anchorMin = Vector2.zero; faRt.anchorMax = Vector2.one; faRt.offsetMin = Vector2.zero; faRt.offsetMax = Vector2.zero;
+            GameObject fill = MakePanel(fillArea.transform, "Fill", new Color(0.92f, 0.30f, 0.34f), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            fill.GetComponent<Image>().raycastTarget = false;
+            GameObject handleArea = new GameObject("HandleArea"); handleArea.transform.SetParent(go.transform, false);
+            RectTransform haRt = handleArea.AddComponent<RectTransform>(); haRt.anchorMin = Vector2.zero; haRt.anchorMax = Vector2.one; haRt.offsetMin = Vector2.zero; haRt.offsetMax = Vector2.zero;
+            GameObject handle = MakePanel(handleArea.transform, "Handle", new Color(1f, 0.88f, 0.44f), Vector2.zero, Vector2.one, new Vector2(-10f, -6f), new Vector2(10f, 6f));
+
+            Slider s = go.AddComponent<Slider>();
+            s.fillRect = fill.GetComponent<RectTransform>();
+            s.handleRect = handle.GetComponent<RectTransform>();
+            s.minValue = 0f; s.maxValue = 1f; s.value = Mathf.Clamp01(initVal);
+            s.onValueChanged.AddListener(delegate(float v) { onChanged?.Invoke(v); });
+            return s;
+        }
+    }
+}

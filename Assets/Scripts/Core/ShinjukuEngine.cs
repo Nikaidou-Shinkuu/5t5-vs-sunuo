@@ -1,0 +1,2112 @@
+// Pure C# 5.0 core simulation engine for the 《咒术回战》新宿决战 Easter Egg mode (两面宿傩 vs 五条悟).
+// Zero UnityEngine dependency so Tests/HeadlessSimTest.exe compiles with .NET 4.0 csc.exe.
+// STRICT C# 5.0: no $"" interpolation, no ?., no expression-bodied members.
+using System;
+using System.Collections.Generic;
+
+namespace WarGod.Core
+{
+    public enum ShinjukuPhase
+    {
+        IntroBlack = 0,
+        IntroOrbit = 1,
+        OpeningCharge = 2,
+        OpeningDodge = 3,
+        RuinTransition = 4,
+        GojoLanding = 5,
+        Battle = 6,
+        WorldSlash = 7,
+        KashimoIntro = 8,
+        KashimoBattle = 9,
+        HeianTransform = 10,
+        KashimoWaffleFinisher = 11,
+        Victory = 12,
+        Defeat = 13
+    }
+
+    public class ShinjukuInput
+    {
+        public bool fpsMode;
+        public bool left, right, up, down;
+        public bool dash;           // Shift
+        public bool dismantle;      // Left Click 「解」
+        public bool cleave;         // Right Click 「捌」
+        public bool fuga;           // E 灶「开」
+        public bool domain;         // Q 伏魔御厨子
+        public bool tenShadows;     // C 十种影法术
+        public bool rct;            // F 反转术式
+        public bool lockOn;         // Tab
+        public bool worldSlash;     // Final button / R / Space (Gojo climax)
+        public bool worldSlashZ;    // Z key (Heian Sukuna 3s chant World Slash)
+    }
+
+    public class ShinjukuEvent
+    {
+        public string type;
+        public string text;
+        public float x, y, z;
+        public float x2, y2, z2;
+        public float value;
+        public float radius;
+        public float yaw;
+    }
+
+    public class ShinjukuOrb
+    {
+        public int id;
+        public string type; // "blue", "red", "special_blue", "special_red"
+        public float x, y, z;
+        public float vx, vz;
+        public float r;
+        public float dmg;
+        public float life;
+        public bool neverExpires;
+        public float hitCd;
+        public float orbitAngle;
+        public float orbitRadius;
+        public float orbitDir;
+        public float age;
+        public bool homingBlue;
+    }
+
+    public class ShinjukuSlash
+    {
+        public int id;
+        public string type; // "dismantle", "fuga_arrow"
+        public float x, y, z;
+        public float vx, vz;
+        public float yaw;
+        public float r;
+        public float dmg;
+        public float life;
+    }
+
+    public class ShinjukuRuinPillar
+    {
+        public float x, z, r;
+        public ShinjukuRuinPillar(float x, float z, float r) { this.x = x; this.z = z; this.r = r; }
+    }
+
+    public class ShinjukuEngine
+    {
+        // Exact balance constants
+        public const float SUKUNA_MAX_HP = 1000f;
+        public const float GOJO_MAX_HP = 25000f;
+        public const float KASHIMO_MAX_HP = 18000f;
+        public const float MBA_DURATION = 180.0f;
+        public const float PARALYZE_DURATION = 10.0f;
+        public const int LIGHTNING_STACKS_MAX = 5;
+        public const float WORLD_SLASH_Z_CHANT = 3.0f;
+        public const float WORLD_SLASH_Z_CD = 10.0f;
+        public const float KASHIMO_STAFF_AOE_RANGE = 4.8f;
+        public const float KASHIMO_LIGHTNING_ORB_DMG = 78f;
+        public const float KASHIMO_LIGHTNING_ORB_SPEED = 24.5f;
+        public const float DISMANTLE_DMG = 100f;
+        public const float CLEAVE_DMG = 200f;       // 2x 解
+        public const float FUGA_DMG = 500f;         // 5x 解
+        public const float CLEAVE_RANGE = 4.2f;
+        public const float FUGA_RADIUS = 7.5f;
+        public const float GOJO_BLUE_DMG = 95f;
+        public const float GOJO_RED_DMG = 155f;
+        public const float GOJO_PURPLE_DMG = 260f;
+        public const float GOJO_MELEE_DMG = 45f;
+        public const float ARENA_RADIUS = 30f;
+        public const float BLACK_FLASH_CHANCE = 0.01f;
+        public float blackFlashChanceOverride = -1f;
+
+        // Phase state
+        public ShinjukuPhase phase = ShinjukuPhase.IntroBlack;
+        public float phaseT;
+        public float realT;
+        public bool inRuins;
+        public float orbitAngle;
+        public float openingFlare;
+        public float openingPurpleZ = -78f;
+        public bool openingPurpleActive;
+        public bool openingDodged;
+        public bool openingResolved;
+        public float worldSlashT;
+        public bool worldSlashHitDone;
+        public bool gojoLanded;
+        public bool gojoBisected;
+        public float gojoCorpseX, gojoCorpseZ, gojoCorpseYaw;
+
+        // Kashimo Hajime (Gauntlet Round 2)
+        public bool kashimoActive, kashimoLanded;
+        public float kashimoX, kashimoY, kashimoZ, kashimoYaw;
+        public float kashimoHp = KASHIMO_MAX_HP, kashimoMaxHp = KASHIMO_MAX_HP, kashimoHpLag = KASHIMO_MAX_HP;
+        public float kashimoAtkCd = 1.4f, kashimoDashCd = 2.2f, kashimoAnimT;
+        public float kashimoOrbCd = 1.8f, kashimoSpitAnimT;
+        public bool mbaActive;
+        public float mbaElapsed;
+        public float kashimoStaffSwingT;
+        public int lightningStacks;
+        public float paralyzeT;
+        public bool woundedMeguna;
+        public bool tenShadowsDestroyed;
+        public bool shrineDisabled;
+        public bool heianForm;
+        public float damageMult = 1.0f;
+        public float cdWorldSlashZ;
+        public float worldSlashChantT;
+        public bool waffleHitDone;
+        public float waffleSlashT;
+        private float _kashimoDiveBoltT;
+        private float _lockWarnCd;
+
+        // Sukuna state
+        public float sukunaX, sukunaY, sukunaZ, sukunaYaw;
+        public float sukunaVx, sukunaVz;
+        public float sukunaHp = SUKUNA_MAX_HP;
+        public float sukunaMaxHp = SUKUNA_MAX_HP;
+        public float sukunaHpLag = SUKUNA_MAX_HP;
+        public float sukunaInvulnT;
+        public float sukunaDashT;
+        public float sukunaDashYaw;
+        public bool sukunaHasDashYaw;
+        public float sukunaHitFlashT;
+        public float sukunaAtkAnimT;
+        public string sukunaAtkKind = "";
+        public float playerStunT;       // 10s lock if Unlimited Void clash fails
+        public bool finaleLocked1Pct;   // Locked at 1% HP after Unlimited Purple
+
+        // Sukuna cooldowns & active skills
+        public float cdDismantle, cdCleave, cdFuga, cdDomain, cdTenShadows, cdRct, cdDash;
+        private float _cleaveWarnCd;
+        private float _shrineSealWarnCd;
+        public float fugaChargeT;
+        public float fugaAimX, fugaAimZ;
+        public bool shrineActive;
+        public float shrineElapsed;
+        public float shrineTickAcc;
+        public bool worldSlashUnlocked;
+        public float worldSlashUnlockDelay = -1f;
+        public bool lockOn;
+
+        // Mahoraga & Agito (Ten Shadows)
+        public bool mahoAlive;
+        public float mahoX, mahoY, mahoZ, mahoYaw;
+        public float mahoHp = 2400f, mahoMaxHp = 2400f;
+        public float mahoAtkCd;
+        public float mahoAnimT;
+
+        public bool agitoAlive;
+        public float agitoX, agitoY, agitoZ, agitoYaw;
+        public float agitoHp = 1600f, agitoMaxHp = 1600f;
+        public float agitoAtkCd;
+        public float agitoDashCd = 2.0f;
+        public float agitoAnimT;
+        public float agitoOrbitA;
+
+        // Adaptation bar
+        public bool adaptBarVisible;
+        public float adaptProgress;     // 0..100 (+3% / sec while Mahoraga alive)
+        public int adaptWheelStep;      // 0..8
+
+        // Gojo Satoru state
+        public float gojoX, gojoY, gojoZ, gojoYaw;
+        public float gojoHp = GOJO_MAX_HP;
+        public float gojoMaxHp = GOJO_MAX_HP;
+        public float gojoHpLag = GOJO_MAX_HP;
+        public bool infinityActive = true;
+        public float gojoInvulnT;
+        public float gojoHitFlashT;
+        public float gojoAtkCd = 1.6f;
+        public float gojoMeleeCd = 0.8f;
+        public float gojoMeleeWindupT;
+        public bool gojoMeleeBlueActive;
+        public int gojoOrbCycle;
+        public float gojoRedFollowT = -1f;
+        public float gojoBlinkCd = 4.2f;
+        public float gojoStrafeDir = 1f;
+        public float gojoStrafeTimer = 2.5f;
+
+        // Gojo Domain & Special Phases
+        public bool uvActive;
+        public bool uvClashActive;
+        public float uvClashT;
+        public bool gojoFallingBlossom;
+        public bool uv70Done, uv40Done;
+        public bool phase20Done, phase10Done;
+        public bool unlimitedPurpleTriggered;
+        public float specialCollideDelay = -1f;
+
+        // Subtitle & Screen FX timers
+        public string subtitleText = "";
+        public float subtitleTimer;
+        public float subtitleColorKind; // 0=gold, 1=cyan/blue, 2=red, 3=purple, 4=crimson
+        public float flashPurple;
+        public float flashRed;
+        public float flashWhite;
+        public float shake;
+        public float infinityRippleT;
+
+        // Dynamic lists & obstacles
+        public readonly List<ShinjukuOrb> orbs = new List<ShinjukuOrb>();
+        public readonly List<ShinjukuSlash> slashes = new List<ShinjukuSlash>();
+        public readonly List<ShinjukuRuinPillar> pillars = new List<ShinjukuRuinPillar>();
+        private readonly List<ShinjukuEvent> _events = new List<ShinjukuEvent>();
+        private int _nextId = 1;
+        private readonly Random _rng = new Random(1224);
+
+        public ShinjukuEngine()
+        {
+            BuildObstacles();
+            Reset();
+        }
+
+        private void BuildObstacles()
+        {
+            pillars.Clear();
+            pillars.Add(new ShinjukuRuinPillar(-15f, -12f, 2.2f));
+            pillars.Add(new ShinjukuRuinPillar(15f, -12f, 2.2f));
+            pillars.Add(new ShinjukuRuinPillar(-18f, 6f, 2.3f));
+            pillars.Add(new ShinjukuRuinPillar(18f, 6f, 2.3f));
+            pillars.Add(new ShinjukuRuinPillar(-9f, -23f, 2.4f));
+            pillars.Add(new ShinjukuRuinPillar(9f, -23f, 2.4f));
+            pillars.Add(new ShinjukuRuinPillar(-11f, 22f, 2.2f));
+            pillars.Add(new ShinjukuRuinPillar(11f, 22f, 2.2f));
+        }
+
+        public void Reset()
+        {
+            phase = ShinjukuPhase.IntroBlack;
+            phaseT = 0f;
+            realT = 0f;
+            inRuins = false;
+            orbitAngle = 0f;
+            openingFlare = 0f;
+            openingPurpleZ = -78f;
+            openingPurpleActive = false;
+            openingDodged = false;
+            openingResolved = false;
+            worldSlashT = 0f;
+            worldSlashHitDone = false;
+            gojoLanded = false;
+            gojoBisected = false;
+            gojoCorpseX = gojoCorpseZ = gojoCorpseYaw = 0f;
+
+            kashimoActive = false; kashimoLanded = false;
+            kashimoX = 22f; kashimoY = 44f; kashimoZ = -34f; kashimoYaw = 0f;
+            kashimoHp = KASHIMO_MAX_HP; kashimoHpLag = KASHIMO_MAX_HP;
+            kashimoAtkCd = 1.4f; kashimoDashCd = 2.2f; kashimoAnimT = 0f;
+            kashimoOrbCd = 1.8f; kashimoSpitAnimT = 0f;
+            mbaActive = false; mbaElapsed = 0f; kashimoStaffSwingT = 0f;
+            lightningStacks = 0; paralyzeT = 0f;
+            woundedMeguna = false; tenShadowsDestroyed = false; shrineDisabled = false;
+            heianForm = false; damageMult = 1.0f;
+            sukunaMaxHp = SUKUNA_MAX_HP;
+            cdWorldSlashZ = 0f; worldSlashChantT = 0f;
+            waffleHitDone = false; waffleSlashT = 0f;
+            _kashimoDiveBoltT = 0.25f;
+            _lockWarnCd = 0f;
+
+            sukunaX = 0f; sukunaY = 0f; sukunaZ = 0f; sukunaYaw = GameMath.PI;
+            sukunaVx = 0f; sukunaVz = 0f;
+            sukunaHp = SUKUNA_MAX_HP; sukunaHpLag = SUKUNA_MAX_HP;
+            sukunaInvulnT = 0f; sukunaDashT = 0f; sukunaHasDashYaw = false;
+            sukunaHitFlashT = 0f; sukunaAtkAnimT = 0f; sukunaAtkKind = "";
+            playerStunT = 0f;
+            finaleLocked1Pct = false;
+
+            cdDismantle = cdCleave = cdFuga = cdDomain = cdTenShadows = cdRct = cdDash = 0f;
+            _cleaveWarnCd = 0f;
+            _shrineSealWarnCd = 0f;
+            fugaChargeT = 0f;
+            shrineActive = false; shrineElapsed = 0f; shrineTickAcc = 0f;
+            worldSlashUnlocked = false;
+            worldSlashUnlockDelay = -1f;
+            lockOn = true;
+
+            mahoAlive = false; mahoHp = mahoMaxHp; mahoAtkCd = 0f; mahoAnimT = 0f;
+            agitoAlive = false; agitoHp = agitoMaxHp; agitoAtkCd = 0f; agitoDashCd = 2.0f; agitoAnimT = 0f; agitoOrbitA = 0f;
+            adaptBarVisible = false; adaptProgress = 0f; adaptWheelStep = 0;
+
+            gojoX = 0f; gojoY = 0f; gojoZ = -78f; gojoYaw = 0f;
+            gojoHp = GOJO_MAX_HP; gojoHpLag = GOJO_MAX_HP;
+            infinityActive = true;
+            gojoInvulnT = 0f; gojoHitFlashT = 0f;
+            gojoAtkCd = 1.6f; gojoMeleeCd = 0.8f; gojoMeleeWindupT = 0f; gojoMeleeBlueActive = false;
+            gojoOrbCycle = 0; gojoRedFollowT = -1f; gojoBlinkCd = 4.2f;
+            gojoStrafeDir = 1f; gojoStrafeTimer = 2.5f;
+
+            uvActive = false; uvClashActive = false; uvClashT = 0f;
+            gojoFallingBlossom = false;
+            uv70Done = false; uv40Done = false;
+            phase20Done = false; phase10Done = false;
+            unlimitedPurpleTriggered = false;
+            specialCollideDelay = -1f;
+
+            subtitleText = "时间很快来到12月24号";
+            subtitleTimer = 2.8f;
+            subtitleColorKind = 0f;
+            flashPurple = flashRed = flashWhite = shake = infinityRippleT = 0f;
+
+            orbs.Clear();
+            slashes.Clear();
+            _events.Clear();
+            Emit("phase_intro_black", "时间很快来到12月24号", 0f, 0f, 0f, 0f, 0f);
+        }
+
+        private void Emit(string type, string text, float x, float y, float z, float value, float radius)
+        {
+            ShinjukuEvent ev = new ShinjukuEvent();
+            ev.type = type; ev.text = text;
+            ev.x = x; ev.y = y; ev.z = z;
+            ev.value = value; ev.radius = radius;
+            _events.Add(ev);
+        }
+
+        private void EmitLine(string type, float x1, float y1, float z1, float x2, float y2, float z2, float value)
+        {
+            ShinjukuEvent ev = new ShinjukuEvent();
+            ev.type = type;
+            ev.x = x1; ev.y = y1; ev.z = z1;
+            ev.x2 = x2; ev.y2 = y2; ev.z2 = z2;
+            ev.value = value;
+            _events.Add(ev);
+        }
+
+        private void SetSubtitle(string txt, float dur, float colorKind)
+        {
+            subtitleText = txt;
+            subtitleTimer = dur;
+            subtitleColorKind = colorKind;
+            Emit("subtitle", txt, 0f, 0f, 0f, dur, colorKind);
+        }
+
+        public List<ShinjukuEvent> DrainEvents()
+        {
+            if (_events.Count == 0) return null;
+            List<ShinjukuEvent> copy = new List<ShinjukuEvent>(_events);
+            _events.Clear();
+            return copy;
+        }
+
+        public float DistSukunaGojo()
+        {
+            return GameMath.Hypot(ActiveEnemyX() - sukunaX, ActiveEnemyZ() - sukunaZ);
+        }
+
+        public bool TriggerWorldSlash()
+        {
+            if (!worldSlashUnlocked || phase != ShinjukuPhase.Battle) return false;
+            worldSlashUnlocked = false;
+            phase = ShinjukuPhase.WorldSlash;
+            phaseT = 0f;
+            worldSlashT = 0f;
+            worldSlashHitDone = false;
+            gojoLanded = false;
+            gojoBisected = false;
+            gojoCorpseX = gojoCorpseZ = gojoCorpseYaw = 0f;
+
+            kashimoActive = false; kashimoLanded = false;
+            kashimoX = 22f; kashimoY = 44f; kashimoZ = -34f; kashimoYaw = 0f;
+            kashimoHp = KASHIMO_MAX_HP; kashimoHpLag = KASHIMO_MAX_HP;
+            kashimoAtkCd = 1.4f; kashimoDashCd = 2.2f; kashimoAnimT = 0f;
+            kashimoOrbCd = 1.8f; kashimoSpitAnimT = 0f;
+            mbaActive = false; mbaElapsed = 0f; kashimoStaffSwingT = 0f;
+            lightningStacks = 0; paralyzeT = 0f;
+            woundedMeguna = false; tenShadowsDestroyed = false; shrineDisabled = false;
+            heianForm = false; damageMult = 1.0f;
+            sukunaMaxHp = SUKUNA_MAX_HP;
+            cdWorldSlashZ = 0f; worldSlashChantT = 0f;
+            waffleHitDone = false; waffleSlashT = 0f;
+            _kashimoDiveBoltT = 0.25f;
+            _lockWarnCd = 0f;
+            uvActive = false;
+            uvClashActive = false;
+            orbs.Clear();
+            slashes.Clear();
+            SetSubtitle("「龙鳞、反发、成双之流星」", 3.4f, 4f);
+            Emit("world_slash_start", "「龙鳞、反发、成双之流星」", sukunaX, sukunaY + 1.5f, sukunaZ, 0f, 0f);
+            Emit("sfx", "jjk_world_slash", sukunaX, sukunaY, sukunaZ, 1f, 0f);
+            shake = 1.4f;
+            flashWhite = 0.65f;
+            return true;
+        }
+
+        public void EnterBattleDirectlyForTest()
+        {
+            inRuins = true;
+            openingPurpleActive = false;
+            openingResolved = true;
+            phase = ShinjukuPhase.Battle;
+            phaseT = 0f;
+            sukunaX = 0f; sukunaY = 0f; sukunaZ = 14f; sukunaYaw = GameMath.PI;
+            gojoX = 0f; gojoY = 0f; gojoZ = -14f; gojoYaw = 0f;
+            Emit("enter_ruins", "", 0f, 0f, 0f, 0f, 0f);
+        }
+
+        public void StartKashimoGauntletPreview()
+        {
+            Reset();
+            inRuins = true;
+            openingPurpleActive = false;
+            openingResolved = true;
+            gojoBisected = false;
+            sukunaX = 0f; sukunaY = 0f; sukunaZ = 10f; sukunaYaw = GameMath.PI;
+            gojoX = 0f; gojoY = 0f; gojoZ = -2f; gojoYaw = 0f;
+            gojoHp = 2500f; gojoHpLag = 2500f;
+            infinityActive = false; adaptProgress = 100f; adaptWheelStep = 8;
+            sukunaHp = SUKUNA_MAX_HP * 0.01f; sukunaHpLag = sukunaHp;
+            finaleLocked1Pct = true;
+            worldSlashUnlocked = true;
+            phase = ShinjukuPhase.Battle;
+            phaseT = 0f;
+            Emit("enter_ruins", "", 0f, 0f, 0f, 0f, 0f);
+            TriggerWorldSlash();
+        }
+
+        public float ActiveEnemyX() { return phase == ShinjukuPhase.KashimoBattle ? kashimoX : gojoX; }
+        public float ActiveEnemyZ() { return phase == ShinjukuPhase.KashimoBattle ? kashimoZ : gojoZ; }
+
+        public void Update(float dt, ShinjukuInput input, float camYaw)
+        {
+            if (dt <= 0f) return;
+            if (dt > 0.05f) dt = 0.05f;
+            if (input == null) input = new ShinjukuInput();
+
+            realT += dt;
+            phaseT += dt;
+
+            flashPurple = Math.Max(0f, flashPurple - dt * 1.45f);
+            flashRed = Math.Max(0f, flashRed - dt * 2.2f);
+            flashWhite = Math.Max(0f, flashWhite - dt * 2.4f);
+            shake = Math.Max(0f, shake - dt * 2.6f);
+            infinityRippleT = Math.Max(0f, infinityRippleT - dt * 2.5f);
+            if (subtitleTimer > 0f)
+            {
+                subtitleTimer -= dt;
+                if (subtitleTimer <= 0f) subtitleText = "";
+            }
+            if (sukunaHpLag > sukunaHp) sukunaHpLag = Math.Max(sukunaHp, sukunaHpLag - SUKUNA_MAX_HP * 0.45f * dt);
+            else sukunaHpLag = sukunaHp;
+            if (gojoHpLag > gojoHp) gojoHpLag = Math.Max(gojoHp, gojoHpLag - GOJO_MAX_HP * 0.25f * dt);
+            else gojoHpLag = gojoHp;
+            if (kashimoHpLag > kashimoHp) kashimoHpLag = Math.Max(kashimoHp, kashimoHpLag - KASHIMO_MAX_HP * 0.25f * dt);
+            else kashimoHpLag = kashimoHp;
+
+            if (phase == ShinjukuPhase.IntroBlack)
+            {
+                if (phaseT >= 2.8f)
+                {
+                    phase = ShinjukuPhase.IntroOrbit;
+                    phaseT = 0f;
+                    orbitAngle = 0f;
+                    subtitleText = "";
+                    Emit("phase_orbit", "", 0f, 0f, 0f, 0f, 0f);
+                }
+                return;
+            }
+
+            if (phase == ShinjukuPhase.IntroOrbit)
+            {
+                float dur = 5.0f;
+                orbitAngle = Math.Min(1f, phaseT / dur) * GameMath.TAU;
+                if (phaseT >= dur)
+                {
+                    phase = ShinjukuPhase.OpeningCharge;
+                    phaseT = 0f;
+                    openingFlare = 0f;
+                    Emit("opening_charge", "", 0f, 1.8f, -78f, 0f, 0f);
+                    Emit("sfx", "jjk_purple", 0f, 1.8f, -78f, 0.9f, 0f);
+                }
+                return;
+            }
+
+            if (phase == ShinjukuPhase.OpeningCharge)
+            {
+                float dur = 0.85f;
+                openingFlare = Math.Min(1f, phaseT / dur);
+                if (phaseT >= dur)
+                {
+                    phase = ShinjukuPhase.OpeningDodge;
+                    phaseT = 0f;
+                    openingPurpleActive = true;
+                    openingPurpleZ = -78f;
+                    openingDodged = false;
+                    openingResolved = false;
+                    SetSubtitle("200% 虚式·「茈」来袭！立即按 [Shift] 闪避！", 1.0f, 3f);
+                    Emit("opening_launch", "", 0f, 1.8f, -78f, 0f, 0f);
+                    Emit("sfx", "jjk_purple", 0f, 1.8f, -40f, 1.25f, 0f);
+                }
+                return;
+            }
+
+            if (phase == ShinjukuPhase.OpeningDodge)
+            {
+                float dur = 1.00f;
+                float u = Math.Min(1f, phaseT / dur);
+                openingPurpleZ = -78f + u * 78f;
+
+                if (input.dash && !openingDodged)
+                {
+                    openingDodged = true;
+                    sukunaDashT = 0.36f;
+                    sukunaInvulnT = 0.65f;
+                    sukunaX = 5.2f;
+                    sukunaYaw = GameMath.PI;
+                    Emit("opening_dodged", "完美闪避！躲开了 200% 虚式·「茈」！", sukunaX, 1.2f, sukunaZ, 0f, 0f);
+                    Emit("sfx", "perfect_dodge", sukunaX, 1.0f, sukunaZ, 1.1f, 0f);
+                    flashWhite = 0.45f;
+                }
+                if (openingDodged && sukunaDashT > 0f)
+                {
+                    sukunaDashT = Math.Max(0f, sukunaDashT - dt);
+                }
+
+                if (phaseT >= dur && !openingResolved)
+                {
+                    openingResolved = true;
+                    openingPurpleActive = false;
+                    if (!openingDodged)
+                    {
+                        float half = SUKUNA_MAX_HP * 0.50f;
+                        sukunaHp = Math.Max(1f, sukunaHp - half);
+                        flashPurple = 1.0f;
+                        flashRed = 0.7f;
+                        shake = 1.6f;
+                        Emit("opening_hit", "未能闪避！承受 200% 虚式·「茈」，生命值减半！", sukunaX, 1.5f, sukunaZ, half, 0f);
+                        Emit("sfx", "explode", sukunaX, 1.5f, sukunaZ, 0.85f, 0f);
+                    }
+                    else
+                    {
+                        flashPurple = 0.75f;
+                        shake = 1.0f;
+                    }
+                    phase = ShinjukuPhase.RuinTransition;
+                    phaseT = 0f;
+                    Emit("ruin_transition", "", 0f, 0f, 0f, 0f, 0f);
+                }
+                return;
+            }
+
+            if (phase == ShinjukuPhase.RuinTransition)
+            {
+                if (phaseT >= 0.45f && !inRuins)
+                {
+                    inRuins = true;
+                    sukunaX = 0f; sukunaY = 0f; sukunaZ = 14f; sukunaYaw = GameMath.PI;
+                    gojoX = 0f; gojoY = 18f; gojoZ = -26f; gojoYaw = 0f;
+                    Emit("enter_ruins", "", 0f, 0f, 0f, 0f, 0f);
+                }
+                if (phaseT >= 1.0f)
+                {
+                    phase = ShinjukuPhase.GojoLanding;
+                    phaseT = 0f;
+                    gojoLanded = false;
+                }
+                return;
+            }
+
+            if (phase == ShinjukuPhase.GojoLanding)
+            {
+                float jumpDur = 0.65f;
+                if (phaseT < jumpDur)
+                {
+                    float u = phaseT / jumpDur;
+                    gojoX = 0f;
+                    gojoZ = -26f + u * 33.2f;
+                    gojoY = 18f * (1f - u) * (1f - u) + (float)Math.Sin(u * GameMath.PI) * 5.5f;
+                    gojoYaw = 0f;
+                }
+                else
+                {
+                    gojoX = 0f; gojoY = 0f; gojoZ = 7.2f; gojoYaw = 0f;
+                    if (!gojoLanded)
+                    {
+                        gojoLanded = true;
+                        shake = Math.Max(shake, 0.85f);
+                        SetSubtitle("「你才是挑战者」", 2.0f, 1f);
+                        Emit("gojo_land", "「你才是挑战者」", gojoX, 0.2f, gojoZ, 0f, 5.5f);
+                        Emit("sfx", "heavyhit", gojoX, 0f, gojoZ, 0.80f, 0f);
+                    }
+                }
+                if (phaseT >= 2.3f)
+                {
+                    phase = ShinjukuPhase.Battle;
+                    phaseT = 0f;
+                    Emit("feedback", "新宿决战开始！按 [C] 召唤魔虚罗适应「无下限」", sukunaX, sukunaY, sukunaZ, 0f, 0f);
+                }
+                return;
+            }
+
+            if (phase == ShinjukuPhase.WorldSlash)
+            {
+                worldSlashT += dt;
+                if (!worldSlashHitDone && worldSlashT >= 0.85f)
+                {
+                    worldSlashHitDone = true;
+                    gojoHp = 0f;
+                    infinityActive = false;
+                    gojoFallingBlossom = false;
+                    gojoBisected = true;
+                    gojoCorpseX = gojoX;
+                    gojoCorpseZ = gojoZ;
+                    gojoCorpseYaw = gojoYaw;
+                    flashWhite = 1.0f;
+                    flashRed = 0.55f;
+                    shake = 2.0f;
+                    SetSubtitle("「没能让宿傩大人尽兴」", 2.3f, 0f);
+                    Emit("world_slash_cut", "", gojoX, gojoY + 1.4f, gojoZ, 0f, 0f);
+                    Emit("gojo_bisected", "五条悟腰斩", gojoCorpseX, 0.2f, gojoCorpseZ, gojoCorpseYaw, 0f);
+                    Emit("gojo_slain", "没能让宿傩大人尽兴", gojoX, gojoY + 1.2f, gojoZ, 0f, 0f);
+                    Emit("sfx", "heavyhit", gojoX, gojoY, gojoZ, 0.72f, 0f);
+                }
+                if (worldSlashT >= 3.2f)
+                {
+                    phase = ShinjukuPhase.KashimoIntro;
+                    phaseT = 0f;
+                    kashimoActive = true;
+                    kashimoLanded = false;
+                    kashimoX = 22f; kashimoY = 44f; kashimoZ = -34f;
+                    kashimoYaw = (float)Math.Atan2(sukunaX - kashimoX, sukunaZ - kashimoZ);
+                    _kashimoDiveBoltT = 0.25f;
+                    SetSubtitle("一刻也没有为五条悟的死哀悼，立即赶到战场的是——雷神——鹿紫云一！", 5.2f, 1f);
+                    Emit("kashimo_intro_start", "雷神 · 鹿紫云一", kashimoX, kashimoY, kashimoZ, 0f, 0f);
+                    Emit("sfx", "lightning", kashimoX, kashimoY, kashimoZ, 0.85f, 0f);
+                }
+                return;
+            }
+
+            if (phase == ShinjukuPhase.KashimoIntro)
+            {
+                float diveDur = 3.7f;
+                float tx = sukunaX;
+                float tz = sukunaZ - 8.5f;
+                ClampToArena(ref tx, ref tz, 2.0f);
+
+                if (phaseT < diveDur)
+                {
+                    float u = phaseT / diveDur;
+                    float ease = u * 0.45f + u * u * 0.55f;
+                    kashimoX = 22f + (tx - 22f) * ease;
+                    kashimoZ = -34f + (tz - (-34f)) * ease;
+                    kashimoY = 44f * (1f - u * u);
+                    kashimoYaw = (float)Math.Atan2(sukunaX - kashimoX, sukunaZ - kashimoZ);
+                    _kashimoDiveBoltT -= dt;
+                    if (_kashimoDiveBoltT <= 0f)
+                    {
+                        _kashimoDiveBoltT = 0.42f;
+                        Emit("kashimo_dive_bolt", "", kashimoX, kashimoY + 1.0f, kashimoZ, 0f, 0f);
+                        Emit("sfx", "lightning", kashimoX, kashimoY, kashimoZ, 1.15f, 0f);
+                    }
+                }
+                else
+                {
+                    kashimoX = tx; kashimoY = 0f; kashimoZ = tz;
+                    kashimoYaw = (float)Math.Atan2(sukunaX - kashimoX, sukunaZ - kashimoZ);
+                    if (!kashimoLanded)
+                    {
+                        kashimoLanded = true;
+                        shake = 1.45f;
+                        flashWhite = 0.72f;
+                        Emit("kashimo_land", "", kashimoX, 0.2f, kashimoZ, 0f, 8.5f);
+                        Emit("sfx", "explode", kashimoX, 0.2f, kashimoZ, 0.90f, 0f);
+                    }
+                }
+                if (phaseT >= 5.2f)
+                {
+                    phase = ShinjukuPhase.KashimoBattle;
+                    phaseT = 0f;
+                    // Post-Gojo Wounded Meguna: EXACT 1% HP, no healing, no Shrine, dead Ten Shadows!
+                    finaleLocked1Pct = false;
+                    woundedMeguna = true;
+                    heianForm = false;
+                    damageMult = 1.0f;
+                    sukunaMaxHp = SUKUNA_MAX_HP;
+                    sukunaHp = SUKUNA_MAX_HP * 0.01f;
+                    sukunaHpLag = sukunaHp;
+                    mahoAlive = false; agitoAlive = false;
+                    tenShadowsDestroyed = true;
+                    shrineActive = false; shrineDisabled = true;
+                    gojoFallingBlossom = false;
+                    uvActive = false; uvClashActive = false; playerStunT = 0f;
+                    lightningStacks = 0; paralyzeT = 0f;
+                    worldSlashChantT = 0f; cdWorldSlashZ = 0f;
+                    cdRct = 0f; cdDomain = 0f; cdFuga = 0f;
+                    orbs.Clear(); slashes.Clear();
+
+                    // Kashimo activates Mythical Beast Amber (幻兽琥珀)!
+                    mbaActive = true;
+                    mbaElapsed = 0f;
+                    kashimoHp = KASHIMO_MAX_HP;
+                    kashimoHpLag = KASHIMO_MAX_HP;
+                    SetSubtitle("「幻兽琥珀」—— 全身缠绕雷电，移速极快（180 秒后自动死亡）！", 4.2f, 1f);
+                    Emit("mba_activate", "幻兽琥珀", kashimoX, 1.5f, kashimoZ, MBA_DURATION, 0f);
+                    Emit("kashimo_battle_start", "战损宿傩 (1%血) vs 幻兽琥珀 · 鹿紫云一！", kashimoX, 0f, kashimoZ, 0f, 0f);
+                }
+                return;
+            }
+
+            if (phase == ShinjukuPhase.HeianTransform)
+            {
+                if (phaseT >= 2.4f)
+                {
+                    phase = ShinjukuPhase.KashimoBattle;
+                    phaseT = 0f;
+                    Emit("feedback", "两面四手原身降临！生命翻倍、伤害翻倍、解锁 [Z] 世界斩！", sukunaX, sukunaY, sukunaZ, 0f, 0f);
+                }
+                return;
+            }
+
+            if (phase == ShinjukuPhase.KashimoWaffleFinisher)
+            {
+                waffleSlashT += dt;
+                if (waffleSlashT >= 1.05f && waffleSlashT - dt < 1.05f)
+                {
+                    Emit("waffle_grid_launch", "网格形空间斩", sukunaX, 1.5f, sukunaZ, (float)Math.Atan2(kashimoX - sukunaX, kashimoZ - sukunaZ), 0f);
+                    Emit("sfx", "jjk_slash", sukunaX, 1.5f, sukunaZ, 0.72f, 0f);
+                }
+                if (!waffleHitDone && waffleSlashT >= 1.95f)
+                {
+                    waffleHitDone = true;
+                    kashimoHp = 0f;
+                    mbaActive = false;
+                    flashWhite = 1.0f;
+                    flashRed = 0.65f;
+                    shake = 2.0f;
+                    Emit("waffle_grid_kill", "网格形空间斩 · 鹿紫云一斩杀！", kashimoX, 1.5f, kashimoZ, 0f, 0f);
+                    Emit("sfx", "explode", kashimoX, 1.5f, kashimoZ, 0.72f, 0f);
+                }
+                if (waffleSlashT >= 3.6f)
+                {
+                    phase = ShinjukuPhase.Victory;
+                    phaseT = 0f;
+                    Emit("victory", "网格空间斩 · 连战制霸！", kashimoX, 0f, kashimoZ, 0f, 0f);
+                }
+                return;
+            }
+
+            if (phase != ShinjukuPhase.Battle && phase != ShinjukuPhase.KashimoBattle) return;
+
+            // Active Battle Step
+            if (worldSlashUnlockDelay > 0f)
+            {
+                worldSlashUnlockDelay -= dt;
+                if (worldSlashUnlockDelay <= 0f)
+                {
+                    worldSlashUnlockDelay = -1f;
+                    worldSlashUnlocked = true;
+                    Emit("world_slash_unlocked", "龙鳞、反发、成双之流星 已解锁！", sukunaX, sukunaY, sukunaZ, 0f, 0f);
+                    Emit("sfx", "formup", sukunaX, sukunaY, sukunaZ, 1.0f, 0f);
+                }
+            }
+
+            if (input.worldSlash && worldSlashUnlocked)
+            {
+                TriggerWorldSlash();
+                return;
+            }
+
+            if (input.lockOn)
+            {
+                lockOn = !lockOn;
+                Emit("sfx", "lock_on", sukunaX, sukunaY, sukunaZ, lockOn ? 1.1f : 0.85f, 0f);
+            }
+
+            UpdateTimers(dt);
+            UpdateSukuna(dt, input, camYaw);
+            UpdateShrine(dt);
+            UpdateShikigami(dt);
+            if (phase == ShinjukuPhase.KashimoBattle)
+            {
+                UpdateKashimo(dt);
+                SeparateBodies(ref sukunaX, ref sukunaZ, ref kashimoX, ref kashimoZ, 1.65f);
+            }
+            else
+            {
+                UpdateGojo(dt);
+                SeparateBodies(ref sukunaX, ref sukunaZ, ref gojoX, ref gojoZ, 1.65f);
+            }
+            UpdateSlashes(dt);
+            UpdateOrbs(dt);
+        }
+
+        private void UpdateTimers(float dt)
+        {
+            cdDismantle = Math.Max(0f, cdDismantle - dt);
+            cdCleave = Math.Max(0f, cdCleave - dt);
+            cdFuga = Math.Max(0f, cdFuga - dt);
+            cdDomain = Math.Max(0f, cdDomain - dt);
+            cdTenShadows = Math.Max(0f, cdTenShadows - dt);
+            cdRct = Math.Max(0f, cdRct - dt);
+            cdDash = Math.Max(0f, cdDash - dt);
+            cdWorldSlashZ = Math.Max(0f, cdWorldSlashZ - dt);
+            _cleaveWarnCd = Math.Max(0f, _cleaveWarnCd - dt);
+            _shrineSealWarnCd = Math.Max(0f, _shrineSealWarnCd - dt);
+            _lockWarnCd = Math.Max(0f, _lockWarnCd - dt);
+
+            if (paralyzeT > 0f)
+            {
+                paralyzeT = Math.Max(0f, paralyzeT - dt);
+                if (paralyzeT <= 0f)
+                    Emit("feedback", "麻痹状态解除！", sukunaX, sukunaY, sukunaZ, 0f, 0f);
+            }
+
+            sukunaInvulnT = Math.Max(0f, sukunaInvulnT - dt);
+            sukunaHitFlashT = Math.Max(0f, sukunaHitFlashT - dt);
+            sukunaAtkAnimT = Math.Max(0f, sukunaAtkAnimT - dt);
+            gojoInvulnT = Math.Max(0f, gojoInvulnT - dt);
+            gojoHitFlashT = Math.Max(0f, gojoHitFlashT - dt);
+
+            if (playerStunT > 0f)
+            {
+                playerStunT = Math.Max(0f, playerStunT - dt);
+                if (playerStunT <= 0f)
+                {
+                    if (!uvClashActive) uvActive = false;
+                    Emit("feedback", "无量空处信息过载结束，恢复行动！", sukunaX, sukunaY, sukunaZ, 0f, 0f);
+                }
+            }
+
+            if (uvClashActive)
+            {
+                uvClashT -= dt;
+                if (uvClashT <= 0f)
+                {
+                    uvClashActive = false;
+                    playerStunT = 10.0f;
+                    flashWhite = 0.8f;
+                    shake = 1.1f;
+                    SetSubtitle("「无量空处」命中！10 秒无法进行任何操作！", 3.5f, 1f);
+                    Emit("uv_stun_hit", "未能开启领域对抗！大脑过载 10 秒！", sukunaX, sukunaY, sukunaZ, 10f, 0f);
+                    Emit("sfx", "dark", sukunaX, sukunaY, sukunaZ, 0.75f, 0f);
+                }
+            }
+        }
+
+        private void ComputeAimDir(float camYaw, out float ax, out float az)
+        {
+            if (lockOn)
+            {
+                float dx = ActiveEnemyX() - sukunaX, dz = ActiveEnemyZ() - sukunaZ;
+                float d = GameMath.Hypot(dx, dz);
+                if (d > 0.05f) { ax = dx / d; az = dz / d; return; }
+            }
+            ax = -(float)Math.Sin(camYaw);
+            az = -(float)Math.Cos(camYaw);
+        }
+
+        private float SukunaOutgoingMult()
+        {
+            float m = damageMult;
+            if (paralyzeT > 0f) m *= 0.50f;
+            return m;
+        }
+
+        private void UpdateSukuna(float dt, ShinjukuInput input, float camYaw)
+        {
+            // Cannot perform ANY action during Unlimited Void 10s overload
+            if (playerStunT > 0f)
+            {
+                sukunaVx = 0f; sukunaVz = 0f;
+                return;
+            }
+
+            // [Z] World Slash 3-second chant: CANNOT move/act, AND STILL TAKES DAMAGE!
+            if (worldSlashChantT > 0f)
+            {
+                sukunaVx = 0f; sukunaVz = 0f;
+                sukunaYaw = (float)Math.Atan2(ActiveEnemyX() - sukunaX, ActiveEnemyZ() - sukunaZ);
+                worldSlashChantT -= dt;
+                if (worldSlashChantT <= 0f)
+                {
+                    worldSlashChantT = 0f;
+                    float enemyMaxHp = phase == ShinjukuPhase.KashimoBattle ? kashimoMaxHp : gojoMaxHp;
+                    float dmg = enemyMaxHp * 0.10f * (paralyzeT > 0f ? 0.50f : 1.0f);
+                    flashWhite = 0.75f;
+                    shake = 1.35f;
+                    sukunaAtkAnimT = 0.55f;
+                    sukunaAtkKind = "world_slash_z";
+                    Emit("world_slash_z_fire", "世界斩", ActiveEnemyX(), 1.5f, ActiveEnemyZ(), sukunaYaw, 0f);
+                    Emit("sfx", "jjk_world_slash", sukunaX, 1.5f, sukunaZ, 1.05f, 0f);
+                    DamageActiveEnemy(dmg, "世界斩");
+                }
+                return;
+            }
+
+            // Exact LH movement formula matching CombatEngine.cs lines 587-596
+            float aimYaw = camYaw + GameMath.PI;
+            float rawX = (input.right ? 1f : 0f) - (input.left ? 1f : 0f);
+            float rawZ = (input.down ? 1f : 0f) - (input.up ? 1f : 0f);
+            float mvX = 0f, mvZ = 0f;
+            if (rawX != 0f || rawZ != 0f)
+            {
+                float len = GameMath.Hypot(rawX, rawZ);
+                float nx = rawX / len, nz = rawZ / len;
+                float cy = (float)Math.Cos(camYaw), sy = (float)Math.Sin(camYaw);
+                mvX = -nx * cy + nz * sy;
+                mvZ = nx * sy + nz * cy;
+            }
+            bool hasMv = GameMath.Hypot(mvX, mvZ) > 0.05f;
+
+            // Dash (Shift)
+            if (input.dash && cdDash <= 0f)
+            {
+                cdDash = 0.65f;
+                sukunaDashT = 0.24f;
+                sukunaInvulnT = 0.40f;
+                if (hasMv) sukunaDashYaw = (float)Math.Atan2(mvX, mvZ);
+                else if (input.fpsMode) sukunaDashYaw = aimYaw;
+                else sukunaDashYaw = sukunaYaw;
+                sukunaHasDashYaw = true;
+                Emit("sfx", "dash", sukunaX, sukunaY, sukunaZ, 1.15f, 0f);
+            }
+
+            if (sukunaDashT > 0f)
+            {
+                sukunaDashT -= dt;
+                float spd = 25.0f;
+                sukunaVx = (float)Math.Sin(sukunaDashYaw) * spd;
+                sukunaVz = (float)Math.Cos(sukunaDashYaw) * spd;
+                if (input.fpsMode) sukunaYaw = aimYaw;
+                else sukunaYaw = sukunaDashYaw;
+            }
+            else
+            {
+                float spd = 10.6f;
+                sukunaVx = mvX * spd;
+                sukunaVz = mvZ * spd;
+                if (input.fpsMode) sukunaYaw = aimYaw;
+                else if (lockOn) sukunaYaw = (float)Math.Atan2(ActiveEnemyX() - sukunaX, ActiveEnemyZ() - sukunaZ);
+                else if (hasMv) sukunaYaw = (float)Math.Atan2(mvX, mvZ);
+            }
+
+            sukunaX += sukunaVx * dt;
+            sukunaZ += sukunaVz * dt;
+            ClampToArena(ref sukunaX, ref sukunaZ, 0.7f);
+
+            // Z — Heian Sukuna World Slash (3s helpless chant, 10% enemy MaxHP damage!)
+            if (input.worldSlashZ)
+            {
+                if (!heianForm)
+                {
+                    if (_lockWarnCd <= 0f)
+                    {
+                        _lockWarnCd = 0.75f;
+                        Emit("feedback", "需切换至两面四手原身才能发动 [Z] 世界斩", sukunaX, sukunaY, sukunaZ, 0f, 0f);
+                        Emit("sfx", "blip", sukunaX, sukunaY, sukunaZ, 0.8f, 0f);
+                    }
+                }
+                else if (cdWorldSlashZ <= 0f)
+                {
+                    worldSlashChantT = WORLD_SLASH_Z_CHANT;
+                    cdWorldSlashZ = WORLD_SLASH_Z_CD;
+                    sukunaVx = 0f; sukunaVz = 0f;
+                    SetSubtitle("「龙鳞、反发、成双之流星……」（世界斩吟唱 3 秒！）", 3.0f, 4f);
+                    Emit("world_slash_z_chant", "", sukunaX, sukunaY + 1.5f, sukunaZ, WORLD_SLASH_Z_CHANT, 0f);
+                    Emit("sfx", "jjk_domain", sukunaX, sukunaY, sukunaZ, 1.3f, 0f);
+                    return;
+                }
+            }
+
+            // Fuga charge release
+            if (fugaChargeT > 0f)
+            {
+                fugaChargeT -= dt;
+                if (fugaChargeT <= 0f)
+                {
+                    float ax, az;
+                    ComputeAimDir(camYaw, out ax, out az);
+                    float yaw = (float)Math.Atan2(ax, az);
+                    ShinjukuSlash arrow = new ShinjukuSlash();
+                    arrow.id = _nextId++;
+                    arrow.type = "fuga_arrow";
+                    arrow.x = sukunaX + ax * 1.4f;
+                    arrow.y = sukunaY + 1.4f;
+                    arrow.z = sukunaZ + az * 1.4f;
+                    arrow.vx = ax * 52f;
+                    arrow.vz = az * 52f;
+                    arrow.yaw = yaw;
+                    arrow.r = 1.6f;
+                    arrow.dmg = FUGA_DMG * SukunaOutgoingMult();
+                    arrow.life = 1.4f;
+                    slashes.Add(arrow);
+                    sukunaAtkAnimT = 0.4f;
+                    sukunaAtkKind = "fuga_release";
+                    Emit("fuga_launch", "", arrow.x, arrow.y, arrow.z, yaw, 0f);
+                    Emit("sfx", "jjk_fuga", arrow.x, arrow.y, arrow.z, 1.0f, 0f);
+                    shake = Math.Max(shake, 0.45f);
+                }
+            }
+
+            // Left Click — 「解」 (locked while maintaining Malevolent Shrine handsign!)
+            if (input.dismantle && cdDismantle <= 0f && fugaChargeT <= 0f)
+            {
+                if (shrineActive)
+                {
+                    if (_shrineSealWarnCd <= 0f)
+                    {
+                        _shrineSealWarnCd = 0.85f;
+                        Emit("feedback", "伏魔御厨子维持结印中，无法发动「解」与「捌」", sukunaX, sukunaY, sukunaZ, 0f, 0f);
+                        Emit("sfx", "blip", sukunaX, sukunaY, sukunaZ, 0.8f, 0f);
+                    }
+                }
+                else
+                {
+                    cdDismantle = 0.28f;
+                    float ax, az;
+                    ComputeAimDir(camYaw, out ax, out az);
+                    float yaw = (float)Math.Atan2(ax, az);
+                    sukunaYaw = yaw;
+                    ShinjukuSlash sl = new ShinjukuSlash();
+                    sl.id = _nextId++;
+                    sl.type = "dismantle";
+                    sl.x = sukunaX + ax * 1.2f;
+                    sl.y = sukunaY + 1.35f;
+                    sl.z = sukunaZ + az * 1.2f;
+                    sl.vx = ax * 46f;
+                    sl.vz = az * 46f;
+                    sl.yaw = yaw;
+                    sl.r = 1.15f;
+                    sl.dmg = DISMANTLE_DMG * SukunaOutgoingMult();
+                    sl.life = 0.85f;
+                    slashes.Add(sl);
+                    sukunaAtkAnimT = 0.24f;
+                    sukunaAtkKind = "dismantle";
+                    Emit("dismantle_cast", "", sl.x, sl.y, sl.z, yaw, 0f);
+                    Emit("sfx", "jjk_slash", sl.x, sl.y, sl.z, 1.15f, 0f);
+                }
+            }
+
+            // Right Click — 「捌」 (close contact only, 2x 解; locked while maintaining Shrine handsign!)
+            if (input.cleave && cdCleave <= 0f && fugaChargeT <= 0f)
+            {
+                if (shrineActive)
+                {
+                    if (_shrineSealWarnCd <= 0f)
+                    {
+                        _shrineSealWarnCd = 0.85f;
+                        Emit("feedback", "伏魔御厨子维持结印中，无法发动「解」与「捌」", sukunaX, sukunaY, sukunaZ, 0f, 0f);
+                        Emit("sfx", "blip", sukunaX, sukunaY, sukunaZ, 0.8f, 0f);
+                    }
+                }
+                else
+                {
+                    float d = DistSukunaGojo();
+                    if (d > CLEAVE_RANGE)
+                    {
+                        if (_cleaveWarnCd <= 0f)
+                        {
+                            _cleaveWarnCd = 0.55f;
+                            Emit("feedback", "需近身接触目标才能发动「捌」", sukunaX, sukunaY, sukunaZ, 0f, 0f);
+                            Emit("sfx", "blip", sukunaX, sukunaY, sukunaZ, 0.8f, 0f);
+                        }
+                    }
+                    else
+                    {
+                        cdCleave = 0.55f;
+                        sukunaAtkAnimT = 0.34f;
+                        sukunaAtkKind = "cleave";
+                        float ex = ActiveEnemyX(), ez = ActiveEnemyZ();
+                        sukunaYaw = (float)Math.Atan2(ex - sukunaX, ez - sukunaZ);
+                        Emit("cleave_hit", "", ex, 1.35f, ez, sukunaYaw, 0f);
+                        Emit("sfx", "jjk_slash", ex, 0f, ez, 0.78f, 0f);
+                        DamageActiveEnemy(CLEAVE_DMG * SukunaOutgoingMult(), "捌");
+                    }
+                }
+            }
+
+            // E — 灶「开」 (5x 解)
+            if (input.fuga && cdFuga <= 0f && fugaChargeT <= 0f)
+            {
+                cdFuga = 9.0f;
+                fugaChargeT = 0.55f;
+                ComputeAimDir(camYaw, out fugaAimX, out fugaAimZ);
+                sukunaYaw = (float)Math.Atan2(fugaAimX, fugaAimZ);
+                sukunaAtkAnimT = 0.65f;
+                sukunaAtkKind = "fuga_charge";
+                SetSubtitle("「开」", 1.8f, 0f);
+                Emit("fuga_charge", "「开」", sukunaX, sukunaY + 1.5f, sukunaZ, sukunaYaw, 0f);
+                Emit("sfx", "changsha_fire", sukunaX, sukunaY, sukunaZ, 1.05f, 0f);
+            }
+
+            // Q — 伏魔御厨子 (10s domain, 0.1s ticks: 1x 解 for 0..5s, 2x 解 for 5..10s)
+            if (input.domain && cdDomain <= 0f)
+            {
+                if (shrineDisabled)
+                {
+                    if (_lockWarnCd <= 0f)
+                    {
+                        _lockWarnCd = 0.75f;
+                        Emit("feedback", "脑部受损，无法发动「伏魔御厨子」", sukunaX, sukunaY, sukunaZ, 0f, 0f);
+                        Emit("sfx", "blip", sukunaX, sukunaY, sukunaZ, 0.8f, 0f);
+                    }
+                }
+                else
+                {
+                cdDomain = 22.0f;
+                shrineActive = true;
+                gojoFallingBlossom = false;
+                shrineElapsed = 0f;
+                shrineTickAcc = 0f;
+                sukunaAtkAnimT = 0.8f;
+                sukunaAtkKind = "domain";
+                SetSubtitle("「领域展开 · 伏魔御厨子」", 3.2f, 4f);
+                Emit("shrine_open", "伏魔御厨子", 0f, 0f, 0f, 0f, ARENA_RADIUS);
+                Emit("sfx", "jjk_domain", 0f, 0f, 0f, 0.9f, 0f);
+                shake = Math.Max(shake, 0.9f);
+                flashRed = 0.45f;
+
+                if (uvClashActive)
+                {
+                    uvClashActive = false;
+                    uvActive = false;
+                    Emit("domain_clash_win", "领域对抗成功！「伏魔御厨子」粉碎了「无量空处」！", 0f, 0f, 0f, 0f, 0f);
+                    SetSubtitle("领域对抗成功！伏魔御厨子压制了无量空处！", 3.2f, 4f);
+                    flashWhite = 0.6f;
+                }
+                }
+            }
+
+            // C — 十种影法术 (Summon Mahoraga & Agito)
+            if (input.tenShadows && cdTenShadows <= 0f)
+            {
+                if (heianForm)
+                {
+                    // Ten Shadows slot removed in Heian form
+                }
+                else if (tenShadowsDestroyed)
+                {
+                    if (_lockWarnCd <= 0f)
+                    {
+                        _lockWarnCd = 0.75f;
+                        Emit("feedback", "魔虚罗与嵌合兽·颚吐均已阵亡，无法再次召唤", sukunaX, sukunaY, sukunaZ, 0f, 0f);
+                        Emit("sfx", "blip", sukunaX, sukunaY, sukunaZ, 0.8f, 0f);
+                    }
+                }
+                else if (mahoAlive && agitoAlive)
+                {
+                    Emit("feedback", "魔虚罗与嵌合兽·颚吐已在场作战", sukunaX, sukunaY, sukunaZ, 0f, 0f);
+                    Emit("sfx", "blip", sukunaX, sukunaY, sukunaZ, 0.85f, 0f);
+                }
+                else
+                {
+                    cdTenShadows = 14.0f;
+                    mahoAlive = true;
+                    mahoHp = mahoMaxHp;
+                    mahoX = sukunaX - 2.6f; mahoY = 0f; mahoZ = sukunaZ + 1.0f;
+                    mahoAtkCd = 0.6f;
+
+                    agitoAlive = true;
+                    agitoHp = agitoMaxHp;
+                    agitoX = sukunaX + 2.8f; agitoY = 0f; agitoZ = sukunaZ + 1.2f;
+                    agitoAtkCd = 0.7f;
+                    agitoDashCd = 1.6f;
+
+                    adaptBarVisible = true;
+                    sukunaAtkAnimT = 0.55f;
+                    sukunaAtkKind = "summon";
+                    SetSubtitle("「布瑠部、由良由良」—— 魔虚罗 & 嵌合兽·颚吐 现身！", 3.0f, 0f);
+                    Emit("ten_shadows_summon", "", sukunaX, sukunaY, sukunaZ, 0f, 0f);
+                    Emit("sfx", "jjk_wheel", mahoX, 2.5f, mahoZ, 1.0f, 0f);
+                }
+            }
+
+            // F — 反转术式 (+50% HP)
+            if (input.rct && cdRct <= 0f)
+            {
+                if (woundedMeguna)
+                {
+                    if (_lockWarnCd <= 0f)
+                    {
+                        _lockWarnCd = 0.75f;
+                        Emit("feedback", "战损极限状态（1%血），无法回血！", sukunaX, sukunaY, sukunaZ, 0f, 0f);
+                        Emit("sfx", "blip", sukunaX, sukunaY, sukunaZ, 0.8f, 0f);
+                    }
+                }
+                else if (finaleLocked1Pct)
+                {
+                    Emit("feedback", "已濒临极限！请释放「龙鳞、反发、成双之流星」！", sukunaX, sukunaY, sukunaZ, 0f, 0f);
+                }
+                else
+                {
+                    cdRct = 12.0f;
+                    float heal = sukunaMaxHp * 0.50f;
+                    sukunaHp = Math.Min(sukunaMaxHp, sukunaHp + heal);
+                    Emit("rct_heal", "反转术式 +" + ((int)heal), sukunaX, sukunaY + 1.4f, sukunaZ, heal, 0f);
+                    Emit("sfx", "heal", sukunaX, sukunaY, sukunaZ, 1.05f, 0f);
+                }
+            }
+        }
+
+        private void UpdateShrine(float dt)
+        {
+            if (!shrineActive) return;
+            shrineElapsed += dt;
+            shrineTickAcc += dt;
+
+            // At 3.0s of Malevolent Shrine, Gojo triggers 「落花之情」 (immune to Shrine slashes!)
+            if (phase == ShinjukuPhase.Battle && shrineElapsed >= 3.0f && !gojoFallingBlossom)
+            {
+                gojoFallingBlossom = true;
+                SetSubtitle("「落花之情」", 3.2f, 1f);
+                Emit("falling_blossom_open", "「落花之情」—— 免疫伏魔御厨子斩击！", gojoX, gojoY + 1.4f, gojoZ, 0f, 4.5f);
+                Emit("sfx", "jjk_infinity", gojoX, gojoY + 1.4f, gojoZ, 1.2f, 0f);
+            }
+
+            // Exact 0.1s ticks: 1x 解 for first 5s, 2x 解 after 5s!
+            while (shrineTickAcc >= 0.09999f)
+            {
+                shrineTickAcc -= 0.1f;
+                float dmg = shrineElapsed >= 5.0f ? (DISMANTLE_DMG * 2f) : DISMANTLE_DMG;
+                string tag = shrineElapsed >= 5.0f ? "御厨子·捌" : "御厨子·解";
+                Emit("shrine_tick", tag, ActiveEnemyX(), 1.3f, ActiveEnemyZ(), dmg, ARENA_RADIUS);
+                DamageActiveEnemy(dmg, tag);
+                if (shrineElapsed >= 10.0f) break;
+            }
+
+            if (shrineElapsed >= 10.0f)
+            {
+                shrineActive = false;
+                gojoFallingBlossom = false;
+                Emit("shrine_close", "", 0f, 0f, 0f, 0f, 0f);
+            }
+        }
+
+        private void UpdateShikigami(float dt)
+        {
+            if (mahoAlive)
+            {
+                // 10% max HP / sec regen
+                mahoHp = Math.Min(mahoMaxHp, mahoHp + mahoMaxHp * 0.10f * dt);
+
+                // Adaptation +3% / sec
+                if (adaptProgress < 100f)
+                {
+                    adaptProgress = Math.Min(100f, adaptProgress + 3.0f * dt);
+                    int step = (int)Math.Floor(adaptProgress / 12.5f);
+                    if (step > 8) step = 8;
+                    if (step > adaptWheelStep)
+                    {
+                        adaptWheelStep = step;
+                        Emit("wheel_turn", "", mahoX, mahoY + 3.8f, mahoZ, adaptWheelStep, adaptProgress);
+                        Emit("sfx", "jjk_wheel", mahoX, mahoY + 3.5f, mahoZ, 1.0f + step * 0.04f, 0f);
+                    }
+                    if (adaptProgress >= 100f && infinityActive)
+                    {
+                        infinityActive = false;
+                        flashWhite = 0.7f;
+                        shake = 0.9f;
+                        SetSubtitle("魔虚罗适应完成！五条悟「无下限」已解除！", 4.0f, 0f);
+                        Emit("adapt_complete", "魔虚罗适应完成！无下限已解除！", gojoX, gojoY + 1.5f, gojoZ, 0f, 0f);
+                        Emit("sfx", "formup", mahoX, mahoY + 2f, mahoZ, 1.1f, 0f);
+                    }
+                }
+
+                // Chase & slash Gojo with Sword of Extermination
+                float dx = gojoX - mahoX, dz = gojoZ - mahoZ;
+                float dist = GameMath.Hypot(dx, dz);
+                if (dist > 0.05f) mahoYaw = (float)Math.Atan2(dx, dz);
+                if (dist > 2.7f)
+                {
+                    float spd = 9.0f;
+                    mahoX += (dx / dist) * spd * dt;
+                    mahoZ += (dz / dist) * spd * dt;
+                    ClampToArena(ref mahoX, ref mahoZ, 1.0f);
+                }
+                mahoAtkCd -= dt;
+                mahoAnimT = Math.Max(0f, mahoAnimT - dt);
+                if (dist <= 3.3f && mahoAtkCd <= 0f)
+                {
+                    mahoAtkCd = 1.15f;
+                    mahoAnimT = 0.42f;
+                    Emit("maho_slash", "", gojoX, gojoY + 1.4f, gojoZ, mahoYaw, 0f);
+                    Emit("sfx", "jjk_slash", mahoX, mahoY + 1.4f, mahoZ, 0.92f, 0f);
+                    DamageGojo(DISMANTLE_DMG, "退魔之剑");
+                }
+            }
+
+            if (agitoAlive)
+            {
+                // Agito self-regen 5% / sec + heals Sukuna 1% / sec (unless locked at 1%)
+                agitoHp = Math.Min(agitoMaxHp, agitoHp + agitoMaxHp * 0.05f * dt);
+                if (!finaleLocked1Pct && sukunaHp > 0f && sukunaHp < SUKUNA_MAX_HP)
+                {
+                    sukunaHp = Math.Min(SUKUNA_MAX_HP, sukunaHp + SUKUNA_MAX_HP * 0.01f * dt);
+                }
+
+                // High-mobility flanking orbit + periodic blink-dash
+                agitoOrbitA += dt * 1.65f;
+                float desiredX = gojoX + (float)Math.Cos(agitoOrbitA) * 7.8f;
+                float desiredZ = gojoZ + (float)Math.Sin(agitoOrbitA) * 7.8f;
+                ClampToArena(ref desiredX, ref desiredZ, 1.0f);
+                float dx = desiredX - agitoX, dz = desiredZ - agitoZ;
+                float dist = GameMath.Hypot(dx, dz);
+                agitoDashCd -= dt;
+                if (agitoDashCd <= 0f)
+                {
+                    agitoDashCd = 2.6f;
+                    agitoX = desiredX; agitoZ = desiredZ;
+                    Emit("agito_dash", "", agitoX, agitoY + 1.2f, agitoZ, 0f, 0f);
+                }
+                else if (dist > 0.1f)
+                {
+                    float spd = 12.0f;
+                    float step = Math.Min(dist, spd * dt);
+                    agitoX += (dx / dist) * step;
+                    agitoZ += (dz / dist) * step;
+                    ClampToArena(ref agitoX, ref agitoZ, 1.0f);
+                }
+                agitoYaw = (float)Math.Atan2(gojoX - agitoX, gojoZ - agitoZ);
+
+                // Lightning strike dealing 解 damage
+                agitoAtkCd -= dt;
+                agitoAnimT = Math.Max(0f, agitoAnimT - dt);
+                float gDist = GameMath.Hypot(gojoX - agitoX, gojoZ - agitoZ);
+                if (gDist <= 16.5f && agitoAtkCd <= 0f)
+                {
+                    agitoAtkCd = 1.25f;
+                    agitoAnimT = 0.35f;
+                    EmitLine("agito_lightning", agitoX, agitoY + 1.9f, agitoZ, gojoX, gojoY + 1.3f, gojoZ, DISMANTLE_DMG);
+                    Emit("sfx", "lightning", gojoX, gojoY + 1.3f, gojoZ, 1.1f, 0f);
+                    DamageGojo(DISMANTLE_DMG, "颚吐·雷击");
+                }
+            }
+        }
+
+        private bool RollBlackFlash()
+        {
+            float ch = blackFlashChanceOverride >= 0f ? blackFlashChanceOverride : BLACK_FLASH_CHANCE;
+            return ch > 0f && _rng.NextDouble() < ch;
+        }
+
+        public void DamageActiveEnemy(float amount, string source)
+        {
+            if (phase == ShinjukuPhase.KashimoBattle) DamageKashimo(amount, source);
+            else DamageGojo(amount, source);
+        }
+
+        public void DamageKashimo(float amount, string source)
+        {
+            if (phase != ShinjukuPhase.KashimoBattle || amount <= 0f) return;
+            if (RollBlackFlash())
+            {
+                amount *= 2.0f;
+                if (!woundedMeguna)
+                {
+                    sukunaHp = Math.Min(sukunaMaxHp, sukunaHp + sukunaMaxHp * 0.20f);
+                }
+                flashRed = Math.Max(flashRed, 0.72f);
+                shake = Math.Max(shake, 1.25f);
+                SetSubtitle("「黑 闪」！！", 1.6f, 4f);
+                Emit("black_flash", "宿傩·黑闪", kashimoX, kashimoY + 1.5f, kashimoZ, amount, 0f);
+                Emit("sfx", "jjk_black_flash", kashimoX, kashimoY + 1.5f, kashimoZ, 1.0f, 0f);
+                source = "黑闪·" + source;
+            }
+            kashimoHp = Math.Max(0f, kashimoHp - amount);
+            Emit("kashimo_dmg", source, kashimoX, kashimoY + 2.2f, kashimoZ, amount, 0f);
+
+            // At <= 1% HP, trigger 「龙鳞、反发、成双之流星」 Waffle Grid Spatial Slash Finisher!
+            float onePct = KASHIMO_MAX_HP * 0.01f;
+            if (kashimoHp <= onePct)
+            {
+                kashimoHp = onePct;
+                phase = ShinjukuPhase.KashimoWaffleFinisher;
+                phaseT = 0f;
+                waffleSlashT = 0f;
+                waffleHitDone = false;
+                worldSlashChantT = 0f;
+                slashes.Clear();
+                orbs.Clear();
+                SetSubtitle("「龙鳞、反发、成双之流星」", 3.6f, 4f);
+                Emit("waffle_chant", "「龙鳞、反发、成双之流星」", sukunaX, 1.6f, sukunaZ, 0f, 0f);
+                Emit("sfx", "jjk_world_slash", sukunaX, 1.5f, sukunaZ, 0.92f, 0f);
+            }
+        }
+
+        private void UpdateKashimo(float dt)
+        {
+            // Mythical Beast Amber (幻兽琥珀) 180s auto-death countdown
+            if (mbaActive)
+            {
+                mbaElapsed += dt;
+                if (mbaElapsed >= MBA_DURATION)
+                {
+                    kashimoHp = 0f;
+                    mbaActive = false;
+                    phase = ShinjukuPhase.Victory;
+                    phaseT = 0f;
+                    SetSubtitle("幻兽琥珀 180 秒时限已至，鹿紫云一肉体化为雷电消散！", 4.5f, 1f);
+                    Emit("victory", "幻兽琥珀崩解 · 宿傩胜！", kashimoX, 0f, kashimoZ, 0f, 0f);
+                    return;
+                }
+            }
+
+            float dx = sukunaX - kashimoX, dz = sukunaZ - kashimoZ;
+            float dist = GameMath.Hypot(dx, dz);
+            if (dist > 0.05f) kashimoYaw = (float)Math.Atan2(dx, dz);
+            kashimoAnimT = Math.Max(0f, kashimoAnimT - dt);
+            kashimoStaffSwingT = Math.Max(0f, kashimoStaffSwingT - dt);
+            kashimoSpitAnimT = Math.Max(0f, kashimoSpitAnimT - dt);
+
+            // Extreme MBA movement speed
+            if (dist > 3.2f)
+            {
+                float spd = mbaActive ? 16.5f : 11.5f;
+                kashimoX += (dx / dist) * spd * dt;
+                kashimoZ += (dz / dist) * spd * dt;
+                ClampToArena(ref kashimoX, ref kashimoZ, 0.9f);
+            }
+
+            // MBA Peashooter head ranged lightning orb spit (ALL lightning attribute!)
+            if (mbaActive)
+            {
+                kashimoOrbCd -= dt;
+                if (kashimoOrbCd <= 0f && dist <= 32f && dist > 0.1f)
+                {
+                    kashimoOrbCd = 2.1f;
+                    kashimoSpitAnimT = 0.42f;
+                    kashimoAnimT = 0.35f;
+                    float nx = dx / dist, nz = dz / dist;
+                    ShinjukuOrb lo = new ShinjukuOrb();
+                    lo.id = _nextId++;
+                    lo.type = "lightning_orb";
+                    lo.x = kashimoX + nx * 0.95f;
+                    lo.y = 1.62f;
+                    lo.z = kashimoZ + nz * 0.95f;
+                    lo.vx = nx * KASHIMO_LIGHTNING_ORB_SPEED;
+                    lo.vz = nz * KASHIMO_LIGHTNING_ORB_SPEED;
+                    lo.r = 0.85f;
+                    lo.dmg = KASHIMO_LIGHTNING_ORB_DMG;
+                    lo.life = 2.6f;
+                    lo.neverExpires = false;
+                    orbs.Add(lo);
+                    Emit("kashimo_spit_orb", "幻兽琥珀·闪电球", lo.x, lo.y, lo.z, kashimoYaw, 0f);
+                    Emit("sfx", "lightning", lo.x, lo.y, lo.z, 1.32f, 0f);
+                }
+            }
+
+            // Nyoi Staff close-range AoE sweep (ALL lightning attribute!)
+            kashimoAtkCd -= dt;
+            if (dist <= KASHIMO_STAFF_AOE_RANGE && kashimoAtkCd <= 0f)
+            {
+                kashimoAtkCd = 1.15f;
+                kashimoAnimT = 0.42f;
+                kashimoStaffSwingT = 0.42f;
+                Emit("kashimo_staff_aoe", "", kashimoX, 0.3f, kashimoZ, kashimoYaw, KASHIMO_STAFF_AOE_RANGE);
+                Emit("sfx", "lightning", kashimoX, 1.3f, kashimoZ, 0.92f, 0f);
+                DamageSukuna(65f, "如意棒·雷击", true);
+            }
+
+            // High-voltage discharge bolt (lightning attribute!)
+            kashimoDashCd -= dt;
+            if (kashimoDashCd <= 0f && dist <= 20f)
+            {
+                kashimoDashCd = 3.4f;
+                kashimoAnimT = 0.32f;
+                EmitLine("kashimo_bolt", kashimoX, 1.8f, kashimoZ, sukunaX, sukunaY + 1.3f, sukunaZ, 85f);
+                Emit("sfx", "lightning", sukunaX, sukunaY + 1.3f, sukunaZ, 1.08f, 0f);
+                DamageSukuna(85f, "雷神·放电", true);
+            }
+        }
+
+        public void DamageGojo(float amount, string source)
+        {
+            if (phase != ShinjukuPhase.Battle || amount <= 0f) return;
+
+            if (infinityActive)
+            {
+                infinityRippleT = 0.45f;
+                Emit("infinity_block", "无下限", gojoX, gojoY + 1.4f, gojoZ, 0f, 0f);
+                Emit("sfx", "jjk_infinity", gojoX, gojoY + 1.4f, gojoZ, 1.0f, 0f);
+                return;
+            }
+            if (gojoInvulnT > 0f || finaleLocked1Pct)
+            {
+                Emit("gojo_invuln_block", "无敌", gojoX, gojoY + 1.4f, gojoZ, 0f, 0f);
+                return;
+            }
+            if (gojoFallingBlossom && (source == "御厨子·解" || source == "御厨子·捌"))
+            {
+                Emit("falling_blossom_block", "落花之情 · 免疫", gojoX, gojoY + 1.4f, gojoZ, 0f, 0f);
+                Emit("sfx", "block", gojoX, gojoY + 1.4f, gojoZ, 1.1f, 0f);
+                return;
+            }
+
+            if (RollBlackFlash())
+            {
+                amount *= 2.0f;
+                if (!finaleLocked1Pct && !woundedMeguna)
+                {
+                    sukunaHp = Math.Min(sukunaMaxHp, sukunaHp + sukunaMaxHp * 0.20f);
+                }
+                flashRed = Math.Max(flashRed, 0.72f);
+                shake = Math.Max(shake, 1.25f);
+                SetSubtitle("「黑 闪」！！", 1.6f, 4f);
+                Emit("black_flash", "宿傩·黑闪", gojoX, gojoY + 1.5f, gojoZ, amount, 0f);
+                Emit("sfx", "jjk_black_flash", gojoX, gojoY + 1.5f, gojoZ, 1.0f, 0f);
+                source = "黑闪·" + source;
+            }
+
+            float prev = gojoHp;
+            gojoHp = Math.Max(0f, gojoHp - amount);
+            gojoHitFlashT = 0.14f;
+            Emit("gojo_dmg", source, gojoX, gojoY + 2.2f, gojoZ, amount, 0f);
+
+            // Unlimited Void at 70% & 40%
+            float t70 = GOJO_MAX_HP * 0.70f;
+            float t40 = GOJO_MAX_HP * 0.40f;
+            float t20 = GOJO_MAX_HP * 0.20f;
+            float t10 = GOJO_MAX_HP * 0.10f;
+
+            if (!uv70Done && prev > t70 && gojoHp <= t70)
+            {
+                gojoHp = t70;
+                uv70Done = true;
+                TriggerUnlimitedVoid();
+                return;
+            }
+            if (!uv40Done && prev > t40 && gojoHp <= t40)
+            {
+                gojoHp = t40;
+                uv40Done = true;
+                TriggerUnlimitedVoid();
+                return;
+            }
+            if (!phase20Done && prev > t20 && gojoHp <= t20)
+            {
+                gojoHp = t20;
+                phase20Done = true;
+                TriggerPhase20();
+                return;
+            }
+            if (!phase10Done && prev > t10 && gojoHp <= t10)
+            {
+                gojoHp = t10;
+                phase10Done = true;
+                TriggerPhase10();
+                return;
+            }
+            // Prevent killing Gojo before the scripted 10% finale!
+            if (gojoHp < 1f && !worldSlashHitDone) gojoHp = 1f;
+        }
+
+        private void TriggerUnlimitedVoid()
+        {
+            gojoInvulnT = 5.0f;
+            uvActive = true;
+            uvClashActive = true;
+            uvClashT = 5.0f;
+            cdDomain = 0f; // Ensure fair domain clash response!
+            SetSubtitle("「无量空处」", 4.5f, 1f);
+            Emit("uv_open", "「无量空处」", 0f, 0f, 0f, 5.0f, 0f);
+            Emit("sfx", "jjk_domain", gojoX, gojoY + 2f, gojoZ, 1.35f, 0f);
+            flashWhite = 0.65f;
+            shake = 0.85f;
+        }
+
+        private void TriggerPhase20()
+        {
+            gojoInvulnT = 5.0f;
+            SetSubtitle("「位相、黄昏、智慧之瞳」", 4.8f, 1f);
+            Emit("phase20_special", "「位相、黄昏、智慧之瞳」", gojoX, gojoY + 2.0f, gojoZ, 0f, 0f);
+            Emit("sfx", "jjk_purple", gojoX, gojoY + 2f, gojoZ, 0.95f, 0f);
+
+            ShinjukuOrb sb = new ShinjukuOrb();
+            sb.id = _nextId++;
+            sb.type = "special_blue";
+            sb.x = gojoX; sb.y = 1.65f; sb.z = gojoZ;
+            sb.r = 2.15f;
+            sb.dmg = GOJO_BLUE_DMG * 1.5f;
+            sb.neverExpires = true;
+            sb.orbitAngle = (float)Math.Atan2(gojoZ, gojoX);
+            sb.orbitRadius = 13.5f;
+            sb.orbitDir = 1f;
+            orbs.Add(sb);
+        }
+
+        private void TriggerPhase10()
+        {
+            gojoInvulnT = 5.0f;
+            SetSubtitle("「位相、波罗蜜、光之柱」", 4.0f, 2f);
+            Emit("phase10_special", "「位相、波罗蜜、光之柱」", gojoX, gojoY + 2.0f, gojoZ, 0f, 0f);
+            Emit("sfx", "jjk_purple", gojoX, gojoY + 2f, gojoZ, 1.1f, 0f);
+
+            // Guarantee special_blue exists for the scripted Unlimited Purple collision
+            bool hasBlue = false;
+            for (int i = 0; i < orbs.Count; i++) if (orbs[i].type == "special_blue") { hasBlue = true; break; }
+            if (!hasBlue)
+            {
+                ShinjukuOrb sb = new ShinjukuOrb();
+                sb.id = _nextId++;
+                sb.type = "special_blue";
+                sb.x = 12f; sb.y = 1.65f; sb.z = 0f;
+                sb.r = 2.15f;
+                sb.dmg = GOJO_BLUE_DMG * 1.5f;
+                sb.neverExpires = true;
+                sb.orbitRadius = 13.5f;
+                sb.orbitDir = 1f;
+                orbs.Add(sb);
+            }
+
+            ShinjukuOrb sr = new ShinjukuOrb();
+            sr.id = _nextId++;
+            sr.type = "special_red";
+            sr.x = gojoX; sr.y = 1.65f; sr.z = gojoZ;
+            sr.r = 2.15f;
+            sr.dmg = GOJO_RED_DMG * 1.5f;
+            sr.neverExpires = true;
+            sr.orbitAngle = (float)Math.Atan2(gojoZ, gojoX) + GameMath.PI;
+            sr.orbitRadius = 13.5f;
+            sr.orbitDir = -1f;
+            sr.homingBlue = false;
+            orbs.Add(sr);
+            specialCollideDelay = 1.6f;
+        }
+
+        private void UpdateGojo(float dt)
+        {
+            float dx = sukunaX - gojoX, dz = sukunaZ - gojoZ;
+            float dist = GameMath.Hypot(dx, dz);
+            if (dist > 0.05f) gojoYaw = (float)Math.Atan2(dx, dz);
+
+            // Pause lethal offense during finale 1% HP climax so World Slash button moment feels cinematic
+            if (finaleLocked1Pct) return;
+
+            // Movement & strafing
+            gojoStrafeTimer -= dt;
+            if (gojoStrafeTimer <= 0f) { gojoStrafeTimer = 1.8f + (float)_rng.NextDouble() * 2.0f; gojoStrafeDir = -gojoStrafeDir; }
+            if (dist > 0.1f && !uvClashActive)
+            {
+                float nx = dx / dist, nz = dz / dist;
+                float rx = -nz * gojoStrafeDir, rz = nx * gojoStrafeDir;
+                float spd = 8.4f;
+                float fwd = dist > 11.5f ? 0.85f : (dist < 4.5f ? -0.35f : 0.12f);
+                gojoX += (nx * fwd + rx * 0.72f) * spd * dt;
+                gojoZ += (nz * fwd + rz * 0.72f) * spd * dt;
+                ClampToArena(ref gojoX, ref gojoZ, 0.9f);
+            }
+
+            // Teleport blink
+            gojoBlinkCd -= dt;
+            if (gojoBlinkCd <= 0f && !uvClashActive)
+            {
+                gojoBlinkCd = 4.6f + (float)_rng.NextDouble() * 2.0f;
+                float ang = (float)(_rng.NextDouble() * GameMath.TAU);
+                float r = 9.0f + (float)_rng.NextDouble() * 5.0f;
+                gojoX = sukunaX + (float)Math.Cos(ang) * r;
+                gojoZ = sukunaZ + (float)Math.Sin(ang) * r;
+                ClampToArena(ref gojoX, ref gojoZ, 1.2f);
+                Emit("gojo_blink", "", gojoX, gojoY + 1.2f, gojoZ, 0f, 0f);
+            }
+
+            // Blue-infused melee strike
+            gojoMeleeCd -= dt;
+            if (gojoMeleeWindupT > 0f)
+            {
+                gojoMeleeBlueActive = true;
+                gojoMeleeWindupT -= dt;
+                if (gojoMeleeWindupT <= 0f)
+                {
+                    if (DistSukunaGojo() <= 4.5f)
+                    {
+                        Emit("gojo_melee", "", sukunaX, sukunaY + 1.3f, sukunaZ, gojoYaw, 0f);
+                        DamageSukuna(GOJO_MELEE_DMG, "苍·体术");
+                    }
+                    gojoMeleeBlueActive = false;
+                }
+            }
+            else if (dist <= 4.2f && gojoMeleeCd <= 0f && !uvClashActive)
+            {
+                gojoMeleeCd = 1.65f;
+                gojoMeleeWindupT = 0.42f;
+                gojoMeleeBlueActive = true;
+            }
+
+            // Follow-up Red aimed at lingering Blue for natural Blue+Red -> Hollow Purple fusion!
+            if (gojoRedFollowT > 0f)
+            {
+                gojoRedFollowT -= dt;
+                if (gojoRedFollowT <= 0f)
+                {
+                    gojoRedFollowT = -1f;
+                    ShinjukuOrb blueTarget = null;
+                    for (int i = 0; i < orbs.Count; i++) if (orbs[i].type == "blue") { blueTarget = orbs[i]; break; }
+                    float tx = blueTarget != null ? blueTarget.x : sukunaX;
+                    float tz = blueTarget != null ? blueTarget.z : sukunaZ;
+                    SpawnGojoOrb("red", tx, tz, 19.5f, GOJO_RED_DMG, 4.5f);
+                }
+            }
+
+            // Blue & Red orb casting cycle
+            gojoAtkCd -= dt;
+            if (gojoAtkCd <= 0f && !uvClashActive)
+            {
+                gojoOrbCycle++;
+                if (gojoOrbCycle % 3 == 2)
+                {
+                    // Setup combo: slow Blue followed by Red targeting it to fuse into Hollow Purple!
+                    gojoAtkCd = 3.8f;
+                    SpawnGojoOrb("blue", sukunaX, sukunaZ, 7.6f, GOJO_BLUE_DMG, 5.5f);
+                    gojoRedFollowT = 0.85f;
+                }
+                else if (gojoOrbCycle % 2 == 1)
+                {
+                    gojoAtkCd = 2.6f;
+                    SpawnGojoOrb("blue", sukunaX, sukunaZ, 13.0f, GOJO_BLUE_DMG, 5.0f);
+                }
+                else
+                {
+                    gojoAtkCd = 2.8f;
+                    SpawnGojoOrb("red", sukunaX, sukunaZ, 18.5f, GOJO_RED_DMG, 4.5f);
+                }
+            }
+        }
+
+        public void SpawnGojoOrb(string type, float targetX, float targetZ, float speed, float dmg, float life)
+        {
+            float dx = targetX - gojoX, dz = targetZ - gojoZ;
+            float d = GameMath.Hypot(dx, dz);
+            if (d < 0.05f) { dx = 0f; dz = 1f; d = 1f; }
+            ShinjukuOrb o = new ShinjukuOrb();
+            o.id = _nextId++;
+            o.type = type;
+            o.x = gojoX + (dx / d) * 1.4f;
+            o.y = 1.45f;
+            o.z = gojoZ + (dz / d) * 1.4f;
+            o.vx = (dx / d) * speed;
+            o.vz = (dz / d) * speed;
+            o.r = type == "blue" ? 1.4f : 1.35f;
+            o.dmg = dmg;
+            o.life = life;
+            orbs.Add(o);
+            Emit(type == "blue" ? "cast_blue" : "cast_red", "", o.x, o.y, o.z, 0f, o.r);
+            Emit("sfx", type == "blue" ? "magic" : "heavyhit", o.x, o.y, o.z, type == "blue" ? 1.15f : 0.9f, 0f);
+        }
+
+        private void UpdateSlashes(float dt)
+        {
+            for (int i = slashes.Count - 1; i >= 0; i--)
+            {
+                ShinjukuSlash sl = slashes[i];
+                sl.x += sl.vx * dt;
+                sl.z += sl.vz * dt;
+                sl.life -= dt;
+
+                // Ruin pillar intersection -> building cut sparks (or Fuga detonation!)
+                bool hitPillar = false;
+                for (int p = 0; p < pillars.Count; p++)
+                {
+                    ShinjukuRuinPillar pl = pillars[p];
+                    if (GameMath.Hypot(sl.x - pl.x, sl.z - pl.z) <= pl.r + sl.r * 0.5f)
+                    {
+                        hitPillar = true;
+                        break;
+                    }
+                }
+                if (hitPillar)
+                {
+                    if (sl.type == "fuga_arrow") DetonateFuga(sl.x, sl.y, sl.z);
+                    else Emit("building_cut", "", sl.x, sl.y, sl.z, sl.yaw, 0f);
+                    slashes.RemoveAt(i);
+                    continue;
+                }
+
+                // Active enemy intersection (Gojo or Kashimo)
+                float ex = ActiveEnemyX(), ez = ActiveEnemyZ();
+                if (GameMath.Hypot(sl.x - ex, sl.z - ez) <= sl.r + 1.15f)
+                {
+                    if (sl.type == "fuga_arrow") DetonateFuga(sl.x, sl.y, sl.z);
+                    else DamageActiveEnemy(sl.dmg, "解");
+                    slashes.RemoveAt(i);
+                    continue;
+                }
+
+                if (sl.life <= 0f || GameMath.Hypot(sl.x, sl.z) > ARENA_RADIUS + 4f)
+                {
+                    if (sl.type == "fuga_arrow") DetonateFuga(sl.x, sl.y, sl.z);
+                    slashes.RemoveAt(i);
+                }
+            }
+        }
+
+        private void DetonateFuga(float x, float y, float z)
+        {
+            Emit("fuga_explode", "灶「开」", x, y, z, FUGA_DMG, FUGA_RADIUS);
+            Emit("sfx", "explode", x, y, z, 0.72f, 0f);
+            shake = Math.Max(shake, 1.05f);
+            flashRed = Math.Max(flashRed, 0.35f);
+            if (GameMath.Hypot(ActiveEnemyX() - x, ActiveEnemyZ() - z) <= FUGA_RADIUS + 1.0f)
+            {
+                DamageActiveEnemy(FUGA_DMG * SukunaOutgoingMult(), "灶「开」");
+            }
+        }
+
+        private void UpdateOrbs(float dt)
+        {
+            if (specialCollideDelay > 0f)
+            {
+                specialCollideDelay -= dt;
+                if (specialCollideDelay <= 0f)
+                {
+                    specialCollideDelay = -1f;
+                    for (int i = 0; i < orbs.Count; i++)
+                        if (orbs[i].type == "special_red") orbs[i].homingBlue = true;
+                }
+            }
+
+            // First update motion
+            ShinjukuOrb specialBlue = null;
+            for (int i = 0; i < orbs.Count; i++)
+                if (orbs[i].type == "special_blue") { specialBlue = orbs[i]; break; }
+
+            for (int i = orbs.Count - 1; i >= 0; i--)
+            {
+                ShinjukuOrb o = orbs[i];
+                o.age += dt;
+                o.hitCd = Math.Max(0f, o.hitCd - dt);
+
+                if (o.type == "special_blue")
+                {
+                    o.orbitAngle += 1.65f * dt;
+                    o.orbitRadius = 13.5f + (float)Math.Sin(o.age * 1.4f) * 4.2f;
+                    o.x = (float)Math.Cos(o.orbitAngle) * o.orbitRadius;
+                    o.z = (float)Math.Sin(o.orbitAngle) * o.orbitRadius;
+                }
+                else if (o.type == "special_red")
+                {
+                    if (o.homingBlue && specialBlue != null)
+                    {
+                        float dx = specialBlue.x - o.x, dz = specialBlue.z - o.z;
+                        float d = GameMath.Hypot(dx, dz);
+                        if (d > 0.05f)
+                        {
+                            float spd = 26.0f;
+                            o.x += (dx / d) * spd * dt;
+                            o.z += (dz / d) * spd * dt;
+                        }
+                    }
+                    else
+                    {
+                        o.orbitAngle += 1.95f * o.orbitDir * dt;
+                        o.orbitRadius = 13.5f + (float)Math.Cos(o.age * 1.5f) * 3.5f;
+                        o.x = (float)Math.Cos(o.orbitAngle) * o.orbitRadius;
+                        o.z = (float)Math.Sin(o.orbitAngle) * o.orbitRadius;
+                    }
+                }
+                else
+                {
+                    o.x += o.vx * dt;
+                    o.z += o.vz * dt;
+                    o.life -= dt;
+                    // Gentle suction pull from Blue orbs
+                    if (o.type == "blue" && playerStunT <= 0f)
+                    {
+                        float dx = o.x - sukunaX, dz = o.z - sukunaZ;
+                        float d = GameMath.Hypot(dx, dz);
+                        if (d > 0.8f && d < 6.2f)
+                        {
+                            sukunaX += (dx / d) * 3.2f * dt;
+                            sukunaZ += (dz / d) * 3.2f * dt;
+                        }
+                    }
+                }
+
+                // Check orb contact with Sukuna
+                if (!finaleLocked1Pct && o.hitCd <= 0f && GameMath.Hypot(o.x - sukunaX, o.z - sukunaZ) <= o.r + 0.75f)
+                {
+                    if (o.type == "lightning_orb")
+                    {
+                        DamageSukuna(o.dmg, "幻兽琥珀·闪电球", true);
+                        Emit("lightning_orb_hit", "", o.x, o.y, o.z, o.dmg, 2.6f);
+                        Emit("sfx", "lightning", o.x, o.y, o.z, 1.18f, 0f);
+                        orbs.RemoveAt(i);
+                        continue;
+                    }
+                    o.hitCd = o.neverExpires ? 0.9f : 0.45f;
+                    DamageSukuna(o.dmg, o.type == "blue" || o.type == "special_blue" ? "苍" : "赫");
+                    if (!o.neverExpires)
+                    {
+                        orbs.RemoveAt(i);
+                        continue;
+                    }
+                }
+
+                // Expire non-special orbs
+                if (!o.neverExpires && (o.life <= 0f || GameMath.Hypot(o.x, o.z) > ARENA_RADIUS + 8f))
+                {
+                    orbs.RemoveAt(i);
+                }
+            }
+
+            // Check special_blue + special_red collision -> Scripted Unlimited Hollow Purple!
+            if (!unlimitedPurpleTriggered)
+            {
+                int bIdx = -1, rIdx = -1;
+                for (int i = 0; i < orbs.Count; i++)
+                {
+                    if (orbs[i].type == "special_blue") bIdx = i;
+                    else if (orbs[i].type == "special_red") rIdx = i;
+                }
+                if (bIdx >= 0 && rIdx >= 0)
+                {
+                    float d = GameMath.Hypot(orbs[bIdx].x - orbs[rIdx].x, orbs[bIdx].z - orbs[rIdx].z);
+                    if (d <= 2.4f && orbs[rIdx].homingBlue)
+                    {
+                        float cx = (orbs[bIdx].x + orbs[rIdx].x) * 0.5f;
+                        float cz = (orbs[bIdx].z + orbs[rIdx].z) * 0.5f;
+                        orbs.RemoveAll(delegate(ShinjukuOrb x) { return x.type == "special_blue" || x.type == "special_red"; });
+                        TriggerUnlimitedPurpleClimax(cx, cz);
+                        return;
+                    }
+                }
+            }
+
+            // Check normal blue + red collision -> Hollow Purple AoE!
+            for (int i = orbs.Count - 1; i >= 0; i--)
+            {
+                if (i >= orbs.Count || orbs[i].type != "blue") continue;
+                for (int j = orbs.Count - 1; j >= 0; j--)
+                {
+                    if (j >= orbs.Count || orbs[j].type != "red" || j == i) continue;
+                    float d = GameMath.Hypot(orbs[i].x - orbs[j].x, orbs[i].z - orbs[j].z);
+                    if (d <= 2.8f)
+                    {
+                        float cx = (orbs[i].x + orbs[j].x) * 0.5f;
+                        float cz = (orbs[i].z + orbs[j].z) * 0.5f;
+                        int hi = Math.Max(i, j), lo = Math.Min(i, j);
+                        orbs.RemoveAt(hi);
+                        orbs.RemoveAt(lo);
+                        TriggerHollowPurpleBlast(cx, cz);
+                        break;
+                    }
+                }
+            }
+        }
+
+        private void TriggerHollowPurpleBlast(float x, float z)
+        {
+            flashPurple = Math.Max(flashPurple, 0.72f);
+            shake = Math.Max(shake, 1.2f);
+            SetSubtitle("虚式·「茈」！", 2.2f, 3f);
+            Emit("hollow_purple_blast", "虚式·「茈」", x, 1.6f, z, GOJO_PURPLE_DMG, 9.5f);
+            Emit("sfx", "jjk_purple", x, 1.6f, z, 1.2f, 0f);
+            if (!finaleLocked1Pct && GameMath.Hypot(sukunaX - x, sukunaZ - z) <= 9.5f)
+                DamageSukuna(GOJO_PURPLE_DMG, "虚式·「茈」");
+            if (mahoAlive && GameMath.Hypot(mahoX - x, mahoZ - z) <= 9.5f)
+                mahoHp = Math.Max(100f, mahoHp - GOJO_PURPLE_DMG * 0.9f);
+            if (agitoAlive && GameMath.Hypot(agitoX - x, agitoZ - z) <= 9.5f)
+                agitoHp = Math.Max(100f, agitoHp - GOJO_PURPLE_DMG * 1.2f);
+        }
+
+        private void TriggerUnlimitedPurpleClimax(float x, float z)
+        {
+            unlimitedPurpleTriggered = true;
+            finaleLocked1Pct = true;
+            sukunaHp = SUKUNA_MAX_HP * 0.01f; // Exact 1%!
+            mahoAlive = false;
+            agitoAlive = false;
+            uvActive = false;
+            uvClashActive = false;
+            playerStunT = 0f;
+            flashPurple = 1.0f;
+            flashWhite = 0.85f;
+            shake = 1.85f;
+            worldSlashUnlockDelay = 1.2f;
+            SetSubtitle("「九纲、偏光、乌与声明、表里之间」", 4.6f, 3f);
+            Emit("unlimited_purple_boom", "「九纲、偏光、乌与声明、表里之间」", x, 2.0f, z, 0f, ARENA_RADIUS);
+            Emit("sfx", "jjk_purple", x, 2f, z, 0.78f, 0f);
+        }
+
+        public void DamageSukuna(float amount, string source, bool isLightning = false)
+        {
+            if ((phase != ShinjukuPhase.Battle && phase != ShinjukuPhase.KashimoBattle) || amount <= 0f) return;
+            if (sukunaInvulnT > 0f || finaleLocked1Pct) return;
+            if (paralyzeT > 0f) amount *= 1.30f; // +30% damage taken while paralyzed!
+            if (isLightning)
+            {
+                lightningStacks++;
+                if (lightningStacks >= LIGHTNING_STACKS_MAX)
+                {
+                    lightningStacks = 0;
+                    paralyzeT = PARALYZE_DURATION;
+                    Emit("paralyze_start", "麻痹状态！-50%攻 / +30%易伤 (10s)", sukunaX, sukunaY + 1.6f, sukunaZ, PARALYZE_DURATION, 0f);
+                    Emit("sfx", "lightning", sukunaX, sukunaY + 1.2f, sukunaZ, 0.85f, 0f);
+                }
+            }
+            if (RollBlackFlash())
+            {
+                amount *= 2.0f;
+                if (phase == ShinjukuPhase.KashimoBattle)
+                    kashimoHp = Math.Min(KASHIMO_MAX_HP, kashimoHp + KASHIMO_MAX_HP * 0.20f);
+                else
+                    gojoHp = Math.Min(GOJO_MAX_HP, gojoHp + GOJO_MAX_HP * 0.20f);
+                flashRed = Math.Max(flashRed, 0.80f);
+                shake = Math.Max(shake, 1.35f);
+                SetSubtitle((phase == ShinjukuPhase.KashimoBattle ? "鹿紫云一" : "五条悟") + "「黑 闪」！！", 1.6f, 4f);
+                Emit("black_flash", (phase == ShinjukuPhase.KashimoBattle ? "鹿紫云一" : "五条悟") + "·黑闪", sukunaX, sukunaY + 1.5f, sukunaZ, amount, 0f);
+                Emit("sfx", "jjk_black_flash", sukunaX, sukunaY + 1.5f, sukunaZ, 0.92f, 0f);
+                source = "黑闪·" + source;
+            }
+            sukunaHp = Math.Max(0f, sukunaHp - amount);
+            sukunaHitFlashT = 0.18f;
+            flashRed = Math.Max(flashRed, 0.38f);
+            shake = Math.Max(shake, 0.45f);
+            Emit("sukuna_dmg", source, sukunaX, sukunaY + 2.0f, sukunaZ, amount, 0f);
+            Emit("sfx", "hurt", sukunaX, sukunaY, sukunaZ, 0.95f, 0f);
+            if (sukunaHp <= 0f)
+            {
+                if (phase == ShinjukuPhase.KashimoBattle && !heianForm)
+                {
+                    // Trigger 「原身，启动！」: True-Form Heian Sukuna!
+                    phase = ShinjukuPhase.HeianTransform;
+                    phaseT = 0f;
+                    heianForm = true;
+                    woundedMeguna = false;
+                    damageMult = 2.0f;
+                    paralyzeT = 0f;
+                    lightningStacks = 0;
+                    playerStunT = 0f;
+                    worldSlashChantT = 0f;
+                    finaleLocked1Pct = false;
+                    sukunaMaxHp = SUKUNA_MAX_HP * 2.0f;
+                    sukunaHp = sukunaMaxHp;
+                    sukunaHpLag = sukunaMaxHp;
+                    cdRct = 0f; cdWorldSlashZ = 0f; cdFuga = 0f; cdDismantle = 0f; cdCleave = 0f;
+                    flashRed = 0.85f;
+                    flashWhite = 0.75f;
+                    shake = 1.6f;
+                    SetSubtitle("「原身，启动！」", 3.2f, 4f);
+                    Emit("heian_transform", "原身，启动！", sukunaX, sukunaY + 1.5f, sukunaZ, 0f, 0f);
+                    Emit("sfx", "jjk_domain", sukunaX, sukunaY, sukunaZ, 1.1f, 0f);
+                    return;
+                }
+                phase = ShinjukuPhase.Defeat;
+                phaseT = 0f;
+                Emit("defeat", kashimoActive ? "原身宿傩败于雷神鹿紫云一……" : "宿傩败北……", sukunaX, sukunaY, sukunaZ, 0f, 0f);
+            }
+        }
+
+        private void SeparateBodies(ref float ax, ref float az, ref float bx, ref float bz, float minDist)
+        {
+            float dx = bx - ax;
+            float dz = bz - az;
+            float d = GameMath.Hypot(dx, dz);
+            if (d >= minDist) return;
+            float nx, nz;
+            if (d < 0.001f) { nx = 0f; nz = -1f; d = 0f; }
+            else { nx = dx / d; nz = dz / d; }
+            float push = (minDist - d) * 0.5f;
+            ax -= nx * push;
+            az -= nz * push;
+            bx += nx * push;
+            bz += nz * push;
+            ClampToArena(ref ax, ref az, 0.7f);
+            ClampToArena(ref bx, ref bz, 0.9f);
+        }
+
+        private void ClampToArena(ref float x, ref float z, float pad)
+        {
+            float d = GameMath.Hypot(x, z);
+            float maxR = ARENA_RADIUS - pad;
+            if (d > maxR && d > 0.01f)
+            {
+                x = (x / d) * maxR;
+                z = (z / d) * maxR;
+            }
+        }
+    }
+}

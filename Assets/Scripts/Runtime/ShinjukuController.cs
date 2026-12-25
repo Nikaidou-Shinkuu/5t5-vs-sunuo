@@ -1,0 +1,1391 @@
+// Orchestrates the 《咒术回战》新宿决战 Easter Egg runtime experience:
+// Rooftop 360° intro orbit + traffic animation, giant 200% Purple sphere, ruined battlefield,
+// Sukuna/Gojo/Mahoraga/Agito/Malevolent Shrine 3D sync, Unlimited Void black sphere + black hole,
+// lightning & RCT tether lines, slash rain, World-Cutting Slash, and safe cursor/audio handoff.
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using WarGod.Core;
+
+namespace WarGod.Runtime
+{
+    public class ShinjukuController : MonoBehaviour
+    {
+        public bool IsActive { get; private set; }
+        public bool IsUnlimitedVoidActive => IsActive && _engine != null && _engine.uvActive;
+
+        private Camera _cam;
+        private AudioManager _audio;
+        private VfxManager _vfx;
+        private KeybindManager _kb;
+        private Light _dirLight, _fillLight;
+        private Action _onExitToTitle;
+
+        private ShinjukuEngine _engine;
+        private ShinjukuUI _ui;
+        private bool _paused, _isFps;
+        private float _camYaw = GameMath.PI, _camPitch = -0.10f;
+        private float _acc;
+        private float _bufCleave;
+        private float _infTxtCd, _invTxtCd, _shrineDmgTxtCd, _fbTxtCd;
+
+        // 3D roots & rigs
+        private GameObject _root;
+        private ShinjukuRooftopView _rooftopView;
+        private GameObject _ruinsRoot;
+        private ShinjukuCharRig _sukunaRig, _heianRig, _gojoRig, _kashimoRig, _mahoRig, _agitoRig;
+        private GameObject _gojoCorpseGo, _waffleGridGo;
+        private GameObject _fpHands;
+        private float _mbaSparkCd;
+        private GameObject _shrineGo;
+        private Material _shrineRuneMat;
+        private GameObject _openingPurpleOrb;
+        private GameObject _uvSphereGo, _uvBlackHoleGo;
+        private Material _uvSphereMat, _uvBlackHoleMat;
+        private GameObject _worldSlashBladeGo;
+        private LineRenderer _healTetherLr;
+
+        private readonly Dictionary<int, GameObject> _orbViews = new Dictionary<int, GameObject>();
+        private readonly Dictionary<int, GameObject> _slashViews = new Dictionary<int, GameObject>();
+        private readonly List<FxBolt> _tempBolts = new List<FxBolt>();
+
+        private class FxBolt
+        {
+            public GameObject go;
+            public Material mat;
+            public float t, dur;
+        }
+
+        // Saved previous lighting state to cleanly restore Title screen on exit
+        private Color _savedFogCol, _savedAmbSky, _savedAmbEq, _savedAmbGr;
+        private float _savedFogDens;
+        private bool _savedFog;
+        private Color _savedDirCol;
+        private float _savedDirInt;
+
+        public void Init(Camera cam, AudioManager audio, VfxManager vfx, KeybindManager kb,
+            Transform canvasTransform, Font font, Light dirLight, Light fillLight, Action onExitToTitle)
+        {
+            _cam = cam;
+            _audio = audio;
+            _vfx = vfx;
+            _kb = kb;
+            _dirLight = dirLight;
+            _fillLight = fillLight;
+            _onExitToTitle = onExitToTitle;
+
+            _ui = gameObject.AddComponent<ShinjukuUI>();
+            _ui.Init(canvasTransform, font, _audio);
+            _ui.onEnterShinjuku = Enter;
+            _ui.onWorldSlash = () => { if (_engine != null) _engine.TriggerWorldSlash(); };
+            _ui.onTogglePause = TogglePause;
+            _ui.onToggleFps = () => { _isFps = !_isFps; _camPitch = _isFps ? 0f : -0.10f; };
+            _ui.onToggleLock = () => { if (_engine != null) _engine.lockOn = !_engine.lockOn; };
+            _ui.onRestart = Restart;
+            _ui.onExitTitle = ExitToTitle;
+            _ui.onPreviewKashimo = PreviewKashimoGauntlet;
+            _ui.onVolumesChanged = (m, b, s) => _audio.SetVolumes(m, b, s);
+        }
+
+        public void SetTitleButtonVisible(bool visible)
+        {
+            if (_ui != null) _ui.SetTitleButtonVisible(!IsActive && visible);
+        }
+
+        public void Enter()
+        {
+            if (IsActive) return;
+            IsActive = true;
+            _paused = false;
+            _isFps = false;
+            _camYaw = GameMath.PI;
+            _camPitch = -0.10f;
+            _acc = 0f;
+
+            // Backup lighting
+            _savedFog = RenderSettings.fog;
+            _savedFogCol = RenderSettings.fogColor;
+            _savedFogDens = RenderSettings.fogDensity;
+            _savedAmbSky = RenderSettings.ambientSkyColor;
+            _savedAmbEq = RenderSettings.ambientEquatorColor;
+            _savedAmbGr = RenderSettings.ambientGroundColor;
+            if (_dirLight != null) { _savedDirCol = _dirLight.color; _savedDirInt = _dirLight.intensity; }
+
+            _audio.StopDeathMusic();
+            if (_vfx != null) _vfx.ClearDynamicViews();
+            _bufCleave = _infTxtCd = _invTxtCd = _shrineDmgTxtCd = _fbTxtCd = 0f;
+            _audio.PlaySfx("jjk_wheel", 1.0f);
+            _audio.PlayMusic("shinjuku_boss", true);
+
+            _engine = new ShinjukuEngine();
+            BuildSceneObjects();
+            ApplyShinjukuLighting(false, false, false);
+            _ui.SetActive(true);
+            SetCursorLocked(false);
+        }
+
+        public void Restart()
+        {
+            if (!IsActive) return;
+            _paused = false;
+            _camYaw = GameMath.PI;
+            _camPitch = -0.10f;
+            _acc = 0f;
+            _bufCleave = _infTxtCd = _invTxtCd = _shrineDmgTxtCd = _fbTxtCd = 0f;
+            ClearDynamicObjects();
+            if (_vfx != null) _vfx.ClearDynamicViews();
+            if (_ui != null) _ui.ClearFloatTexts();
+            _audio.StopDeathMusic();
+            _engine.Reset();
+            if (_rooftopView != null) _rooftopView.root.SetActive(true);
+            if (_ruinsRoot != null) _ruinsRoot.SetActive(false);
+            if (_shrineGo != null) _shrineGo.SetActive(false);
+            if (_uvSphereGo != null) _uvSphereGo.SetActive(false);
+            if (_uvBlackHoleGo != null) _uvBlackHoleGo.SetActive(false);
+            if (_worldSlashBladeGo != null) _worldSlashBladeGo.SetActive(false);
+            if (_gojoRig != null) _gojoRig.root.SetActive(false);
+            if (_gojoCorpseGo != null) _gojoCorpseGo.SetActive(false);
+            if (_waffleGridGo != null) _waffleGridGo.SetActive(false);
+            if (_heianRig != null) _heianRig.root.SetActive(false);
+            if (_kashimoRig != null) _kashimoRig.root.SetActive(false);
+            if (_mahoRig != null) _mahoRig.root.SetActive(false);
+            if (_agitoRig != null) _agitoRig.root.SetActive(false);
+            _audio.PlayMusic("shinjuku_boss", true);
+            ApplyShinjukuLighting(false, false, false);
+            SetCursorLocked(false);
+        }
+
+        public void EnterKashimoPreview()
+        {
+            if (!IsActive) Enter();
+            PreviewKashimoGauntlet();
+        }
+
+        private void PreviewKashimoGauntlet()
+        {
+            if (!IsActive || _engine == null) return;
+            _paused = false;
+            _isFps = false;
+            _camYaw = 0f; _camPitch = -0.10f;
+            _acc = 0f;
+            _bufCleave = _infTxtCd = _invTxtCd = _shrineDmgTxtCd = _fbTxtCd = 0f;
+            ClearDynamicObjects();
+            if (_vfx != null) _vfx.ClearDynamicViews();
+            if (_ui != null) _ui.ClearFloatTexts();
+            _audio.StopDeathMusic();
+            if (_rooftopView != null) _rooftopView.root.SetActive(false);
+            if (_ruinsRoot != null) _ruinsRoot.SetActive(true);
+            if (_shrineGo != null) _shrineGo.SetActive(false);
+            if (_uvSphereGo != null) _uvSphereGo.SetActive(false);
+            if (_uvBlackHoleGo != null) _uvBlackHoleGo.SetActive(false);
+            if (_gojoCorpseGo != null) _gojoCorpseGo.SetActive(false);
+            if (_waffleGridGo != null) _waffleGridGo.SetActive(false);
+            if (_heianRig != null) _heianRig.root.SetActive(false);
+            if (_kashimoRig != null) _kashimoRig.root.SetActive(false);
+            if (_mahoRig != null) _mahoRig.root.SetActive(false);
+            if (_agitoRig != null) _agitoRig.root.SetActive(false);
+            if (_gojoRig != null) _gojoRig.root.SetActive(true);
+            _engine.StartKashimoGauntletPreview();
+            ApplyShinjukuLighting(true, false, false);
+            _audio.PlayMusic("shinjuku_boss", false);
+            SetCursorLocked(false);
+        }
+
+        public void ExitToTitle()
+        {
+            if (!IsActive) return;
+            IsActive = false;
+            _paused = false;
+            _bufCleave = 0f;
+            ClearSceneObjects();
+            if (_vfx != null) _vfx.ClearDynamicViews();
+            _ui.SetActive(false);
+            if (_fpHands != null) { Destroy(_fpHands); _fpHands = null; }
+
+            // Restore lighting
+            RenderSettings.fog = _savedFog;
+            RenderSettings.fogColor = _savedFogCol;
+            RenderSettings.fogDensity = _savedFogDens;
+            RenderSettings.ambientSkyColor = _savedAmbSky;
+            RenderSettings.ambientEquatorColor = _savedAmbEq;
+            RenderSettings.ambientGroundColor = _savedAmbGr;
+            if (_dirLight != null) { _dirLight.color = _savedDirCol; _dirLight.intensity = _savedDirInt; }
+
+            SetCursorLocked(false);
+            _audio.StopDeathMusic();
+            _audio.PlayMusic("title");
+            _onExitToTitle?.Invoke();
+        }
+
+        private void TogglePause()
+        {
+            if (!IsActive || _engine == null) return;
+            if (_engine.phase == ShinjukuPhase.Victory || _engine.phase == ShinjukuPhase.Defeat) return;
+            _paused = !_paused;
+            _bufCleave = 0f;
+            SetCursorLocked(ShouldLockCursor());
+        }
+
+        private bool ShouldLockCursor()
+        {
+            if (!IsActive || _paused || _engine == null) return false;
+            if (_engine.worldSlashUnlocked) return false; // Unlock so player can click finale button!
+            return _engine.phase == ShinjukuPhase.Battle || _engine.phase == ShinjukuPhase.KashimoBattle;
+        }
+
+        private void SetCursorLocked(bool locked)
+        {
+            Cursor.lockState = locked ? CursorLockMode.Locked : CursorLockMode.None;
+            Cursor.visible = !locked;
+        }
+
+        private void OnApplicationFocus(bool hasFocus)
+        {
+            if (!IsActive) return;
+            if (!hasFocus) SetCursorLocked(false);
+            else if (ShouldLockCursor()) SetCursorLocked(true);
+        }
+
+        private void BuildSceneObjects()
+        {
+            ClearSceneObjects();
+            _root = new GameObject("ShinjukuShowdownRoot");
+
+            _rooftopView = ShinjukuModels.BuildShinjukuRooftop();
+            _rooftopView.root.transform.SetParent(_root.transform, false);
+
+            _ruinsRoot = ShinjukuModels.BuildShinjukuRuins(_engine.pillars);
+            _ruinsRoot.transform.SetParent(_root.transform, false);
+            _ruinsRoot.SetActive(false);
+
+            _sukunaRig = ShinjukuModels.CreateSukuna();
+            _sukunaRig.root.transform.SetParent(_root.transform, false);
+
+            _heianRig = ShinjukuModels.CreateHeianSukuna();
+            _heianRig.root.transform.SetParent(_root.transform, false);
+            _heianRig.root.SetActive(false);
+
+            _waffleGridGo = ShinjukuModels.CreateWaffleSlashGrid();
+            _waffleGridGo.transform.SetParent(_root.transform, false);
+            _waffleGridGo.SetActive(false);
+
+            if (_fpHands == null && _cam != null) _fpHands = ShinjukuModels.CreateSukunaFirstPersonHands(_cam.transform);
+
+            _gojoRig = ShinjukuModels.CreateGojo();
+            _gojoRig.root.transform.SetParent(_root.transform, false);
+            _gojoRig.root.SetActive(false);
+
+            _gojoCorpseGo = ShinjukuModels.CreateGojoBisectedCorpse();
+            _gojoCorpseGo.transform.SetParent(_root.transform, false);
+            _gojoCorpseGo.SetActive(false);
+
+            _kashimoRig = ShinjukuModels.CreateKashimo();
+            _kashimoRig.root.transform.SetParent(_root.transform, false);
+            _kashimoRig.root.SetActive(false);
+
+            _mahoRig = ShinjukuModels.CreateMahoraga();
+            _mahoRig.root.transform.SetParent(_root.transform, false);
+            _mahoRig.root.SetActive(false);
+
+            _agitoRig = ShinjukuModels.CreateAgito();
+            _agitoRig.root.transform.SetParent(_root.transform, false);
+            _agitoRig.root.SetActive(false);
+
+            _shrineGo = ShinjukuModels.CreateMalevolentShrine(out _shrineRuneMat);
+            _shrineGo.transform.SetParent(_root.transform, false);
+            _shrineGo.SetActive(false);
+
+            // Opening giant 200% Hollow Purple sphere
+            _openingPurpleOrb = ProceduralMeshes.AttachMesh(_root.transform, "OpeningPurpleOrb",
+                ProceduralMeshes.GetSmoothSphere(28, 18), new Vector3(0f, 2.2f, -78f), Vector3.one * 8.5f,
+                ProceduralMaterials.Unlit(0x9b2cff, 3.2f), default, false);
+            _openingPurpleOrb.SetActive(false);
+
+            // Unlimited Void giant enclosing Black Sphere (Cull Front) + Overhead Black Hole billboard
+            _uvSphereMat = ProceduralMaterials.FromShader("Shaders/WarGodUnlimitedVoid");
+            _uvSphereGo = ProceduralMeshes.AttachMesh(_root.transform, "UnlimitedVoidSphere",
+                ProceduralMeshes.GetSmoothSphere(36, 24), Vector3.zero, Vector3.one * 92f, _uvSphereMat, default, false);
+            _uvSphereGo.SetActive(false);
+
+            _uvBlackHoleMat = ProceduralMaterials.FromShader("Shaders/WarGodBlackHole");
+            _uvBlackHoleGo = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            Destroy(_uvBlackHoleGo.GetComponent<Collider>());
+            _uvBlackHoleGo.name = "UnlimitedVoidBlackHole";
+            _uvBlackHoleGo.transform.SetParent(_root.transform, false);
+            _uvBlackHoleGo.transform.localScale = Vector3.one * 34f;
+            _uvBlackHoleGo.GetComponent<Renderer>().sharedMaterial = _uvBlackHoleMat;
+            _uvBlackHoleGo.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            _uvBlackHoleGo.SetActive(false);
+
+            // World-Cutting Slash gigantic jagged blade plane
+            _worldSlashBladeGo = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            Destroy(_worldSlashBladeGo.GetComponent<Collider>());
+            _worldSlashBladeGo.name = "WorldSlashRift";
+            _worldSlashBladeGo.transform.SetParent(_root.transform, false);
+            _worldSlashBladeGo.transform.localScale = new Vector3(68f, 0.35f, 4.2f);
+            _worldSlashBladeGo.GetComponent<Renderer>().sharedMaterial = ProceduralMaterials.Unlit(0xffffff, 4.0f);
+            _worldSlashBladeGo.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            _worldSlashBladeGo.SetActive(false);
+
+            // Emerald healing tether from Agito -> Sukuna
+            GameObject htGo = new GameObject("AgitoHealTether");
+            htGo.transform.SetParent(_root.transform, false);
+            _healTetherLr = htGo.AddComponent<LineRenderer>();
+            _healTetherLr.positionCount = 2;
+            _healTetherLr.startWidth = 0.14f; _healTetherLr.endWidth = 0.08f;
+            _healTetherLr.material = ProceduralMaterials.Unlit(0x38ffaa, 2.2f);
+            _healTetherLr.enabled = false;
+        }
+
+        private void ClearDynamicObjects()
+        {
+            foreach (var kv in _orbViews) if (kv.Value != null) Destroy(kv.Value);
+            _orbViews.Clear();
+            foreach (var kv in _slashViews) if (kv.Value != null) Destroy(kv.Value);
+            _slashViews.Clear();
+            for (int i = 0; i < _tempBolts.Count; i++)
+            {
+                if (_tempBolts[i].go != null) Destroy(_tempBolts[i].go);
+                if (_tempBolts[i].mat != null) Destroy(_tempBolts[i].mat);
+            }
+            _tempBolts.Clear();
+        }
+
+        private void ClearSceneObjects()
+        {
+            ClearDynamicObjects();
+            if (_sukunaRig != null) { _sukunaRig.Dispose(); _sukunaRig = null; }
+            if (_heianRig != null) { _heianRig.Dispose(); _heianRig = null; }
+            if (_waffleGridGo != null) { Destroy(_waffleGridGo); _waffleGridGo = null; }
+            if (_gojoRig != null) { _gojoRig.Dispose(); _gojoRig = null; }
+            if (_kashimoRig != null) { _kashimoRig.Dispose(); _kashimoRig = null; }
+            if (_gojoCorpseGo != null) { Destroy(_gojoCorpseGo); _gojoCorpseGo = null; }
+            if (_mahoRig != null) { _mahoRig.Dispose(); _mahoRig = null; }
+            if (_agitoRig != null) { _agitoRig.Dispose(); _agitoRig = null; }
+            if (_rooftopView != null) { _rooftopView.Dispose(); _rooftopView = null; }
+            if (_uvSphereMat != null) { Destroy(_uvSphereMat); _uvSphereMat = null; }
+            if (_uvBlackHoleMat != null) { Destroy(_uvBlackHoleMat); _uvBlackHoleMat = null; }
+            if (_shrineRuneMat != null) { Destroy(_shrineRuneMat); _shrineRuneMat = null; }
+            if (_root != null) { Destroy(_root); _root = null; }
+        }
+
+        private void ApplyShinjukuLighting(bool inRuins, bool shrineOpen, bool uvOpen)
+        {
+            if (uvOpen)
+            {
+                RenderSettings.fog = false;
+                RenderSettings.ambientSkyColor = new Color(0.28f, 0.36f, 0.62f);
+                RenderSettings.ambientEquatorColor = new Color(0.22f, 0.28f, 0.48f);
+                RenderSettings.ambientGroundColor = new Color(0.14f, 0.16f, 0.28f);
+                if (_dirLight != null) { _dirLight.color = new Color(0.75f, 0.88f, 1f); _dirLight.intensity = 1.45f; }
+                return;
+            }
+            RenderSettings.fog = true;
+            if (shrineOpen)
+            {
+                RenderSettings.fogColor = new Color(0.24f, 0.04f, 0.07f);
+                RenderSettings.fogDensity = 0.011f;
+                RenderSettings.ambientSkyColor = new Color(0.68f, 0.24f, 0.28f);
+                RenderSettings.ambientEquatorColor = new Color(0.45f, 0.18f, 0.20f);
+                RenderSettings.ambientGroundColor = new Color(0.24f, 0.10f, 0.12f);
+                if (_dirLight != null) { _dirLight.color = new Color(1.0f, 0.48f, 0.48f); _dirLight.intensity = 1.8f; }
+            }
+            else if (inRuins)
+            {
+                RenderSettings.fogColor = new Color(0.14f, 0.12f, 0.22f);
+                RenderSettings.fogDensity = 0.0082f;
+                RenderSettings.ambientSkyColor = new Color(0.56f, 0.64f, 0.86f);
+                RenderSettings.ambientEquatorColor = new Color(0.42f, 0.40f, 0.56f);
+                RenderSettings.ambientGroundColor = new Color(0.26f, 0.22f, 0.32f);
+                if (_dirLight != null) { _dirLight.color = new Color(0.84f, 0.88f, 1f); _dirLight.intensity = 1.95f; }
+            }
+            else
+            {
+                RenderSettings.fogColor = new Color(0.09f, 0.08f, 0.18f);
+                RenderSettings.fogDensity = 0.0038f;
+                RenderSettings.ambientSkyColor = new Color(0.52f, 0.58f, 0.84f);
+                RenderSettings.ambientEquatorColor = new Color(0.40f, 0.38f, 0.58f);
+                RenderSettings.ambientGroundColor = new Color(0.24f, 0.22f, 0.36f);
+                if (_dirLight != null) { _dirLight.color = new Color(0.82f, 0.88f, 1f); _dirLight.intensity = 1.75f; }
+            }
+        }
+
+        public void Tick(float dt)
+        {
+            if (!IsActive || _engine == null) return;
+
+            if (Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.P)) TogglePause();
+            if (!_paused && Input.GetKeyDown(KeyCode.V)) { _isFps = !_isFps; _camPitch = _isFps ? 0f : -0.10f; }
+
+            // Auto unlock cursor whenever World Slash button appears or game ends
+            bool wantLock = ShouldLockCursor();
+            if (!wantLock && Cursor.lockState == CursorLockMode.Locked) SetCursorLocked(false);
+
+            bool swallowLmb = false;
+            if (wantLock && Cursor.lockState != CursorLockMode.Locked && Input.GetMouseButtonDown(0))
+            {
+                bool overUi = EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
+                if (!overUi) { SetCursorLocked(true); swallowLmb = true; }
+            }
+
+            bool inActiveBattle = _engine.phase == ShinjukuPhase.Battle || _engine.phase == ShinjukuPhase.KashimoBattle;
+            if (!_paused && inActiveBattle && Application.isFocused && Cursor.lockState == CursorLockMode.Locked)
+            {
+                float xSign = _kb != null && _kb.invertMouseX ? -1f : 1f;
+                float ySign = _kb != null && _kb.invertMouseY ? -1f : 1f;
+                float sens = _kb != null ? _kb.mouseSensitivity : 1f;
+                _camYaw += Input.GetAxis("Mouse X") * 0.08f * sens * xSign;
+                _camPitch = Mathf.Clamp(_camPitch + Input.GetAxis("Mouse Y") * 0.05f * sens * ySign, -0.52f, 0.65f);
+            }
+
+            // Animate bustling traffic on rooftop
+            if (_rooftopView != null && _rooftopView.root.activeSelf)
+            {
+                for (int i = 0; i < _rooftopView.cars.Count; i++)
+                {
+                    ShinjukuTrafficCar car = _rooftopView.cars[i];
+                    car.pos += car.dir * car.speed * dt;
+                    if (car.pos > car.limit) car.pos = -car.limit;
+                    else if (car.pos < -car.limit) car.pos = car.limit;
+                    car.tf.localPosition = car.alongX ? new Vector3(car.pos, -47.2f, car.laneCoord) : new Vector3(car.laneCoord, -47.2f, car.pos);
+                }
+            }
+
+            // Capture discrete inputs once per frame
+            _infTxtCd = Mathf.Max(0f, _infTxtCd - dt);
+            _invTxtCd = Mathf.Max(0f, _invTxtCd - dt);
+            _shrineDmgTxtCd = Mathf.Max(0f, _shrineDmgTxtCd - dt);
+            _fbTxtCd = Mathf.Max(0f, _fbTxtCd - dt);
+            _bufCleave = Mathf.Max(0f, _bufCleave - dt);
+            if (!_paused && Input.GetMouseButtonDown(1) && !(EventSystem.current != null && EventSystem.current.IsPointerOverGameObject()))
+                _bufCleave = 0.15f;
+
+            bool pressDash = Input.GetKeyDown(KeyCode.LeftShift) || Input.GetKeyDown(KeyCode.RightShift);
+            bool pressE = Input.GetKeyDown(KeyCode.E);
+            bool pressQ = Input.GetKeyDown(KeyCode.Q);
+            bool pressC = Input.GetKeyDown(KeyCode.C);
+            bool pressF = Input.GetKeyDown(KeyCode.F);
+            bool pressTab = Input.GetKeyDown(KeyCode.Tab);
+            bool pressZ = Input.GetKeyDown(KeyCode.Z);
+            bool pressWs = Input.GetKeyDown(KeyCode.R) || Input.GetKeyDown(KeyCode.Space);
+
+            if (!_paused)
+            {
+                _acc += Mathf.Min(0.1f, dt);
+                const float STEP = 1f / 60f;
+                int n = 0;
+                while (_acc >= STEP && n < 5)
+                {
+                    float prevCdCleave = _engine.cdCleave;
+                    ShinjukuInput inp = new ShinjukuInput
+                    {
+                        fpsMode = _isFps,
+                        left = Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow),
+                        right = Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow),
+                        up = Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow),
+                        down = Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow),
+                        dash = pressDash || Input.GetKey(KeyCode.LeftShift),
+                        dismantle = !swallowLmb && Input.GetMouseButton(0) && !(EventSystem.current != null && EventSystem.current.IsPointerOverGameObject()),
+                        cleave = _bufCleave > 0f,
+                        fuga = pressE,
+                        domain = pressQ,
+                        tenShadows = pressC,
+                        rct = pressF,
+                        lockOn = pressTab,
+                        worldSlash = pressWs,
+                        worldSlashZ = pressZ
+                    };
+                    pressDash = pressE = pressQ = pressC = pressF = pressTab = pressZ = pressWs = false;
+                    swallowLmb = false;
+
+                    _engine.Update(STEP, inp, _camYaw);
+                    if (_engine.cdCleave > prevCdCleave + 0.1f) _bufCleave = 0f;
+                    ProcessEvents();
+                    _acc -= STEP; n++;
+                }
+                if (_vfx != null) _vfx.Tick(dt);
+            }
+
+            SyncVisuals(dt);
+            UpdateCamera(dt);
+            TickTempBolts(dt);
+            _ui.TickFloatTexts(_cam, dt);
+            _ui.Sync(_engine, _paused, _isFps, wantLock && Cursor.lockState != CursorLockMode.Locked);
+        }
+
+        private void ProcessEvents()
+        {
+            var evs = _engine.DrainEvents();
+            if (evs == null) return;
+            for (int i = 0; i < evs.Count; i++)
+            {
+                ShinjukuEvent ev = evs[i];
+                if (ev.type == "sfx")
+                {
+                    _audio.PlaySfx(ev.text, ev.value > 0f ? ev.value : 1f);
+                }
+                else if (ev.type == "enter_ruins")
+                {
+                    if (_rooftopView != null) _rooftopView.root.SetActive(false);
+                    if (_ruinsRoot != null) _ruinsRoot.SetActive(true);
+                    if (_gojoRig != null) _gojoRig.root.SetActive(true);
+                    _camYaw = 0f; _camPitch = -0.10f;
+                    _audio.PlayMusic("shinjuku_boss", false);
+                    SetCursorLocked(true);
+                }
+                else if (ev.type == "opening_dodged" || ev.type == "opening_hit" || ev.type == "feedback"
+                    || ev.type == "domain_clash_win" || ev.type == "uv_stun_hit" || ev.type == "adapt_complete"
+                    || ev.type == "world_slash_unlocked")
+                {
+                    _ui.ShowToast(ev.text, 2.4f);
+                }
+                else if (ev.type == "dismantle_cast")
+                {
+                    _vfx.SpawnSlashArc(new Vector3(ev.x, ev.y, ev.z), ev.value, 2.4f, 0xffffff, 0xffd0d8);
+                }
+                else if (ev.type == "cleave_hit")
+                {
+                    _vfx.SpawnSlashArc(new Vector3(ev.x, ev.y, ev.z), ev.value, 3.6f, 0xff1e2d, 0xffffff);
+                    _vfx.SpawnSlashArc(new Vector3(ev.x, ev.y, ev.z), ev.value + 1.1f, 3.6f, 0xff1e2d, 0xffffff);
+                    _vfx.EmitBurst(new Vector3(ev.x, ev.y, ev.z), 0xff2838, 28, 10f);
+                }
+                else if (ev.type == "building_cut")
+                {
+                    _vfx.EmitBurst(new Vector3(ev.x, ev.y, ev.z), 0xffe4b8, 14, 7f);
+                }
+                else if (ev.type == "fuga_explode")
+                {
+                    _vfx.EmitBurst(new Vector3(ev.x, ev.y, ev.z), 0xff6218, 64, 18f);
+                    _vfx.EmitBurst(new Vector3(ev.x, ev.y + 1.5f, ev.z), 0xffe680, 48, 14f);
+                }
+                else if (ev.type == "shrine_open")
+                {
+                    if (_shrineGo != null) _shrineGo.SetActive(true);
+                    _vfx.EmitBurst(new Vector3(0f, 3.5f, 0f), 0xff1a24, 52, 16f);
+                }
+                else if (ev.type == "shrine_tick")
+                {
+                    float rx = UnityEngine.Random.Range(-10f, 10f);
+                    float rz = UnityEngine.Random.Range(-10f, 10f);
+                    _vfx.SpawnSlashArc(new Vector3(ev.x + rx * 0.25f, UnityEngine.Random.Range(0.8f, 3.4f), ev.z + rz * 0.25f),
+                        UnityEngine.Random.Range(0f, 6.28f), ev.value > 150f ? 4.4f : 3.2f, 0xff1a28, 0xffffff);
+                }
+                else if (ev.type == "shrine_close")
+                {
+                    if (_shrineGo != null) _shrineGo.SetActive(false);
+                }
+                else if (ev.type == "wheel_turn")
+                {
+                    _vfx.EmitBurst(new Vector3(ev.x, ev.y, ev.z), 0xffd848, 22, 8f);
+                }
+                else if (ev.type == "agito_lightning")
+                {
+                    SpawnLightningBolt(new Vector3(ev.x, ev.y, ev.z), new Vector3(ev.x2, ev.y2, ev.z2), 0x58ecff);
+                    _vfx.EmitBurst(new Vector3(ev.x2, ev.y2, ev.z2), 0x58ecff, 18, 9f);
+                }
+                else if (ev.type == "hollow_purple_blast")
+                {
+                    _vfx.EmitBurst(new Vector3(ev.x, ev.y, ev.z), 0xa832ff, 80, 22f);
+                    _vfx.EmitBurst(new Vector3(ev.x, ev.y, ev.z), 0xffd8ff, 40, 15f);
+                }
+                else if (ev.type == "unlimited_purple_boom")
+                {
+                    _vfx.EmitBurst(new Vector3(ev.x, ev.y, ev.z), 0xb030ff, 120, 32f);
+                    _vfx.EmitBurst(new Vector3(ev.x, ev.y + 4f, ev.z), 0xffffff, 80, 26f);
+                }
+                else if (ev.type == "rct_heal")
+                {
+                    _vfx.EmitBurst(new Vector3(ev.x, ev.y, ev.z), 0x48ffaa, 28, 7f);
+                    _ui.SpawnFloatText(new Vector3(ev.x, ev.y + 0.6f, ev.z), "+" + Mathf.RoundToInt(ev.value) + " 反转术式", new Color(0.35f, 1f, 0.65f), 24);
+                }
+                else if (ev.type == "gojo_dmg")
+                {
+                    bool isShrineTick = ev.text != null && ev.text.StartsWith("御厨子");
+                    if (!isShrineTick || _shrineDmgTxtCd <= 0f)
+                    {
+                        if (isShrineTick) _shrineDmgTxtCd = 0.18f;
+                        int fs = ev.value >= 200f ? 26 : 21;
+                        _ui.SpawnFloatText(new Vector3(ev.x, ev.y, ev.z), "-" + Mathf.RoundToInt(ev.value) + " " + ev.text, new Color(1f, 0.88f, 0.34f), fs);
+                    }
+                }
+                else if (ev.type == "sukuna_dmg")
+                {
+                    _ui.SpawnFloatText(new Vector3(ev.x, ev.y, ev.z), "-" + Mathf.RoundToInt(ev.value) + " " + ev.text, new Color(1f, 0.28f, 0.34f), 22);
+                }
+                else if (ev.type == "infinity_block")
+                {
+                    _vfx.EmitBurst(new Vector3(ev.x, ev.y, ev.z), 0x58c8ff, 10, 5f);
+                    if (_infTxtCd <= 0f)
+                    {
+                        _infTxtCd = 0.45f;
+                        _ui.SpawnFloatText(new Vector3(ev.x, ev.y + 0.8f, ev.z), "无下限 · 免疫", new Color(0.42f, 0.90f, 1f), 20);
+                    }
+                }
+                else if (ev.type == "gojo_invuln_block")
+                {
+                    if (_invTxtCd <= 0f)
+                    {
+                        _invTxtCd = 0.50f;
+                        _ui.SpawnFloatText(new Vector3(ev.x, ev.y + 0.8f, ev.z), "无敌", new Color(0.86f, 0.56f, 1f), 20);
+                    }
+                }
+                else if (ev.type == "gojo_land")
+                {
+                    _vfx.SpawnShockRing(new Vector3(ev.x, 0.14f, ev.z), 5.5f, 0x58c8ff, 0.50f, 0xffffff);
+                    _vfx.EmitBurst(new Vector3(ev.x, 0.8f, ev.z), 0xc8ecff, 36, 12f);
+                }
+                else if (ev.type == "falling_blossom_open")
+                {
+                    _vfx.SpawnShockRing(new Vector3(ev.x, 0.2f, ev.z), 4.5f, 0x62f0ff, 0.55f, 0xffffff);
+                    _vfx.EmitBurst(new Vector3(ev.x, 1.4f, ev.z), 0x8cf4ff, 32, 11f);
+                    _ui.ShowToast("五条悟发动「落花之情」：免疫伏魔御厨子伤害！", 2.8f);
+                }
+                else if (ev.type == "falling_blossom_block")
+                {
+                    if (_fbTxtCd <= 0f)
+                    {
+                        _fbTxtCd = 0.45f;
+                        _vfx.EmitBurst(new Vector3(ev.x, ev.y, ev.z), 0x7ef2ff, 12, 6f);
+                        _ui.SpawnFloatText(new Vector3(ev.x, ev.y + 0.8f, ev.z), "落花之情 · 免疫", new Color(0.55f, 0.96f, 1f), 20);
+                    }
+                }
+                else if (ev.type == "black_flash")
+                {
+                    Vector3 bp = new Vector3(ev.x, ev.y, ev.z);
+                    for (int bi = 0; bi < 3; bi++)
+                    {
+                        float ang = bi * 2.094f + UnityEngine.Random.Range(-0.4f, 0.4f);
+                        Vector3 off = new Vector3(Mathf.Cos(ang) * 4.2f, UnityEngine.Random.Range(-1.2f, 2.8f), Mathf.Sin(ang) * 4.2f);
+                        SpawnLightningBolt(bp - off * 0.5f, bp + off, bi == 1 ? 0x220408 : 0xff1024);
+                    }
+                    _vfx.EmitBurst(bp, 0xff1024, 56, 16f);
+                    _vfx.EmitBurst(bp, 0x1a0308, 36, 14f);
+                    _vfx.SpawnShockRing(new Vector3(ev.x, 0.25f, ev.z), 6.5f, 0xff1024, 0.45f, 0x100206);
+                    _ui.SpawnFloatText(bp + Vector3.up * 0.9f, "⚡ 黑闪!! +" + Mathf.RoundToInt(ev.value), new Color(1f, 0.20f, 0.26f), 32);
+                    if (ev.text != null && ev.text.StartsWith("宿傩"))
+                        _ui.SpawnFloatText(new Vector3(_engine.sukunaX, _engine.sukunaY + 2.4f, _engine.sukunaZ), "黑闪回血 +20%", new Color(0.45f, 1f, 0.65f), 22);
+                    else
+                        _ui.SpawnFloatText(new Vector3(_engine.gojoX, _engine.gojoY + 2.6f, _engine.gojoZ), "黑闪回血 +20%", new Color(0.45f, 1f, 0.65f), 22);
+                }
+                else if (ev.type == "gojo_bisected")
+                {
+                    _vfx.EmitBurst(new Vector3(ev.x, 0.35f, ev.z), 0x8a0d1c, 42, 10f);
+                }
+                else if (ev.type == "kashimo_intro_start")
+                {
+                    _vfx.EmitBurst(new Vector3(ev.x, ev.y, ev.z), 0x7ef2ff, 48, 16f);
+                    _vfx.EmitBurst(new Vector3(ev.x, ev.y, ev.z), 0xe8f6ff, 30, 12f);
+                }
+                else if (ev.type == "kashimo_dive_bolt")
+                {
+                    Vector3 kp = new Vector3(ev.x, ev.y, ev.z);
+                    SpawnLightningBolt(kp + new Vector3(UnityEngine.Random.Range(-4f, 4f), 8f, UnityEngine.Random.Range(-4f, 4f)),
+                        kp + new Vector3(UnityEngine.Random.Range(-2.5f, 2.5f), -6f, UnityEngine.Random.Range(-2.5f, 2.5f)), 0x62f4ff);
+                    _vfx.EmitBurst(kp, 0xe8f8ff, 14, 9f);
+                }
+                else if (ev.type == "kashimo_land")
+                {
+                    SpawnLightningBolt(new Vector3(ev.x, 38f, ev.z), new Vector3(ev.x, 0f, ev.z), 0x62f4ff);
+                    SpawnLightningBolt(new Vector3(ev.x + 2.5f, 32f, ev.z - 2f), new Vector3(ev.x, 0f, ev.z), 0xffffff);
+                    _vfx.SpawnShockRing(new Vector3(ev.x, 0.2f, ev.z), 9.5f, 0x45e8ff, 0.65f, 0xffffff);
+                    _vfx.EmitBurst(new Vector3(ev.x, 0.8f, ev.z), 0x62f4ff, 64, 18f);
+                }
+                else if (ev.type == "kashimo_battle_start")
+                {
+                    _ui.ShowToast(ev.text, 2.4f);
+                    SetCursorLocked(true);
+                }
+                else if (ev.type == "kashimo_dmg")
+                {
+                    bool isShrineTick = ev.text != null && ev.text.StartsWith("御厨子");
+                    if (!isShrineTick || _shrineDmgTxtCd <= 0f)
+                    {
+                        if (isShrineTick) _shrineDmgTxtCd = 0.18f;
+                        int fs = ev.value >= 200f ? 26 : 21;
+                        _ui.SpawnFloatText(new Vector3(ev.x, ev.y, ev.z), "-" + Mathf.RoundToInt(ev.value) + " " + ev.text, new Color(1f, 0.88f, 0.34f), fs);
+                    }
+                }
+                else if (ev.type == "kashimo_bolt")
+                {
+                    SpawnLightningBolt(new Vector3(ev.x, ev.y, ev.z), new Vector3(ev.x2, ev.y2, ev.z2), 0x58f2ff);
+                    _vfx.EmitBurst(new Vector3(ev.x2, ev.y2, ev.z2), 0x58f2ff, 22, 10f);
+                }
+                else if (ev.type == "kashimo_spit_orb")
+                {
+                    _vfx.SpawnShockRing(new Vector3(ev.x, ev.y, ev.z), 1.8f, 0x78f6ff, 0.28f, 0xffffff);
+                    _vfx.EmitBurst(new Vector3(ev.x, ev.y, ev.z), 0x8ef8ff, 18, 10f);
+                }
+                else if (ev.type == "lightning_orb_hit")
+                {
+                    Vector3 ip = new Vector3(ev.x, ev.y, ev.z);
+                    _vfx.SpawnShockRing(new Vector3(ev.x, 0.25f, ev.z), 3.4f, 0x4ae8ff, 0.36f, 0xffffff);
+                    _vfx.EmitBurst(ip, 0x78f6ff, 34, 14f);
+                    SpawnLightningBolt(ip + new Vector3(-1.4f, 1.2f, -0.8f), ip + new Vector3(1.2f, -0.6f, 0.9f), 0x7ef6ff);
+                    SpawnLightningBolt(ip + new Vector3(1.0f, 1.4f, -1.2f), ip + new Vector3(-1.1f, -0.5f, 1.0f), 0xffffff);
+                }
+                else if (ev.type == "mba_activate")
+                {
+                    Vector3 mp = new Vector3(ev.x, ev.y, ev.z);
+                    _vfx.SpawnShockRing(new Vector3(ev.x, 0.2f, ev.z), 8.0f, 0x58f2ff, 0.65f, 0xffffff);
+                    _vfx.EmitBurst(mp, 0x58f2ff, 56, 16f);
+                    _vfx.EmitBurst(mp, 0xa864ff, 36, 14f);
+                    _ui.ShowToast("鹿紫云一发动「幻兽琥珀」！180 秒后自动崩解！", 2.8f);
+                }
+                else if (ev.type == "kashimo_staff_aoe")
+                {
+                    _vfx.SpawnShockRing(new Vector3(ev.x, 0.22f, ev.z), ev.radius > 0f ? ev.radius : 4.8f, 0x45e8ff, 0.42f, 0xffffff);
+                    _vfx.SpawnSlashArc(new Vector3(ev.x, 1.25f, ev.z), ev.value, 4.4f, 0x45e8ff, 0xffffff);
+                    _vfx.EmitBurst(new Vector3(ev.x, 1.1f, ev.z), 0x7ef2ff, 24, 11f);
+                }
+                else if (ev.type == "paralyze_start")
+                {
+                    _vfx.EmitBurst(new Vector3(ev.x, ev.y, ev.z), 0xffe042, 32, 10f);
+                    _ui.ShowToast(ev.text, 2.8f);
+                    _ui.SpawnFloatText(new Vector3(ev.x, ev.y + 0.9f, ev.z), "⚡ 麻痹 10s!", new Color(1f, 0.86f, 0.22f), 28);
+                }
+                else if (ev.type == "heian_transform")
+                {
+                    Vector3 hp = new Vector3(ev.x, ev.y, ev.z);
+                    _vfx.SpawnShockRing(new Vector3(ev.x, 0.2f, ev.z), 11f, 0xff2234, 0.75f, 0xffe060);
+                    _vfx.EmitBurst(hp, 0xff2234, 90, 22f);
+                    _vfx.EmitBurst(hp, 0x1c0206, 50, 18f);
+                    _ui.ShowToast("两面四手原身启动！血量与伤害翻倍，解锁 [Z] 世界斩！", 3.4f);
+                }
+                else if (ev.type == "world_slash_z_chant")
+                {
+                    _vfx.SpawnShockRing(new Vector3(ev.x, 0.25f, ev.z), 4.2f, 0xff2234, 0.8f, 0xffffff);
+                }
+                else if (ev.type == "world_slash_z_fire")
+                {
+                    Vector3 fp = new Vector3(ev.x, ev.y, ev.z);
+                    _vfx.SpawnSlashArc(fp, ev.value, 6.2f, 0xffffff, 0xff1e2e, 0.45f);
+                    _vfx.EmitBurst(fp, 0xffffff, 64, 20f);
+                    _vfx.EmitBurst(fp, 0xff2234, 48, 16f);
+                }
+                else if (ev.type == "waffle_grid_launch")
+                {
+                    _vfx.EmitBurst(new Vector3(ev.x, ev.y, ev.z), 0xffffff, 48, 14f);
+                }
+                else if (ev.type == "waffle_grid_kill")
+                {
+                    Vector3 wp = new Vector3(ev.x, ev.y, ev.z);
+                    _vfx.EmitBurst(wp, 0xffffff, 110, 26f);
+                    _vfx.EmitBurst(wp, 0xff1e2d, 72, 22f);
+                    _vfx.SpawnShockRing(new Vector3(ev.x, 0.25f, ev.z), 11f, 0xff2234, 0.7f, 0xffffff);
+                }
+                else if (ev.type == "world_slash_cut")
+                {
+                    _vfx.EmitBurst(new Vector3(ev.x, ev.y, ev.z), 0xffffff, 90, 24f);
+                    _vfx.EmitBurst(new Vector3(ev.x, ev.y, ev.z), 0xff2233, 60, 18f);
+                }
+                else if (ev.type == "world_slash_unlocked")
+                {
+                    SetCursorLocked(false);
+                }
+                else if (ev.type == "defeat")
+                {
+                    SetCursorLocked(false);
+                    _audio.PlayDeathMusic(true);
+                }
+                else if (ev.type == "victory")
+                {
+                    SetCursorLocked(false);
+                }
+            }
+        }
+
+        private void SyncVisuals(float dt)
+        {
+            ShinjukuEngine e = _engine;
+            ApplyShinjukuLighting(e.inRuins, e.shrineActive, e.uvActive);
+
+            // Rooftop opposite skyscraper purple glow flaring wildly during OpeningCharge!
+            if (_rooftopView != null && _rooftopView.root.activeSelf)
+            {
+                float pulse = 1f + Mathf.Sin(e.realT * 3.8f) * 0.14f;
+                float flare = e.phase == ShinjukuPhase.OpeningCharge ? (1f + e.openingFlare * 5.2f) : pulse;
+                _rooftopView.purpleBeaconOrb.transform.localScale = Vector3.one * (3.2f * flare);
+                _rooftopView.purpleBeaconHalo.transform.localScale = Vector3.one * (10.5f * flare);
+                _rooftopView.purpleBeaconHalo.transform.LookAt(_cam.transform.position);
+                _rooftopView.purpleBeaconLight.intensity = 4.2f + (e.phase == ShinjukuPhase.OpeningCharge ? e.openingFlare * 28f : 0f);
+                _rooftopView.purpleBeaconMat.color = Color.Lerp(new Color(0.66f, 0.24f, 0.96f), new Color(1f, 0.85f, 1f), e.openingFlare);
+            }
+
+            // Giant opening 200% Purple Sphere rushing across the skyline!
+            if (_openingPurpleOrb != null)
+            {
+                _openingPurpleOrb.SetActive(e.openingPurpleActive);
+                if (e.openingPurpleActive)
+                {
+                    _openingPurpleOrb.transform.localPosition = new Vector3(0f, 2.2f, e.openingPurpleZ);
+                    _openingPurpleOrb.transform.localScale = Vector3.one * (9.2f + Mathf.Sin(e.realT * 28f) * 0.7f);
+                }
+            }
+
+            // Unlimited Void Black Sphere + Black Hole overhead
+            if (_uvSphereGo != null && _uvBlackHoleGo != null)
+            {
+                _uvSphereGo.SetActive(e.uvActive);
+                _uvBlackHoleGo.SetActive(e.uvActive);
+                if (e.uvActive)
+                {
+                    _uvSphereGo.transform.position = new Vector3(e.sukunaX, 0f, e.sukunaZ);
+                    _uvBlackHoleGo.transform.position = new Vector3(e.gojoX * 0.5f, 24f, e.gojoZ * 0.5f - 10f);
+                    _uvBlackHoleGo.transform.LookAt(_cam.transform.position);
+                }
+            }
+
+            // World-Cutting Slash rift blade
+            if (_worldSlashBladeGo != null)
+            {
+                bool showRift = e.phase == ShinjukuPhase.WorldSlash && e.worldSlashT >= 0.65f && e.worldSlashT <= 1.8f;
+                _worldSlashBladeGo.SetActive(showRift);
+                if (showRift)
+                {
+                    _worldSlashBladeGo.transform.position = new Vector3(e.gojoX, 1.45f, e.gojoZ);
+                    _worldSlashBladeGo.transform.eulerAngles = new Vector3(0f, e.sukunaYaw * Mathf.Rad2Deg, -14f);
+                }
+            }
+
+            // Sukuna rig (swap seamlessly between Meguna and 4-Armed True-Form Heian Sukuna!)
+            bool isFight = e.phase == ShinjukuPhase.Battle || e.phase == ShinjukuPhase.KashimoBattle;
+            bool showHeian = e.heianForm;
+            bool hideBody = _isFps && isFight;
+            ShinjukuCharRig activeSukuna = showHeian ? _heianRig : _sukunaRig;
+            if (_sukunaRig != null) _sukunaRig.root.SetActive(!hideBody && !showHeian);
+            if (_heianRig != null) _heianRig.root.SetActive(!hideBody && showHeian);
+            if (activeSukuna != null)
+            {
+                if (!showHeian)
+                {
+                    if (_sukunaRig.leftHandGroup != null) _sukunaRig.leftHandGroup.gameObject.SetActive(!e.woundedMeguna);
+                    if (_sukunaRig.kamutokeProp != null) _sukunaRig.kamutokeProp.gameObject.SetActive(e.woundedMeguna);
+                }
+                activeSukuna.root.transform.position = new Vector3(e.sukunaX, e.sukunaY, e.sukunaZ);
+                activeSukuna.root.transform.rotation = Quaternion.Euler(0f, e.sukunaYaw * Mathf.Rad2Deg, 0f);
+                float mv = GameMath.Hypot(e.sukunaVx, e.sukunaVz);
+                float swing = mv > 0.6f ? Mathf.Sin(e.realT * 12f) * 28f : 0f;
+                activeSukuna.legL.localEulerAngles = new Vector3(swing, 0f, 0f);
+                activeSukuna.legR.localEulerAngles = new Vector3(-swing, 0f, 0f);
+
+                bool chanting = e.worldSlashChantT > 0f || e.phase == ShinjukuPhase.KashimoWaffleFinisher;
+                if (e.shrineActive || chanting)
+                {
+                    if (showHeian && activeSukuna.armL2 != null && activeSukuna.armR2 != null)
+                    {
+                        // Lower arms maintain Malevolent Shrine / chant mudra, upper arms point forward!
+                        activeSukuna.armL2.localEulerAngles = new Vector3(-78f, 46f, -22f);
+                        activeSukuna.armR2.localEulerAngles = new Vector3(-78f, -46f, 22f);
+                        activeSukuna.armL.localEulerAngles = new Vector3(-86f, 16f, 0f);
+                        activeSukuna.armR.localEulerAngles = new Vector3(-86f, -16f, 0f);
+                    }
+                    else
+                    {
+                        activeSukuna.armL.localEulerAngles = new Vector3(-76f, 44f, -24f);
+                        activeSukuna.armR.localEulerAngles = new Vector3(-76f, -44f, 24f);
+                    }
+                    if (activeSukuna.bowPivot != null) activeSukuna.bowPivot.gameObject.SetActive(false);
+                    if (activeSukuna.handsignGlow != null)
+                    {
+                        activeSukuna.handsignGlow.gameObject.SetActive(true);
+                        activeSukuna.handsignGlow.localScale = Vector3.one * (0.34f + Mathf.Sin(e.realT * 18f) * 0.10f);
+                    }
+                }
+                else if (e.fugaChargeT > 0f)
+                {
+                    activeSukuna.armL.localEulerAngles = new Vector3(-88f, 18f, 0f);
+                    activeSukuna.armR.localEulerAngles = new Vector3(-88f, -18f, 0f);
+                    if (activeSukuna.armL2 != null) activeSukuna.armL2.localEulerAngles = new Vector3(-28f, 0f, 12f);
+                    if (activeSukuna.armR2 != null) activeSukuna.armR2.localEulerAngles = new Vector3(-28f, 0f, -12f);
+                    if (activeSukuna.bowPivot != null) activeSukuna.bowPivot.gameObject.SetActive(true);
+                    if (activeSukuna.handsignGlow != null) activeSukuna.handsignGlow.gameObject.SetActive(false);
+                }
+                else if (e.sukunaAtkAnimT > 0f)
+                {
+                    activeSukuna.armR.localEulerAngles = new Vector3(-92f, Mathf.Sin(e.sukunaAtkAnimT * 24f) * 45f, 0f);
+                    activeSukuna.armL.localEulerAngles = new Vector3(-40f, 0f, 0f);
+                    if (activeSukuna.armL2 != null) activeSukuna.armL2.localEulerAngles = new Vector3(-48f, 20f, 12f);
+                    if (activeSukuna.armR2 != null) activeSukuna.armR2.localEulerAngles = new Vector3(-68f, -20f, -12f);
+                    if (activeSukuna.bowPivot != null) activeSukuna.bowPivot.gameObject.SetActive(false);
+                    if (activeSukuna.handsignGlow != null) activeSukuna.handsignGlow.gameObject.SetActive(false);
+                }
+                else
+                {
+                    activeSukuna.armL.localEulerAngles = new Vector3(-swing * 0.6f, 0f, 6f);
+                    activeSukuna.armR.localEulerAngles = new Vector3(swing * 0.6f, 0f, -6f);
+                    if (activeSukuna.armL2 != null) activeSukuna.armL2.localEulerAngles = new Vector3(swing * 0.4f, 0f, 12f);
+                    if (activeSukuna.armR2 != null) activeSukuna.armR2.localEulerAngles = new Vector3(-swing * 0.4f, 0f, -12f);
+                    if (activeSukuna.bowPivot != null) activeSukuna.bowPivot.gameObject.SetActive(false);
+                    if (activeSukuna.handsignGlow != null) activeSukuna.handsignGlow.gameObject.SetActive(false);
+                }
+            }
+
+            // Massive 3D 10x10 Waffle-Grid Spatial Slash pushing from Sukuna straight through Kashimo!
+            if (_waffleGridGo != null)
+            {
+                bool showWaffle = e.phase == ShinjukuPhase.KashimoWaffleFinisher && e.waffleSlashT >= 1.05f && e.waffleSlashT <= 2.65f;
+                _waffleGridGo.SetActive(showWaffle);
+                if (showWaffle)
+                {
+                    float u = Mathf.Clamp01((e.waffleSlashT - 1.05f) / 1.15f);
+                    Vector3 from = new Vector3(e.sukunaX, 3.2f, e.sukunaZ);
+                    Vector3 to = new Vector3(e.kashimoX, 3.2f, e.kashimoZ);
+                    Vector3 dir = (to - from).sqrMagnitude > 0.01f ? (to - from).normalized : Vector3.back;
+                    _waffleGridGo.transform.position = Vector3.Lerp(from + dir * 2f, to + dir * 8f, u);
+                    _waffleGridGo.transform.rotation = Quaternion.LookRotation(dir, Vector3.up);
+                }
+            }
+            if (_fpHands != null)
+            {
+                _fpHands.SetActive(_isFps && isFight);
+                if (_fpHands.activeSelf)
+                {
+                    Transform fpL = _fpHands.transform.Find("FpL");
+                    Transform fpR = _fpHands.transform.Find("FpR");
+                    if (fpL != null && fpR != null)
+                    {
+                        if (e.shrineActive)
+                        {
+                            fpL.localPosition = new Vector3(-0.11f, -0.26f, 0.48f);
+                            fpL.localEulerAngles = new Vector3(12f, 52f, -18f);
+                            fpR.localPosition = new Vector3(0.11f, -0.26f, 0.48f);
+                            fpR.localEulerAngles = new Vector3(12f, -52f, 18f);
+                        }
+                        else
+                        {
+                            fpL.localPosition = new Vector3(-0.34f, -0.32f, 0.56f);
+                            fpL.localEulerAngles = new Vector3(24f, 22f, -16f);
+                            fpR.localPosition = new Vector3(0.34f, -0.32f, 0.56f);
+                            fpR.localEulerAngles = new Vector3(24f, -22f, 16f);
+                        }
+                    }
+                }
+            }
+
+            // Gojo upright rig OR bisected two-piece corpse!
+            if (_gojoRig != null && e.inRuins)
+            {
+                _gojoRig.root.SetActive(!e.gojoBisected);
+                if (!e.gojoBisected)
+                {
+                    _gojoRig.root.transform.position = new Vector3(e.gojoX, e.gojoY + (e.gojoInvulnT > 0f ? 0.6f + Mathf.Sin(e.realT * 4f) * 0.16f : 0f), e.gojoZ);
+                    _gojoRig.root.transform.rotation = Quaternion.Euler(0f, e.gojoYaw * Mathf.Rad2Deg, 0f);
+                    _gojoRig.body.localEulerAngles = Vector3.zero;
+                    _gojoRig.body.localPosition = Vector3.zero;
+                    if (_gojoRig.infinitySphere != null)
+                    {
+                        _gojoRig.infinitySphere.gameObject.SetActive(e.infinityActive);
+                        if (e.infinityActive)
+                        {
+                            float s = 2.55f + (e.infinityRippleT > 0f ? Mathf.Sin(e.realT * 36f) * 0.18f : Mathf.Sin(e.realT * 3f) * 0.06f);
+                            _gojoRig.infinitySphere.localScale = Vector3.one * s;
+                        }
+                    }
+                    if (_gojoRig.auraRing != null)
+                    {
+                        _gojoRig.auraRing.gameObject.SetActive(e.gojoFallingBlossom);
+                        if (e.gojoFallingBlossom)
+                            _gojoRig.auraRing.localEulerAngles = new Vector3(90f, e.realT * 240f, 0f);
+                    }
+                    if (_gojoRig.fistGlowL != null) _gojoRig.fistGlowL.gameObject.SetActive(e.gojoMeleeBlueActive);
+                    if (_gojoRig.fistGlowR != null) _gojoRig.fistGlowR.gameObject.SetActive(e.gojoMeleeBlueActive);
+                }
+            }
+            if (_gojoCorpseGo != null)
+            {
+                _gojoCorpseGo.SetActive(e.gojoBisected);
+                if (e.gojoBisected)
+                {
+                    _gojoCorpseGo.transform.position = new Vector3(e.gojoCorpseX, 0f, e.gojoCorpseZ);
+                    _gojoCorpseGo.transform.rotation = Quaternion.Euler(0f, e.gojoCorpseYaw * Mathf.Rad2Deg, 0f);
+                }
+            }
+
+            // Kashimo Hajime rig (Aerial Ch.237 diving pose -> upright lightning duel!)
+            if (_kashimoRig != null)
+            {
+                _kashimoRig.root.SetActive(e.kashimoActive);
+                if (e.kashimoActive)
+                {
+                    _kashimoRig.root.transform.position = new Vector3(e.kashimoX, e.kashimoY, e.kashimoZ);
+                    _kashimoRig.root.transform.rotation = Quaternion.Euler(0f, e.kashimoYaw * Mathf.Rad2Deg, 0f);
+                    if (e.phase == ShinjukuPhase.KashimoIntro && !e.kashimoLanded)
+                    {
+                        // Diving horizontally headfirst with staff gripped over shoulder (matching manga spread!)
+                        _kashimoRig.body.localEulerAngles = new Vector3(54f, 0f, -12f);
+                        _kashimoRig.armR.localEulerAngles = new Vector3(-142f, 18f, -26f);
+                        _kashimoRig.armL.localEulerAngles = new Vector3(-68f, -12f, 18f);
+                        _kashimoRig.legL.localEulerAngles = new Vector3(-48f, 0f, 0f);
+                        _kashimoRig.legR.localEulerAngles = new Vector3(32f, 0f, 0f);
+                    }
+                    else
+                    {
+                        _kashimoRig.body.localEulerAngles = Vector3.zero;
+                        float walk = e.phase == ShinjukuPhase.KashimoBattle ? Mathf.Sin(e.realT * 14f) * 28f : 0f;
+                        _kashimoRig.legL.localEulerAngles = new Vector3(walk, 0f, 0f);
+                        _kashimoRig.legR.localEulerAngles = new Vector3(-walk, 0f, 0f);
+                        _kashimoRig.armR.localEulerAngles = new Vector3(e.kashimoAnimT > 0f ? -115f : -36f, 14f, -12f);
+                        _kashimoRig.armL.localEulerAngles = new Vector3(-walk * 0.5f, 0f, 10f);
+                    }
+                    if (_kashimoRig.auraRing != null)
+                    {
+                        _kashimoRig.auraRing.localEulerAngles = new Vector3(90f, e.realT * (e.mbaActive ? 420f : 280f), 0f);
+                        float morphA = e.mbaActive ? Mathf.Clamp01(e.mbaElapsed / ShinjukuEngine.MBA_DURATION) : 0f;
+                        _kashimoRig.auraRing.localScale = Vector3.one * (3.1f + morphA * 1.8f);
+                    }
+                    // Mythical Beast Amber (幻兽琥珀) Peashooter head swap + recoil + progressive crest morphing!
+                    if (_kashimoRig.normalHeadRoot != null) _kashimoRig.normalHeadRoot.gameObject.SetActive(!e.mbaActive);
+                    if (_kashimoRig.peashooterHeadRoot != null)
+                    {
+                        _kashimoRig.peashooterHeadRoot.gameObject.SetActive(e.mbaActive);
+                        if (e.mbaActive)
+                        {
+                            if (e.kashimoSpitAnimT > 0f)
+                            {
+                                float kick = Mathf.Sin((e.kashimoSpitAnimT / 0.42f) * Mathf.PI);
+                                _kashimoRig.peashooterHeadRoot.localScale = new Vector3(1f + kick * 0.14f, 1f + kick * 0.14f, 1f - kick * 0.16f + 0.08f);
+                            }
+                            else _kashimoRig.peashooterHeadRoot.localScale = Vector3.one;
+                            if (_kashimoRig.peashooterMuzzle != null)
+                                _kashimoRig.peashooterMuzzle.localScale = Vector3.one * (0.14f + (e.kashimoSpitAnimT > 0f ? 0.12f : Mathf.Sin(e.realT * 24f) * 0.03f));
+                        }
+                    }
+                    if (_kashimoRig.mbaMorphRoot != null)
+                    {
+                        _kashimoRig.mbaMorphRoot.gameObject.SetActive(e.mbaActive);
+                        if (e.mbaActive)
+                        {
+                            float m = Mathf.Clamp01(e.mbaElapsed / ShinjukuEngine.MBA_DURATION);
+                            float grow = 0.55f + m * 0.95f + Mathf.Sin(e.realT * 18f) * 0.04f;
+                            _kashimoRig.mbaMorphRoot.localScale = new Vector3(grow, grow * (1f + m * 0.25f), grow);
+                            if (_kashimoRig.mbaMat != null)
+                            {
+                                Color c = Color.Lerp(new Color(0.28f, 0.92f, 1.0f), new Color(0.86f, 0.42f, 1.0f), m);
+                                _kashimoRig.mbaMat.SetColor("_EmissionColor", c * (2.0f + m * 2.2f));
+                            }
+                            _kashimoRig.body.localScale = new Vector3(1f + m * 0.16f, 1f + m * 0.12f, 1f + m * 0.18f);
+                            _mbaSparkCd -= dt;
+                            if (_mbaSparkCd <= 0f)
+                            {
+                                _mbaSparkCd = Mathf.Lerp(0.22f, 0.08f, m);
+                                _vfx.EmitBurst(new Vector3(e.kashimoX, e.kashimoY + 1.4f, e.kashimoZ), m > 0.5f ? 0xb458ff : 0x58f2ff, 6, 6.5f);
+                            }
+                        }
+                    }
+                    if (e.kashimoStaffSwingT > 0f && _kashimoRig.swordPivot != null)
+                    {
+                        _kashimoRig.swordPivot.localEulerAngles = new Vector3(12f, Mathf.Sin(e.kashimoStaffSwingT * 28f) * 110f, 0f);
+                    }
+                    else if (_kashimoRig.swordPivot != null)
+                    {
+                        _kashimoRig.swordPivot.localEulerAngles = new Vector3(12f, 0f, 0f);
+                    }
+                }
+            }
+
+            // Mahoraga rig + independently rotating Dharma Wheel!
+            if (_mahoRig != null)
+            {
+                _mahoRig.root.SetActive(e.mahoAlive);
+                if (e.mahoAlive)
+                {
+                    _mahoRig.root.transform.position = new Vector3(e.mahoX, e.mahoY, e.mahoZ);
+                    _mahoRig.root.transform.rotation = Quaternion.Euler(0f, e.mahoYaw * Mathf.Rad2Deg, 0f);
+                    float targetA = e.adaptWheelStep * 45f;
+                    _mahoRig.wheelCurrentAngle = Mathf.Lerp(_mahoRig.wheelCurrentAngle, targetA, Mathf.Clamp01(dt * 8f));
+                    _mahoRig.wheelPivot.localEulerAngles = new Vector3(0f, _mahoRig.wheelCurrentAngle, 0f);
+                    _mahoRig.armR.localEulerAngles = new Vector3(e.mahoAnimT > 0f ? -115f : -28f, 0f, -8f);
+                    float walk = Mathf.Sin(e.realT * 10f) * 20f;
+                    _mahoRig.legL.localEulerAngles = new Vector3(walk, 0f, 0f);
+                    _mahoRig.legR.localEulerAngles = new Vector3(-walk, 0f, 0f);
+                }
+            }
+
+            // Agito rig + emerald healing tether to Sukuna
+            if (_agitoRig != null)
+            {
+                _agitoRig.root.SetActive(e.agitoAlive);
+                if (e.agitoAlive)
+                {
+                    _agitoRig.root.transform.position = new Vector3(e.agitoX, e.agitoY + 0.5f + Mathf.Sin(e.realT * 6f) * 0.25f, e.agitoZ);
+                    _agitoRig.root.transform.rotation = Quaternion.Euler(0f, e.agitoYaw * Mathf.Rad2Deg, 0f);
+                }
+            }
+            if (_healTetherLr != null)
+            {
+                bool showHeal = e.agitoAlive && !e.finaleLocked1Pct && e.sukunaHp < e.sukunaMaxHp;
+                _healTetherLr.enabled = showHeal;
+                if (showHeal)
+                {
+                    _healTetherLr.SetPosition(0, new Vector3(e.agitoX, e.agitoY + 1.5f, e.agitoZ));
+                    _healTetherLr.SetPosition(1, new Vector3(e.sukunaX, e.sukunaY + 1.2f, e.sukunaZ));
+                }
+            }
+
+            // Sync Orbs (Blue / Red / Special Blue / Special Red / MBA Peashooter Lightning Orb)
+            HashSet<int> aliveOrbs = new HashSet<int>();
+            for (int i = 0; i < e.orbs.Count; i++)
+            {
+                ShinjukuOrb o = e.orbs[i]; aliveOrbs.Add(o.id);
+                if (!_orbViews.TryGetValue(o.id, out GameObject go))
+                {
+                    if (o.type == "lightning_orb")
+                    {
+                        go = new GameObject("Orb_lightning_orb");
+                        go.transform.SetParent(_root.transform, false);
+                        ProceduralMeshes.AttachMesh(go.transform, "Core",
+                            ProceduralMeshes.GetSmoothSphere(18, 12), Vector3.zero, Vector3.one * 0.62f,
+                            ProceduralMaterials.Unlit(0xe8ffff, 4.0f), default, false);
+                        Shader std = Shader.Find("Standard");
+                        Material outerM = new Material(std);
+                        outerM.SetFloat("_Mode", 3f);
+                        outerM.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
+                        outerM.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+                        outerM.SetInt("_ZWrite", 0);
+                        outerM.EnableKeyword("_ALPHABLEND_ON");
+                        outerM.EnableKeyword("_EMISSION");
+                        outerM.renderQueue = 3060;
+                        outerM.color = new Color(0.22f, 0.91f, 1.0f, 0.48f);
+                        outerM.SetColor("_EmissionColor", new Color(0.32f, 0.95f, 1.0f) * 2.2f);
+                        ProceduralMeshes.AttachMesh(go.transform, "Shell",
+                            ProceduralMeshes.GetSmoothSphere(18, 12), Vector3.zero, Vector3.one,
+                            outerM, default, false);
+                        for (int hi = 0; hi < 2; hi++)
+                        {
+                            GameObject ringQ = GameObject.CreatePrimitive(PrimitiveType.Quad);
+                            Destroy(ringQ.GetComponent<Collider>());
+                            ringQ.transform.SetParent(go.transform, false);
+                            ringQ.transform.localEulerAngles = hi == 0 ? new Vector3(38f, 0f, 22f) : new Vector3(-42f, 68f, 0f);
+                            ringQ.transform.localScale = Vector3.one * 1.95f;
+                            Material rm = ProceduralMaterials.FromShader("Shaders/WarGodShockRing");
+                            rm.SetColor("_Color", hi == 0 ? new Color(0.28f, 0.94f, 1f) : new Color(0.85f, 0.98f, 1f));
+                            rm.SetColor("_InnerColor", Color.white);
+                            ringQ.GetComponent<Renderer>().sharedMaterial = rm;
+                            ringQ.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                        }
+                    }
+                    else
+                    {
+                        int hex = (o.type == "blue" || o.type == "special_blue") ? 0x2299ff : 0xff2634;
+                        go = ProceduralMeshes.AttachMesh(_root.transform, "Orb_" + o.type,
+                            ProceduralMeshes.GetSmoothSphere(22, 14), Vector3.zero, Vector3.one * (o.r * 2f),
+                            ProceduralMaterials.Unlit(hex, o.neverExpires ? 3.2f : 2.5f), default, false);
+                    }
+                    _orbViews[o.id] = go;
+                }
+                float pulse = 1f + Mathf.Sin(e.realT * 14f + o.id) * 0.10f;
+                go.transform.position = new Vector3(o.x, o.y, o.z);
+                go.transform.localScale = Vector3.one * (o.r * 2f * pulse);
+                if (o.type == "lightning_orb")
+                {
+                    go.transform.Rotate(320f * dt, 480f * dt, 210f * dt);
+                    if (UnityEngine.Random.value < dt * 20f)
+                        _vfx.EmitBurst(go.transform.position, 0x7ef6ff, 2, 3.5f);
+                }
+            }
+            CleanupViews(_orbViews, aliveOrbs);
+
+            // Sync Slashes (Dismantle invisible shimmering blade / Fuga flaming arrow)
+            HashSet<int> aliveSl = new HashSet<int>();
+            for (int i = 0; i < e.slashes.Count; i++)
+            {
+                ShinjukuSlash sl = e.slashes[i]; aliveSl.Add(sl.id);
+                if (!_slashViews.TryGetValue(sl.id, out GameObject go))
+                {
+                    go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                    Destroy(go.GetComponent<Collider>());
+                    go.transform.SetParent(_root.transform, false);
+                    if (sl.type == "fuga_arrow")
+                    {
+                        go.transform.localScale = new Vector3(0.45f, 0.45f, 4.2f);
+                        go.GetComponent<Renderer>().sharedMaterial = ProceduralMaterials.Unlit(0xffaa22, 3.6f);
+                    }
+                    else
+                    {
+                        go.transform.localScale = new Vector3(3.2f, 0.12f, 0.65f);
+                        go.GetComponent<Renderer>().sharedMaterial = ProceduralMaterials.Unlit(0xeef6ff, 2.8f);
+                    }
+                    go.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                    _slashViews[sl.id] = go;
+                }
+                go.transform.position = new Vector3(sl.x, sl.y, sl.z);
+                go.transform.eulerAngles = new Vector3(0f, sl.yaw * Mathf.Rad2Deg, sl.type == "dismantle" ? (sl.id % 2 == 0 ? 18f : -22f) : 0f);
+            }
+            CleanupViews(_slashViews, aliveSl);
+        }
+
+        private void UpdateCamera(float dt)
+        {
+            if (_cam == null || _engine == null) return;
+            ShinjukuEngine e = _engine;
+            Vector3 shakeOff = e.shake > 0f
+                ? new Vector3(UnityEngine.Random.Range(-e.shake, e.shake), UnityEngine.Random.Range(-e.shake, e.shake), 0f) * 0.25f
+                : Vector3.zero;
+
+            if (e.phase == ShinjukuPhase.IntroOrbit)
+            {
+                _cam.fieldOfView = 52f;
+                float r = 13.5f;
+                Vector3 pos = new Vector3(Mathf.Sin(e.orbitAngle) * r, 4.6f, Mathf.Cos(e.orbitAngle) * r);
+                _cam.transform.position = pos;
+                _cam.transform.LookAt(new Vector3(0f, 1.5f, 0f));
+                return;
+            }
+            if (e.phase == ShinjukuPhase.OpeningCharge || e.phase == ShinjukuPhase.OpeningDodge || e.phase == ShinjukuPhase.RuinTransition)
+            {
+                _cam.fieldOfView = 56f;
+                _cam.transform.position = new Vector3(e.sukunaX * 0.5f, 3.6f, 8.8f) + shakeOff;
+                _cam.transform.LookAt(new Vector3(0f, 2.0f, -34f));
+                return;
+            }
+            if (e.phase == ShinjukuPhase.GojoLanding)
+            {
+                _cam.fieldOfView = 50f;
+                Vector3 pos = new Vector3(e.sukunaX + 3.2f, 2.8f, e.sukunaZ + 6.8f) + shakeOff;
+                _cam.transform.position = Vector3.Lerp(_cam.transform.position, pos, Mathf.Clamp01(dt * 6f));
+                Vector3 look = Vector3.Lerp(new Vector3(0f, 1.5f, e.sukunaZ), new Vector3(e.gojoX, e.gojoY + 1.3f, e.gojoZ), 0.72f);
+                _cam.transform.LookAt(look);
+                return;
+            }
+            if (e.phase == ShinjukuPhase.WorldSlash)
+            {
+                _cam.fieldOfView = 48f;
+                Vector3 side = new Vector3(e.sukunaX + 12f, 4.2f, (e.sukunaZ + e.gojoZ) * 0.5f + 8f) + shakeOff;
+                _cam.transform.position = Vector3.Lerp(_cam.transform.position, side, Mathf.Clamp01(dt * 4f));
+                _cam.transform.LookAt(new Vector3(e.gojoX, 1.4f, e.gojoZ));
+                return;
+            }
+
+            if (e.phase == ShinjukuPhase.KashimoIntro)
+            {
+                if (!e.kashimoLanded)
+                {
+                    // High aerial bird's-eye camera looking steeply downward past diving Kashimo
+                    // onto the ruined Shinjuku city, Sukuna, and Gojo's bisected corpse below!
+                    _cam.fieldOfView = 58f;
+                    Vector3 aerialPos = new Vector3(e.kashimoX + 6.2f, e.kashimoY + 9.2f, e.kashimoZ - 5.0f) + shakeOff;
+                    Vector3 aerialLook = new Vector3(e.kashimoX * 0.55f, Mathf.Max(0f, e.kashimoY - 9.5f), e.kashimoZ * 0.55f + 5.0f);
+                    _cam.transform.position = Vector3.Lerp(_cam.transform.position, aerialPos, Mathf.Clamp01(dt * 8f));
+                    _cam.transform.LookAt(aerialLook);
+                }
+                else
+                {
+                    // Ground confrontation sweep framing Kashimo & Sukuna
+                    _cam.fieldOfView = 52f;
+                    Vector3 gPos = new Vector3(e.kashimoX + 7.5f, 3.4f, e.kashimoZ + 8.5f) + shakeOff;
+                    _cam.transform.position = Vector3.Lerp(_cam.transform.position, gPos, Mathf.Clamp01(dt * 5f));
+                    _cam.transform.LookAt(new Vector3(e.kashimoX, 1.5f, e.kashimoZ));
+                }
+                return;
+            }
+
+            if (e.phase == ShinjukuPhase.HeianTransform)
+            {
+                _cam.fieldOfView = 46f;
+                float a = e.phaseT * 0.9f;
+                Vector3 hPos = new Vector3(e.sukunaX + Mathf.Sin(a) * 5.8f, 2.4f, e.sukunaZ + Mathf.Cos(a) * 5.8f) + shakeOff;
+                _cam.transform.position = Vector3.Lerp(_cam.transform.position, hPos, Mathf.Clamp01(dt * 6f));
+                _cam.transform.LookAt(new Vector3(e.sukunaX, 1.6f, e.sukunaZ));
+                return;
+            }
+            if (e.phase == ShinjukuPhase.KashimoWaffleFinisher)
+            {
+                _cam.fieldOfView = 56f;
+                Vector3 mid = new Vector3((e.sukunaX + e.kashimoX) * 0.5f, 3.2f, (e.sukunaZ + e.kashimoZ) * 0.5f);
+                Vector3 wPos = mid + new Vector3(14f, 6.2f, 12f) + shakeOff;
+                _cam.transform.position = Vector3.Lerp(_cam.transform.position, wPos, Mathf.Clamp01(dt * 5f));
+                _cam.transform.LookAt(new Vector3(e.kashimoX, 1.8f, e.kashimoZ));
+                return;
+            }
+
+            // Lock-on smooth yaw tracking during Battle / KashimoBattle
+            float ex = e.ActiveEnemyX(), ez = e.ActiveEnemyZ();
+            float gDist = GameMath.Hypot(ex - e.sukunaX, ez - e.sukunaZ);
+            bool inDuel = e.phase == ShinjukuPhase.Battle || e.phase == ShinjukuPhase.KashimoBattle;
+            if (e.lockOn && inDuel && gDist > 0.65f)
+            {
+                float targetYaw = Mathf.Atan2(-(ex - e.sukunaX), -(ez - e.sukunaZ));
+                _camYaw += GameMath.AngleDiff(_camYaw, targetYaw) * Mathf.Clamp01(dt * 8.5f);
+            }
+
+            if (_isFps)
+            {
+                _cam.fieldOfView = 72f;
+                float cp = Mathf.Cos(_camPitch);
+                Vector3 fwd = new Vector3(-Mathf.Sin(_camYaw) * cp, Mathf.Sin(_camPitch), -Mathf.Cos(_camYaw) * cp);
+                _cam.transform.position = new Vector3(e.sukunaX, 1.62f, e.sukunaZ) + shakeOff;
+                _cam.transform.LookAt(_cam.transform.position + fwd * 12f);
+            }
+            else
+            {
+                _cam.fieldOfView = 52f;
+                float dist = 10.5f;
+                Vector3 back = new Vector3(Mathf.Sin(_camYaw) * dist, 4.8f - _camPitch * 4.5f, Mathf.Cos(_camYaw) * dist);
+                Vector3 want = new Vector3(e.sukunaX, 0f, e.sukunaZ) + back;
+                _cam.transform.position = Vector3.Lerp(_cam.transform.position, want, Mathf.Clamp01(dt * 12f)) + shakeOff;
+                Vector3 lookAt = e.lockOn
+                    ? Vector3.Lerp(new Vector3(e.sukunaX, 1.4f, e.sukunaZ), new Vector3(ex, 1.4f, ez), 0.42f)
+                    : new Vector3(e.sukunaX, 1.6f, e.sukunaZ);
+                _cam.transform.LookAt(lookAt);
+            }
+        }
+
+        private void SpawnLightningBolt(Vector3 a, Vector3 b, int hex)
+        {
+            GameObject go = new GameObject("AgitoBolt");
+            go.transform.SetParent(_root.transform, false);
+            LineRenderer lr = go.AddComponent<LineRenderer>();
+            int segs = 7;
+            lr.positionCount = segs;
+            lr.startWidth = 0.24f; lr.endWidth = 0.14f;
+            Material m = ProceduralMaterials.Unlit(hex, 3.2f);
+            lr.material = m;
+            for (int i = 0; i < segs; i++)
+            {
+                float u = i / (float)(segs - 1);
+                Vector3 p = Vector3.Lerp(a, b, u);
+                if (i > 0 && i < segs - 1)
+                    p += new Vector3(UnityEngine.Random.Range(-0.9f, 0.9f), UnityEngine.Random.Range(-0.5f, 0.8f), UnityEngine.Random.Range(-0.9f, 0.9f));
+                lr.SetPosition(i, p);
+            }
+            _tempBolts.Add(new FxBolt { go = go, mat = m, t = 0f, dur = 0.22f });
+        }
+
+        private void TickTempBolts(float dt)
+        {
+            for (int i = _tempBolts.Count - 1; i >= 0; i--)
+            {
+                FxBolt b = _tempBolts[i];
+                b.t += dt;
+                if (b.t >= b.dur)
+                {
+                    if (b.go != null) Destroy(b.go);
+                    if (b.mat != null) Destroy(b.mat);
+                    _tempBolts.RemoveAt(i);
+                }
+            }
+        }
+
+        private static void CleanupViews(Dictionary<int, GameObject> dict, HashSet<int> alive)
+        {
+            List<int> dead = null;
+            foreach (var kv in dict)
+            {
+                if (!alive.Contains(kv.Key))
+                {
+                    if (dead == null) dead = new List<int>();
+                    dead.Add(kv.Key);
+                }
+            }
+            if (dead != null)
+            {
+                for (int i = 0; i < dead.Count; i++)
+                {
+                    if (dict[dead[i]] != null) Destroy(dict[dead[i]]);
+                    dict.Remove(dead[i]);
+                }
+            }
+        }
+    }
+}
