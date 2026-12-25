@@ -41,20 +41,20 @@ namespace WarGod.Runtime
         private RectTransform _gojoHpFill, _gojoHpLag;
         private Image _gojoBarBgImg;
 
-        // Round 3 Dual-Boss second bar, Executioner's Sword alert & Deadly Sentencing trial modal
+        // Round 3/4 Dual-Boss second bar, shared alert banner & Deadly Sentencing trial modal
         private GameObject _r3SecondBarBox, _execWarnBox, _trialModal;
         private Image _r3SecondBarBgImg;
-        private Text _r3SecondNameLbl, _r3SecondStateBadge, _r3SecondHpLbl;
+        private Text _r3SecondNameLbl, _r3SecondStateBadge, _r3SecondHpLbl, _execWarnLbl;
         private RectTransform _r3SecondHpFill, _r3SecondHpLag;
         private Text _trialTimerLbl;
         private RectTransform _trialTimerFill;
 
-        private readonly Image[] _skBorders = new Image[8];
-        private readonly RectTransform[] _skMasks = new RectTransform[8];
-        private readonly Text[] _skCdLbls = new Text[8];
-        private readonly Text[] _skSubLbls = new Text[8];
+        private readonly Image[] _skBorders = new Image[9];
+        private readonly RectTransform[] _skMasks = new RectTransform[9];
+        private readonly Text[] _skCdLbls = new Text[9];
+        private readonly Text[] _skSubLbls = new Text[9];
         private RectTransform _skBarRt;
-        private bool _skBarHeianLayout;
+        private int _skBarLayoutMode = -1; // 0=Meguna8, 1=Heian7, 2=Round4HeianHwb8
 
         private GameObject _subtitleBox;
         private Text _subtitleLbl;
@@ -96,6 +96,7 @@ namespace WarGod.Runtime
         public Action onExitTitle;
         public Action onPreviewKashimo;
         public Action onPreviewYujiHiguruma;
+        public Action onPreviewYutaYuji;
         public Action<int> onTrialChoice;
         public Action<float, float, float> onVolumesChanged;
 
@@ -203,9 +204,9 @@ namespace WarGod.Runtime
             _agitoHpLbl = MakeLabel(_agitoMiniBox.transform, "嵌合兽·颚吐 · +5%/s · 宿傩+1%/s", 11, new Color(0.60f, 1f, 0.85f), TextAnchor.MiddleLeft, new Vector2(0.04f, 0.46f), new Vector2(0.96f, 0.98f));
             _agitoMiniBox.SetActive(false);
 
-            // Lightning Stacks / Paralysis Pill (visible during Kashimo battle)
+            // Lightning Stacks / Paralysis / Output / HWB Pill (widened for Round 4)
             _lightningBox = MakePanel(_hudRoot.transform, "LightningStatus", new Color(0.08f, 0.14f, 0.22f, 0.86f),
-                new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(18f, -142f), new Vector2(342f, -110f));
+                new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(18f, -142f), new Vector2(396f, -110f));
             _lightningBox.GetComponent<Image>().raycastTarget = false;
             _lightningLbl = MakeLabel(_lightningBox.transform, "⚡ 雷电印记 0 / 5", 12, new Color(0.55f, 0.95f, 1f), TextAnchor.MiddleCenter, Vector2.zero, Vector2.one);
             _lightningBox.SetActive(false);
@@ -309,11 +310,11 @@ namespace WarGod.Runtime
             _r3SecondHpLbl = MakeLabel(r3Tr.transform, "22000 / 22000 (100%)", 12, Color.white, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one);
             _r3SecondBarBox.SetActive(false);
 
-            // Golden Executioner's Sword top danger banner
+            // Shared Top-Center Danger Banner (Executioner's Sword / Jacob's Ladder / Rika Grab)
             _execWarnBox = MakePanel(_hudRoot.transform, "ExecSwordWarn", new Color(0.28f, 0.18f, 0.03f, 0.92f),
-                new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(-330f, -54f), new Vector2(330f, -18f));
+                new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(-340f, -54f), new Vector2(340f, -18f));
             _execWarnBox.GetComponent<Image>().raycastTarget = false;
-            MakeLabel(_execWarnBox.transform, "⚠ 处刑人之剑生效中！命中扣 80% 生命上限 — [Shift] 闪避或优先击杀日车！", 14, new Color(1f, 0.90f, 0.38f), TextAnchor.MiddleCenter, Vector2.zero, Vector2.one);
+            _execWarnLbl = MakeLabel(_execWarnBox.transform, "⚠ 处刑人之剑生效中！命中扣 80% 生命上限 — [Shift] 闪避或优先击杀日车！", 14, new Color(1f, 0.90f, 0.38f), TextAnchor.MiddleCenter, Vector2.zero, Vector2.one);
             _execWarnBox.SetActive(false);
 
             // Deadly Sentencing Courtroom 3-choice trial modal
@@ -331,16 +332,16 @@ namespace WarGod.Runtime
             MakeBtn(tc.transform, "[3] 「认 罪」  （必判没收 E/Z 其一 18s + 处刑人之剑）", new Color(0.38f, 0.28f, 0.16f), new Vector2(0.06f, 0.09f), new Vector2(0.94f, 0.23f), Vector2.zero, Vector2.zero, () => onTrialChoice?.Invoke(2), 15);
             _trialModal.SetActive(false);
 
-            // 8-slot Skill Bar at bottom (adds [Z] 世界斩 for Heian Sukuna!)
+            // 9-slot Skill Bar template (dynamically shows 8 Meguna / 7 Heian / 8 Round4+HWB!)
             GameObject skBar = MakePanel(_hudRoot.transform, "ShinjukuSkillBar", new Color(0.05f, 0.03f, 0.06f, 0.80f),
                 new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(-438f, 10f), new Vector2(438f, 84f));
             skBar.GetComponent<Image>().raycastTarget = false;
             _skBarRt = skBar.GetComponent<RectTransform>();
-            string[] keys = { "左键", "右键", "E", "Q", "C", "F", "Shift", "Z" };
-            string[] names = { "解", "捌", "灶「开」", "伏魔御厨子", "十种影法术", "反转术式", "闪避", "世界斩" };
-            for (int i = 0; i < 8; i++)
+            string[] keys = { "左键", "右键", "E", "Q", "C", "F", "Shift", "Z", "X" };
+            string[] names = { "解", "捌", "灶「开」", "伏魔御厨子", "十种影法术", "反转术式", "闪避", "世界斩", "弥虚葛笼" };
+            for (int i = 0; i < 9; i++)
             {
-                float x0 = 0.008f + i * 0.1235f;
+                float x0 = 0.008f + (i % 8) * 0.1235f;
                 float x1 = x0 + 0.117f;
                 GameObject border = MakePanel(skBar.transform, "Sk_" + i, new Color(0.60f, 0.42f, 0.28f, 0.88f),
                     new Vector2(x0, 0.08f), new Vector2(x1, 0.92f), Vector2.zero, Vector2.zero);
@@ -357,11 +358,11 @@ namespace WarGod.Runtime
                 _skSubLbls[i] = MakeLabel(inner.transform, "就绪", 10, new Color(0.76f, 0.95f, 0.80f), TextAnchor.LowerCenter, new Vector2(0f, 0.02f), new Vector2(1f, 0.30f));
                 _skCdLbls[i] = MakeLabel(inner.transform, "", 16, new Color(1f, 0.56f, 0.36f), TextAnchor.MiddleCenter, Vector2.zero, Vector2.one);
             }
-            ApplySkillBarLayout(false);
+            ApplySkillBarLayout(0);
 
             // Dramatic Chant Subtitle Banner (widened for long Kashimo entrance narration!)
             _subtitleBox = MakePanel(_root.transform, "SubtitleBox", new Color(0.04f, 0.02f, 0.06f, 0.86f),
-                new Vector2(0.5f, 0.17f), new Vector2(0.5f, 0.17f), new Vector2(-470f, -34f), new Vector2(470f, 34f));
+                new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(-470f, 152f), new Vector2(470f, 220f));
             _subtitleBox.GetComponent<Image>().raycastTarget = false;
             _subtitleAccent = MakePanel(_subtitleBox.transform, "Accent", new Color(1f, 0.84f, 0.36f, 0.95f),
                 new Vector2(0f, 0f), new Vector2(1f, 0.08f), Vector2.zero, Vector2.zero).GetComponent<Image>();
@@ -432,8 +433,9 @@ namespace WarGod.Runtime
             _slMaster = MakeSlider(pc.transform, "主音量", 0.66f, audio.volMaster);
             _slBgm = MakeSlider(pc.transform, "BGM", 0.54f, audio.volBgm);
             _slSfx = MakeSlider(pc.transform, "音效", 0.42f, audio.volSfx);
-            MakeBtn(pc.transform, "连战预览：腰斩五条悟 → 鹿紫云一", new Color(0.16f, 0.44f, 0.62f), new Vector2(0.06f, 0.28f), new Vector2(0.49f, 0.39f), Vector2.zero, Vector2.zero, () => onPreviewKashimo?.Invoke(), 13);
-            MakeBtn(pc.transform, "连战预览：虎杖悠仁 & 日车宽见", new Color(0.56f, 0.18f, 0.24f), new Vector2(0.51f, 0.28f), new Vector2(0.94f, 0.39f), Vector2.zero, Vector2.zero, () => onPreviewYujiHiguruma?.Invoke(), 13);
+            MakeBtn(pc.transform, "预览：鹿紫云一", new Color(0.16f, 0.44f, 0.62f), new Vector2(0.06f, 0.28f), new Vector2(0.34f, 0.39f), Vector2.zero, Vector2.zero, () => onPreviewKashimo?.Invoke(), 13);
+            MakeBtn(pc.transform, "预览：虎杖 & 日车", new Color(0.56f, 0.18f, 0.24f), new Vector2(0.36f, 0.28f), new Vector2(0.64f, 0.39f), Vector2.zero, Vector2.zero, () => onPreviewYujiHiguruma?.Invoke(), 13);
+            MakeBtn(pc.transform, "预览：虎杖 & 乙骨", new Color(0.58f, 0.22f, 0.46f), new Vector2(0.66f, 0.28f), new Vector2(0.94f, 0.39f), Vector2.zero, Vector2.zero, () => onPreviewYutaYuji?.Invoke(), 13);
             MakeBtn(pc.transform, "继续战斗 [Esc]", new Color(0.84f, 0.36f, 0.12f), new Vector2(0.06f, 0.08f), new Vector2(0.36f, 0.22f), Vector2.zero, Vector2.zero, () => onTogglePause?.Invoke(), 15);
             MakeBtn(pc.transform, "重新决战", new Color(0.34f, 0.22f, 0.52f), new Vector2(0.38f, 0.08f), new Vector2(0.64f, 0.22f), Vector2.zero, Vector2.zero, () => onRestart?.Invoke(), 15);
             MakeBtn(pc.transform, "返回标题", new Color(0.56f, 0.16f, 0.22f), new Vector2(0.66f, 0.08f), new Vector2(0.94f, 0.22f), Vector2.zero, Vector2.zero, () => onExitTitle?.Invoke(), 15);
@@ -579,10 +581,13 @@ namespace WarGod.Runtime
             _flashRedImg.color = new Color(0.95f, 0.08f, 0.14f, Mathf.Clamp01(e.flashRed) * 0.45f);
             _flashWhiteImg.color = new Color(1f, 0.98f, 1f, Mathf.Clamp01(e.flashWhite) * 0.72f);
 
-            // World-slash spatial cut line
-            if (e.phase == ShinjukuPhase.WorldSlash && e.worldSlashT >= 0.72f && e.worldSlashT <= 1.35f)
+            // World-slash spatial cut line (Gojo climax + Ch. 251 Yuta finisher)
+            bool showGojoSlash = e.phase == ShinjukuPhase.WorldSlash && e.worldSlashT >= 0.72f && e.worldSlashT <= 1.35f;
+            bool showYutaSlash = e.phase == ShinjukuPhase.YutaWorldSlashFinisher && e.yutaSlashFinisherT >= 1.10f && e.yutaSlashFinisherT <= 1.78f;
+            if (showGojoSlash || showYutaSlash)
             {
-                float u = 1f - Mathf.Clamp01((e.worldSlashT - 0.72f) / 0.63f);
+                float t0 = showGojoSlash ? (e.worldSlashT - 0.72f) / 0.63f : (e.yutaSlashFinisherT - 1.10f) / 0.68f;
+                float u = 1f - Mathf.Clamp01(t0);
                 _worldSlashLineImg.color = new Color(1f, 1f, 1f, u);
                 _worldSlashLineImg.rectTransform.sizeDelta = new Vector2(2600f, 6f + u * 34f);
             }
@@ -607,10 +612,11 @@ namespace WarGod.Runtime
                 _openingAlertFill.anchorMax = new Vector2(Mathf.Clamp01(left), 1f);
             }
 
-            // Show HUD during Battle / WorldSlash / KashimoBattle / HeianTransform / WaffleFinisher / Round 3
+            // Show HUD during Battle / WorldSlash / Kashimo / Round 3 / Round 4
             bool isKashimo = e.phase == ShinjukuPhase.KashimoBattle || e.phase == ShinjukuPhase.HeianTransform || e.phase == ShinjukuPhase.KashimoWaffleFinisher;
             bool isR3 = e.IsRound3Phase();
-            bool showHud = e.phase == ShinjukuPhase.Battle || e.phase == ShinjukuPhase.WorldSlash || isKashimo || isR3;
+            bool isR4 = e.IsRound4Phase();
+            bool showHud = e.phase == ShinjukuPhase.Battle || e.phase == ShinjukuPhase.WorldSlash || isKashimo || isR3 || isR4;
             _hudRoot.SetActive(showHud);
             if (_heianBannerBox != null) _heianBannerBox.SetActive(e.phase == ShinjukuPhase.HeianTransform);
             if (_kashimoPlaqueRight != null) _kashimoPlaqueRight.SetActive(e.phase == ShinjukuPhase.KashimoIntro);
@@ -625,7 +631,31 @@ namespace WarGod.Runtime
                     _trialTimerFill.anchorMax = new Vector2(Mathf.Clamp01(e.trialTimer / ShinjukuEngine.TRIAL_DURATION), 1f);
                 }
             }
-            if (_execWarnBox != null) _execWarnBox.SetActive(isR3 && e.higuExecSwordActive && e.phase != ShinjukuPhase.DeadlySentencing);
+            if (_execWarnBox != null)
+            {
+                bool warnExec = isR3 && e.higuExecSwordActive && e.phase != ShinjukuPhase.DeadlySentencing;
+                bool warnJacob = isR4 && e.jacobChargeT > 0f;
+                bool warnGrab = isR4 && e.sukunaGrabbedT > 0f;
+                _execWarnBox.SetActive(warnExec || warnJacob || warnGrab);
+                if (_execWarnLbl != null)
+                {
+                    if (warnGrab)
+                    {
+                        _execWarnBox.GetComponent<Image>().color = new Color(0.32f, 0.06f, 0.22f, 0.94f);
+                        _execWarnLbl.text = "⚠ 被特级怨灵·里香束缚！立即按 [Shift] 挣脱！";
+                    }
+                    else if (warnJacob)
+                    {
+                        _execWarnBox.GetComponent<Image>().color = new Color(0.34f, 0.22f, 0.04f, 0.94f);
+                        _execWarnLbl.text = $"⚠ 必中「邪去侮之梯子」蓄力中 ({e.jacobChargeT:F1}s)！立即按 [X] 开启「弥虚葛笼」抵御！";
+                    }
+                    else if (warnExec)
+                    {
+                        _execWarnBox.GetComponent<Image>().color = new Color(0.28f, 0.18f, 0.03f, 0.92f);
+                        _execWarnLbl.text = "⚠ 处刑人之剑生效中！命中扣 80% 生命上限 — [Shift] 闪避或优先击杀日车！";
+                    }
+                }
+            }
             if (showHud)
             {
                 _sukunaNameLbl.text = e.heianForm ? "两面宿傩 · 两面四手原身 (2x伤)" : (e.woundedMeguna ? "两面宿傩 · 战损受肉 (1%血)" : "两面宿傩 · 十影受肉");
@@ -637,8 +667,25 @@ namespace WarGod.Runtime
 
                 if (_lightningBox != null)
                 {
-                    _lightningBox.SetActive(isKashimo || isR3);
-                    if (isR3)
+                    _lightningBox.SetActive(isKashimo || isR3 || isR4);
+                    if (isR4)
+                    {
+                        int outPct = Mathf.RoundToInt(e.sukunaOutput * 100f);
+                        bool lowOut = outPct < 100;
+                        if (e.hwbActive)
+                        {
+                            _lightningBox.GetComponent<Image>().color = new Color(0.28f, 0.22f, 0.06f, 0.92f);
+                            _lightningLbl.text = $"⚡ 咒力出力 {outPct}%  |  🛡 弥虚葛笼 {e.hwbT:F1}s ({Mathf.CeilToInt(e.hwbDurability)}%)";
+                            _lightningLbl.color = new Color(1f, 0.90f, 0.36f);
+                        }
+                        else
+                        {
+                            _lightningBox.GetComponent<Image>().color = lowOut ? new Color(0.28f, 0.12f, 0.06f, 0.90f) : new Color(0.10f, 0.12f, 0.20f, 0.86f);
+                            _lightningLbl.text = lowOut ? $"⚡ 咒力出力 {outPct}%（黑闪可恢复 100%！）" : $"⚡ 咒力出力 100%（[X] 可开弥虚葛笼）";
+                            _lightningLbl.color = lowOut ? new Color(1f, 0.78f, 0.30f) : new Color(0.76f, 0.96f, 0.82f);
+                        }
+                    }
+                    else if (isR3)
                     {
                         int outPct = Mathf.RoundToInt(e.sukunaOutput * 100f);
                         bool lowOut = outPct < 100;
@@ -686,8 +733,8 @@ namespace WarGod.Runtime
                 }
 
                 // Adaptation bar (only relevant against Gojo's Infinity!)
-                _adaptHintBox.SetActive(!isKashimo && !isR3 && !e.adaptBarVisible && e.infinityActive);
-                _adaptBox.SetActive(!isKashimo && !isR3 && e.adaptBarVisible);
+                _adaptHintBox.SetActive(!isKashimo && !isR3 && !isR4 && !e.adaptBarVisible && e.infinityActive);
+                _adaptBox.SetActive(!isKashimo && !isR3 && !isR4 && e.adaptBarVisible);
                 if (e.adaptBarVisible)
                 {
                     _adaptFill.anchorMax = new Vector2(Mathf.Clamp01(e.adaptProgress / 100f), 1f);
@@ -697,9 +744,41 @@ namespace WarGod.Runtime
                     _adaptWheelRt.localEulerAngles = new Vector3(0f, 0f, -e.adaptWheelStep * 45f - (e.mahoAlive && e.adaptProgress < 100f ? e.realT * 18f : 0f));
                 }
 
-                // Boss bar(s): Gojo / Kashimo / Dual-Boss Round 3 (Yuji + Higuruma)
-                if (_r3SecondBarBox != null) _r3SecondBarBox.SetActive(isR3);
-                if (isR3)
+                // Boss bar(s): Gojo / Kashimo / Dual-Boss Round 3 & Round 4
+                if (_r3SecondBarBox != null) _r3SecondBarBox.SetActive(isR3 || isR4);
+                if (isR4)
+                {
+                    bool lockYuta = e.yutaAlive && (e.r4LockTarget == 1 || !e.yujiAlive);
+                    bool lockYuji = e.yujiAlive && !lockYuta;
+                    _gojoBarBox.SetActive(e.yutaAlive);
+                    if (e.yutaAlive)
+                    {
+                        _gojoBarBgImg.color = lockYuta ? new Color(0.24f, 0.10f, 0.22f, 0.94f) : new Color(0.06f, 0.05f, 0.10f, 0.84f);
+                        _gojoNameLbl.text = "乙骨忧太 · 真赝相爱（+里香）" + (lockYuta ? "  [锁定中]" : "");
+                        _gojoHpFill.anchorMax = new Vector2(Mathf.Clamp01(e.yutaHp / e.yutaMaxHp), 1f);
+                        _gojoHpFill.GetComponent<Image>().color = e.yutaDomainOpen ? new Color(0.95f, 0.42f, 0.72f) : new Color(0.42f, 0.86f, 1.0f);
+                        _gojoHpLag.anchorMax = new Vector2(Mathf.Clamp01(e.yutaHpLag / e.yutaMaxHp), 1f);
+                        _gojoHpLbl.text = $"{Mathf.CeilToInt(e.yutaHp)} / {(int)e.yutaMaxHp} ({Mathf.RoundToInt(e.yutaHp / e.yutaMaxHp * 100f)}%)";
+                        string yBadge = e.yutaDomainSuppressT > 0f ? $"[领域压制 {e.yutaDomainSuppressT:F1}s]"
+                            : (!string.IsNullOrEmpty(e.yutaLastMimicName) ? $"[{e.yutaLastMimicName}]"
+                            : (e.yutaDomainOpen ? "[真赝相爱]" : "[里香协同]"));
+                        _gojoStateBadge.text = yBadge;
+                        _gojoStateBadge.color = e.yutaDomainSuppressT > 0f ? new Color(1f, 0.46f, 0.46f) : new Color(1f, 0.78f, 0.92f);
+                    }
+                    _r3SecondBarBox.SetActive(e.yujiAlive);
+                    if (e.yujiAlive)
+                    {
+                        _r3SecondBarBgImg.color = lockYuji ? new Color(0.26f, 0.08f, 0.10f, 0.94f) : new Color(0.08f, 0.04f, 0.08f, 0.84f);
+                        _r3SecondNameLbl.text = "虎杖悠仁 · 灵魂边界打击" + (lockYuji ? "  [锁定中]" : "");
+                        _r3SecondHpFill.anchorMax = new Vector2(Mathf.Clamp01(e.yujiHp / e.yujiMaxHp), 1f);
+                        _r3SecondHpFill.GetComponent<Image>().color = new Color(1f, 0.18f, 0.28f);
+                        _r3SecondHpLag.anchorMax = new Vector2(Mathf.Clamp01(e.yujiHpLag / e.yujiMaxHp), 1f);
+                        _r3SecondHpLbl.text = $"{Mathf.CeilToInt(e.yujiHp)} / {(int)e.yujiMaxHp} ({Mathf.RoundToInt(e.yujiHp / e.yujiMaxHp * 100f)}%)";
+                        _r3SecondStateBadge.text = "[爆血 / 穿血 / 灵魂打击]";
+                        _r3SecondStateBadge.color = new Color(1f, 0.44f, 0.46f);
+                    }
+                }
+                else if (isR3)
                 {
                     bool lockHigu = e.higurumaAlive && (e.r3LockTarget == 1 || !e.yujiAlive);
                     bool lockYuji = e.yujiAlive && !lockHigu;
@@ -780,18 +859,21 @@ namespace WarGod.Runtime
                 _lockBtnLbl.text = e.lockOn ? "锁定:开 [Tab]" : "锁定:关 [Tab]";
                 _cursorHintBox.SetActive(showCursorHint && !e.worldSlashUnlocked);
 
-                // Skill bar
-                if (_skBarHeianLayout != e.heianForm) ApplySkillBarLayout(e.heianForm);
+                // Skill bar (0=Meguna8, 1=Heian7, 2=Round4Heian+HWB8)
+                int wantLayout = isR4 ? 2 : (e.heianForm ? 1 : 0);
+                if (_skBarLayoutMode != wantLayout) ApplySkillBarLayout(wantLayout);
                 float dist = e.DistSukunaGojo();
                 SyncSkill(0, e.cdDismantle, 0.28f, e.shrineActive ? "结印中" : "远程斩击", false);
                 SyncSkill(1, e.cdCleave, 0.55f, e.shrineActive ? "结印中" : (dist <= ShinjukuEngine.CLEAVE_RANGE ? "可发动!" : "需近身"), !e.shrineActive && dist <= ShinjukuEngine.CLEAVE_RANGE && e.cdCleave <= 0.02f);
-                SyncSkill(2, e.cdFuga, 9.0f, (e.confiscatedSkill == 1 && e.confiscatedT > 0f) ? $"没收{Mathf.CeilToInt(e.confiscatedT)}s" : "5倍炎箭", false);
-                SyncSkill(3, e.cdDomain, 22.0f, e.shrineDisabled ? "黑闪解锁" : (e.uvClashActive ? "领域对抗!" : (e.shrineActive ? "展开中" : "全场斩击")), e.uvClashActive || (!e.shrineDisabled && (e.phase == ShinjukuPhase.KashimoBattle || e.phase == ShinjukuPhase.YujiHigurumaBattle) && e.cdDomain <= 0.02f));
+                SyncSkill(2, e.cdFuga, 9.0f, e.hwbActive ? "结印中" : ((e.confiscatedSkill == 1 && e.confiscatedT > 0f) ? $"没收{Mathf.CeilToInt(e.confiscatedT)}s" : "5倍炎箭"), false);
+                SyncSkill(3, e.cdDomain, 22.0f, e.shrineDisabled ? "黑闪解锁" : (e.uvClashActive ? "领域对抗!" : (e.shrineActive ? "展开中" : "全场斩击")), e.uvClashActive || (!e.shrineDisabled && (e.phase == ShinjukuPhase.KashimoBattle || e.phase == ShinjukuPhase.YujiHigurumaBattle || e.phase == ShinjukuPhase.YutaYujiBattle) && e.cdDomain <= 0.02f));
                 if (!e.heianForm)
                     SyncSkill(4, e.cdTenShadows, 14.0f, e.tenShadowsDestroyed ? "已阵亡" : ((e.mahoAlive && e.agitoAlive) ? "已在场" : "双式神"), false);
                 SyncSkill(5, e.cdRct, 12.0f, e.woundedMeguna ? "无法回血" : "回50%血", false);
-                SyncSkill(6, e.cdDash, 0.65f, "闪避", false);
-                SyncSkill(7, e.cdWorldSlashZ, ShinjukuEngine.WORLD_SLASH_Z_CD, (e.confiscatedSkill == 2 && e.confiscatedT > 0f) ? $"没收{Mathf.CeilToInt(e.confiscatedT)}s" : (!e.heianForm ? "原身解锁" : (e.worldSlashChantT > 0f ? "吟唱中" : "10%生命上限")), e.heianForm && e.cdWorldSlashZ <= 0.02f && !(e.confiscatedSkill == 2 && e.confiscatedT > 0f));
+                SyncSkill(6, e.cdDash, 0.65f, e.sukunaGrabbedT > 0f ? "快挣脱!" : "闪避", e.sukunaGrabbedT > 0f);
+                SyncSkill(7, e.cdWorldSlashZ, ShinjukuEngine.WORLD_SLASH_Z_CD, e.hwbActive ? "结印中" : ((e.confiscatedSkill == 2 && e.confiscatedT > 0f) ? $"没收{Mathf.CeilToInt(e.confiscatedT)}s" : (!e.heianForm ? "原身解锁" : (e.worldSlashChantT > 0f ? "吟唱中" : "10%生命上限"))), e.heianForm && !e.hwbActive && e.cdWorldSlashZ <= 0.02f && !(e.confiscatedSkill == 2 && e.confiscatedT > 0f));
+                if (isR4)
+                    SyncSkill(8, e.cdHwb, ShinjukuEngine.HWB_CD, e.hwbActive ? $"维持{e.hwbT:F1}s" : "防必中", e.jacobChargeT > 0f && !e.hwbActive && e.cdHwb <= 0.02f);
 
                 // Unlimited Void clash & stun
                 _uvClashBox.SetActive(e.uvClashActive);
@@ -807,11 +889,15 @@ namespace WarGod.Runtime
                 }
             }
 
-            // Subtitle Banner (visible in all non-black phases when active)
+            // Subtitle Banner (lifts cleanly above stacked dual Boss bars in Rounds 3 & 4!)
             bool showSub = !showBlack && !string.IsNullOrEmpty(e.subtitleText) && e.phase != ShinjukuPhase.OpeningDodge;
             _subtitleBox.SetActive(showSub);
             if (showSub)
             {
+                RectTransform sRt = _subtitleBox.GetComponent<RectTransform>();
+                float subBottom = (isR3 || isR4) ? 206f : 152f;
+                sRt.offsetMin = new Vector2(-470f, subBottom);
+                sRt.offsetMax = new Vector2(470f, subBottom + 66f);
                 _subtitleLbl.text = e.subtitleText;
                 Color acc = e.subtitleColorKind == 1f ? new Color(0.45f, 0.85f, 1f)
                     : (e.subtitleColorKind == 2f ? new Color(1f, 0.34f, 0.36f)
@@ -819,6 +905,13 @@ namespace WarGod.Runtime
                     : (e.subtitleColorKind == 4f ? new Color(1f, 0.22f, 0.28f)
                     : new Color(1f, 0.84f, 0.36f))));
                 _subtitleAccent.color = acc;
+            }
+            if (_toastBox != null && _toastBox.activeSelf)
+            {
+                RectTransform trt = _toastBox.GetComponent<RectTransform>();
+                float tb = showSub ? ((isR3 || isR4) ? 280f : 228f) : 206f;
+                trt.offsetMin = new Vector2(-260f, tb);
+                trt.offsetMax = new Vector2(260f, tb + 34f);
             }
 
             // Finale Button: 「龙鳞、反发、成双之流星」
@@ -836,7 +929,12 @@ namespace WarGod.Runtime
             {
                 if (e.phase == ShinjukuPhase.Victory)
                 {
-                    if (e.r3Active)
+                    if (e.r4Active)
+                    {
+                        _endTitleLbl.text = "四连战制霸 · 宿傩胜";
+                        _endSubLbl.text = "五条悟、鹿紫云一、日车宽见、乙骨忧太与虎杖悠仁尽数败北！";
+                    }
+                    else if (e.r3Active)
                     {
                         _endTitleLbl.text = "三连战制霸 · 宿傩胜";
                         _endSubLbl.text = "五条悟、鹿紫云一、虎杖悠仁与日车宽见尽数败北！";
@@ -855,7 +953,12 @@ namespace WarGod.Runtime
                 }
                 else
                 {
-                    if (e.r3Active)
+                    if (e.r4Active)
+                    {
+                        _endTitleLbl.text = "败 北 · 败于真赝相爱围剿";
+                        _endSubLbl.text = "邪去侮之梯子与乙骨、虎杖、里香的连携攻势终结了两面宿傩……点击再战新宿重试！";
+                    }
+                    else if (e.r3Active)
                     {
                         _endTitleLbl.text = "败 北 · 败于高专双雄之手";
                         _endSubLbl.text = "虎杖悠仁与日车宽见的联手攻势终结了两面宿傩……点击再战新宿重试！";
@@ -875,24 +978,39 @@ namespace WarGod.Runtime
             }
         }
 
-        private void ApplySkillBarLayout(bool hideTenShadows)
+        private void ApplySkillBarLayout(int mode)
         {
-            _skBarHeianLayout = hideTenShadows;
-            if (_skBarRt == null || _skBorders[4] == null) return;
-            _skBorders[4].gameObject.SetActive(!hideTenShadows);
-            if (hideTenShadows)
+            _skBarLayoutMode = mode;
+            if (_skBarRt == null || _skBorders[4] == null || _skBorders[8] == null) return;
+            bool showTen = (mode == 0);
+            bool showHwb = (mode == 2);
+            _skBorders[4].gameObject.SetActive(showTen);
+            _skBorders[8].gameObject.SetActive(showHwb);
+
+            if (mode == 1)
             {
                 _skBarRt.offsetMin = new Vector2(-384f, 10f);
                 _skBarRt.offsetMax = new Vector2(384f, 84f);
                 int[] visible = { 0, 1, 2, 3, 5, 6, 7 };
                 for (int vis = 0; vis < visible.Length; vis++)
                 {
-                    int idx = visible[vis];
+                    RectTransform rt = _skBorders[visible[vis]].rectTransform;
                     float x0 = 0.009f + vis * 0.141f;
-                    float x1 = x0 + 0.134f;
-                    RectTransform rt = _skBorders[idx].rectTransform;
                     rt.anchorMin = new Vector2(x0, 0.08f);
-                    rt.anchorMax = new Vector2(x1, 0.92f);
+                    rt.anchorMax = new Vector2(x0 + 0.134f, 0.92f);
+                }
+            }
+            else if (mode == 2)
+            {
+                _skBarRt.offsetMin = new Vector2(-438f, 10f);
+                _skBarRt.offsetMax = new Vector2(438f, 84f);
+                int[] visible = { 0, 1, 2, 3, 5, 6, 7, 8 };
+                for (int vis = 0; vis < visible.Length; vis++)
+                {
+                    RectTransform rt = _skBorders[visible[vis]].rectTransform;
+                    float x0 = 0.008f + vis * 0.1235f;
+                    rt.anchorMin = new Vector2(x0, 0.08f);
+                    rt.anchorMax = new Vector2(x0 + 0.117f, 0.92f);
                 }
             }
             else
@@ -901,11 +1019,10 @@ namespace WarGod.Runtime
                 _skBarRt.offsetMax = new Vector2(438f, 84f);
                 for (int i = 0; i < 8; i++)
                 {
-                    float x0 = 0.008f + i * 0.1235f;
-                    float x1 = x0 + 0.117f;
                     RectTransform rt = _skBorders[i].rectTransform;
+                    float x0 = 0.008f + i * 0.1235f;
                     rt.anchorMin = new Vector2(x0, 0.08f);
-                    rt.anchorMax = new Vector2(x1, 0.92f);
+                    rt.anchorMax = new Vector2(x0 + 0.117f, 0.92f);
                 }
             }
         }

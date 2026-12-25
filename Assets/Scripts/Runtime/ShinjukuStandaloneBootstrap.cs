@@ -43,6 +43,9 @@ namespace WarGod.Runtime
         private string _testR3CapPath;
         private float _testR3Timer = -1f;
         private bool _testR3Entered, _testR3CapDone;
+        private string _testR4CapPath;
+        private float _testR4Timer = -1f;
+        private bool _testR4Entered, _testR4CapDone;
 
 #if UNITY_POST_PROCESSING_STACK_V2
         public PostProcessResources postProcessResources;
@@ -85,6 +88,10 @@ namespace WarGod.Runtime
                 else if (string.Equals(cliArgs[i], "-testR3Capture", StringComparison.OrdinalIgnoreCase) && i + 1 < cliArgs.Length)
                 {
                     _testR3CapPath = cliArgs[i + 1];
+                }
+                else if (string.Equals(cliArgs[i], "-testR4Capture", StringComparison.OrdinalIgnoreCase) && i + 1 < cliArgs.Length)
+                {
+                    _testR4CapPath = cliArgs[i + 1];
                 }
             }
             if (!cliFullscreenOverride) SetDisplayMode(_displayMode, false);
@@ -161,6 +168,12 @@ namespace WarGod.Runtime
                 _testR3Timer = 8.4f;
                 OnEnterYujiHigurumaPreview();
             }
+            if (!_testR4Entered && !string.IsNullOrEmpty(_testR4CapPath) && _shinjuku != null)
+            {
+                _testR4Entered = true;
+                _testR4Timer = 11.8f;
+                OnEnterYutaYujiPreview();
+            }
 
             if (_shinjuku != null && _shinjuku.IsActive)
             {
@@ -206,6 +219,16 @@ namespace WarGod.Runtime
                     Debug.Log("[ShinjukuStandalone] Captured live R3 screenshot -> " + _testR3CapPath);
                 }
             }
+            if (_testR4Timer > 0f && !_testR4CapDone && !string.IsNullOrEmpty(_testR4CapPath))
+            {
+                _testR4Timer -= Time.unscaledDeltaTime;
+                if (_testR4Timer <= 0f)
+                {
+                    _testR4CapDone = true;
+                    ScreenCapture.CaptureScreenshot(_testR4CapPath);
+                    Debug.Log("[ShinjukuStandalone] Captured live R4 screenshot -> " + _testR4CapPath);
+                }
+            }
         }
 
         private void OnEnterBattle()
@@ -227,6 +250,13 @@ namespace WarGod.Runtime
             if (_settingsModal != null) _settingsModal.SetActive(false);
             if (_titlePanel != null) _titlePanel.SetActive(false);
             _shinjuku.EnterYujiHigurumaPreview();
+        }
+
+        private void OnEnterYutaYujiPreview()
+        {
+            if (_settingsModal != null) _settingsModal.SetActive(false);
+            if (_titlePanel != null) _titlePanel.SetActive(false);
+            _shinjuku.EnterYutaYujiPreview();
         }
 
         private void OnExitShinjukuToTitle()
@@ -399,20 +429,22 @@ namespace WarGod.Runtime
             Text mainTitle = MakeLabel(_titlePanel.transform, "咒术回战 · 新宿决战", 46, new Color(1f, 0.96f, 0.88f),
                 TextAnchor.MiddleLeft, new Vector2(0.130f, 0.725f), new Vector2(0.58f, 0.835f));
             AddOutline(mainTitle.gameObject, new Color(0.10f, 0.02f, 0.04f, 0.95f), new Vector2(2.5f, -2.5f));
-            MakeLabel(_titlePanel.transform, "两面宿傩 vs 五条悟 → 鹿紫云一 → 虎杖悠仁 & 日车宽见", 16, new Color(0.72f, 0.92f, 1f),
-                TextAnchor.MiddleLeft, new Vector2(0.062f, 0.645f), new Vector2(0.49f, 0.70f));
+            MakeLabel(_titlePanel.transform, "两面宿傩 vs 五条悟 → 鹿紫云一 → 虎杖 & 日车 → 虎杖 & 乙骨", 15, new Color(0.72f, 0.92f, 1f),
+                TextAnchor.MiddleLeft, new Vector2(0.062f, 0.642f), new Vector2(0.56f, 0.696f));
 
             // Left Vertical Menu Buttons (styled to match original Shinjuku UI)
-            MakeMenuBtn(_titlePanel.transform, "开始决战  （五条悟 → 鹿紫云一 → 虎杖 & 日车）", new Color(0.72f, 0.14f, 0.20f, 0.94f),
-                new Color(1f, 0.80f, 0.42f, 0.95f), new Vector2(0.062f, 0.530f), new Vector2(0.380f, 0.612f), OnEnterBattle, 16);
+            MakeMenuBtn(_titlePanel.transform, "开始决战  （五条悟 → 鹿紫云一 → 日车 → 乙骨）", new Color(0.72f, 0.14f, 0.20f, 0.94f),
+                new Color(1f, 0.80f, 0.42f, 0.95f), new Vector2(0.062f, 0.542f), new Vector2(0.402f, 0.614f), OnEnterBattle, 15);
             MakeMenuBtn(_titlePanel.transform, "直面雷神  （腰斩五条悟 → 鹿紫云一）", new Color(0.10f, 0.34f, 0.48f, 0.94f),
-                new Color(0.45f, 0.94f, 1f, 0.95f), new Vector2(0.062f, 0.432f), new Vector2(0.380f, 0.514f), OnEnterKashimoPreview, 16);
+                new Color(0.45f, 0.94f, 1f, 0.95f), new Vector2(0.062f, 0.458f), new Vector2(0.402f, 0.530f), OnEnterKashimoPreview, 15);
             MakeMenuBtn(_titlePanel.transform, "直面虎杖 & 日车  （第 3 战 · 诛伏赐死）", new Color(0.48f, 0.20f, 0.10f, 0.94f),
-                new Color(1f, 0.84f, 0.32f, 0.95f), new Vector2(0.062f, 0.334f), new Vector2(0.380f, 0.416f), OnEnterYujiHigurumaPreview, 16);
+                new Color(1f, 0.84f, 0.32f, 0.95f), new Vector2(0.062f, 0.374f), new Vector2(0.402f, 0.446f), OnEnterYujiHigurumaPreview, 15);
+            MakeMenuBtn(_titlePanel.transform, "直面虎杖 & 乙骨  （第 4 战 · 真赝相爱）", new Color(0.46f, 0.16f, 0.38f, 0.94f),
+                new Color(1f, 0.62f, 0.84f, 0.95f), new Vector2(0.062f, 0.290f), new Vector2(0.402f, 0.362f), OnEnterYutaYujiPreview, 15);
             MakeMenuBtn(_titlePanel.transform, "游戏设置  （画质 / 显示 / 音量 / 视角）", new Color(0.16f, 0.11f, 0.22f, 0.90f),
-                new Color(0.74f, 0.64f, 0.88f, 0.85f), new Vector2(0.062f, 0.236f), new Vector2(0.380f, 0.318f), () => _settingsModal.SetActive(true), 15);
+                new Color(0.74f, 0.64f, 0.88f, 0.85f), new Vector2(0.062f, 0.206f), new Vector2(0.402f, 0.278f), () => _settingsModal.SetActive(true), 15);
             MakeMenuBtn(_titlePanel.transform, "退出游戏", new Color(0.10f, 0.08f, 0.12f, 0.84f),
-                new Color(0.55f, 0.42f, 0.48f, 0.75f), new Vector2(0.062f, 0.145f), new Vector2(0.240f, 0.218f), () => Application.Quit(), 15);
+                new Color(0.55f, 0.42f, 0.48f, 0.75f), new Vector2(0.062f, 0.118f), new Vector2(0.240f, 0.188f), () => Application.Quit(), 15);
 
             // Bottom-Right Compact Frosted Controls Card
             GameObject legend = MakePanel(_titlePanel.transform, "ControlsLegend", new Color(0.04f, 0.04f, 0.09f, 0.82f),
@@ -423,7 +455,7 @@ namespace WarGod.Runtime
                 new Vector2(0.028f, 0.68f), new Vector2(0.97f, 0.94f));
             Text legendBody = MakeLabel(legend.transform,
                 "WASD 移动  |  左键 解  |  右键 捌  |  E 灶「开」  |  Q 伏魔御厨子  |  C 十种影法术\n" +
-                "F 反转术式  |  Shift 闪避  |  Z 世界斩(原身)  |  V 切换视角  |  Tab 锁定  |  Esc 暂停",
+                "F 反转术式  |  Shift 闪避  |  Z 世界斩  |  X 弥虚葛笼  |  V 视角  |  Tab 锁定  |  Esc 暂停",
                 12, new Color(0.86f, 0.92f, 0.98f), TextAnchor.MiddleLeft,
                 new Vector2(0.028f, 0.10f), new Vector2(0.972f, 0.70f));
             legendBody.horizontalOverflow = HorizontalWrapMode.Wrap;

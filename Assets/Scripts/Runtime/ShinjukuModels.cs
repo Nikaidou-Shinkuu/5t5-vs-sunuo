@@ -1654,5 +1654,344 @@ namespace WarGod.Runtime
             root.SetActive(false);
             return root;
         }
+
+        // -------------------------------------------------------------------
+        // 18. 乙骨忧太 (Yuta Okkotsu — White Jacket, Katana & Pale Cyan Aura)
+        // -------------------------------------------------------------------
+        private static Texture2D _yutaFaceTex;
+
+        private static Texture2D GetYutaFaceTexture()
+        {
+            if (_yutaFaceTex != null) return _yutaFaceTex;
+            int w = 256, h = 256;
+            Texture2D tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
+            Color skin = new Color(0.95f, 0.85f, 0.79f);
+            Color ink = new Color(0.09f, 0.10f, 0.15f);
+            Color iris = new Color(0.18f, 0.24f, 0.42f);
+            Color bag = new Color(0.76f, 0.66f, 0.70f);
+            for (int y = 0; y < h; y++)
+            {
+                for (int x = 0; x < w; x++)
+                {
+                    float u = x / (float)(w - 1) - 0.5f;
+                    float v = y / (float)(h - 1);
+                    Color c = skin;
+                    for (int s = -1; s <= 1; s += 2)
+                    {
+                        float eu = (u - s * 0.15f) / 0.084f, ev = (v - 0.55f) / 0.042f;
+                        if (eu * eu + ev * ev < 1f) c = ink;
+                        float iru = (u - s * 0.15f) / 0.044f, irv = (v - 0.55f) / 0.032f;
+                        if (iru * iru + irv * irv < 1f) c = iris;
+                        if (Mathf.Abs(u - s * 0.15f) < 0.082f && Mathf.Abs(v - 0.49f) < 0.014f) c = bag;
+                        if (Mathf.Abs(u - s * 0.15f) < 0.086f && Mathf.Abs(v - 0.64f) < 0.012f) c = ink;
+                    }
+                    if (Mathf.Abs(u) < 0.10f && Mathf.Abs(v - 0.28f) < 0.012f) c = ink;
+                    tex.SetPixel(x, y, c);
+                }
+            }
+            tex.Apply();
+            _yutaFaceTex = tex;
+            return tex;
+        }
+
+        public static ShinjukuCharRig CreateYuta()
+        {
+            ShinjukuCharRig rig = new ShinjukuCharRig();
+            rig.root = new GameObject("YutaOkkotsu");
+            Material skinM = ProceduralMaterials.Solid(0xf3dfd4, 0.50f, 0f);
+            Material whiteCoat = ProceduralMaterials.Solid(0xf2f4f8, 0.66f, 0.05f);
+            Material blackM = ProceduralMaterials.Solid(0x161822, 0.64f, 0.10f);
+            Material hairM = ProceduralMaterials.Solid(0x141620, 0.46f, 0.10f);
+            Material goldM = ProceduralMaterials.Solid(0xf0c64c, 0.25f, 0.85f, 0xffd858, 0.4f);
+            Material bladeGlowM = ProceduralMaterials.Unlit(0x88f4ff, 2.8f);
+            Material faceM = ProceduralMaterials.Textured("yuta_face", GetYutaFaceTexture(), 0xffffff, 0.45f, 0f, false, 1f);
+            rig.dynamicMats.Add(faceM);
+
+            rig.body = new GameObject("Body").transform;
+            rig.body.SetParent(rig.root.transform, false);
+
+            // White Jujutsu High stand-collar jacket + black belt + shoulder trim
+            Cap(rig.body, "Chest", new Vector3(0f, 1.20f, 0f), new Vector3(0.45f, 0.34f, 0.26f), whiteCoat);
+            Box(rig.body, "Collar", new Vector3(0f, 1.44f, 0f), new Vector3(0.26f, 0.11f, 0.24f), whiteCoat);
+            Box(rig.body, "Belt", new Vector3(0f, 0.94f, 0f), new Vector3(0.44f, 0.09f, 0.27f), blackM);
+            Box(rig.body, "CoatSkirt", new Vector3(0f, 0.84f, -0.02f), new Vector3(0.46f, 0.24f, 0.27f), whiteCoat);
+
+            rig.head = new GameObject("Head").transform;
+            rig.head.SetParent(rig.body, false);
+            rig.head.localPosition = new Vector3(0f, 1.58f, 0f);
+            Sph(rig.head, "Cranium", Vector3.zero, new Vector3(0.31f, 0.35f, 0.30f), skinM);
+            Box(rig.head, "FacePlate", new Vector3(0f, 0f, 0.15f), new Vector3(0.24f, 0.24f, 0.02f), faceM, new Vector3(0f, 180f, 0f), false);
+            // Swept spiky dark hair
+            for (int i = 0; i < 10; i++)
+            {
+                float a = (i / 9f - 0.5f) * 2.5f;
+                ProceduralMeshes.AttachMesh(rig.head, "Hair_" + i, ProceduralMeshes.GetCone(0.068f, 0.012f, 0.26f, 7),
+                    new Vector3(Mathf.Sin(a) * 0.14f, 0.16f, -0.02f - Mathf.Abs(a) * 0.05f), Vector3.one, hairM,
+                    new Vector3(-34f + (i % 2) * 16f, a * 20f, -a * 26f));
+            }
+
+            rig.armL = new GameObject("ArmL").transform; rig.armL.SetParent(rig.body, false); rig.armL.localPosition = new Vector3(-0.30f, 1.32f, 0f);
+            Cap(rig.armL, "SleeveL", new Vector3(-0.03f, -0.23f, 0f), new Vector3(0.15f, 0.25f, 0.15f), whiteCoat);
+            Sph(rig.armL, "HandL", new Vector3(-0.03f, -0.50f, 0f), Vector3.one * 0.10f, skinM);
+            // Wedding ring accent on left hand
+            Sph(rig.armL, "Ring", new Vector3(-0.03f, -0.52f, 0.05f), Vector3.one * 0.038f, goldM, false);
+
+            rig.armR = new GameObject("ArmR").transform; rig.armR.SetParent(rig.body, false); rig.armR.localPosition = new Vector3(0.30f, 1.32f, 0f);
+            Cap(rig.armR, "SleeveR", new Vector3(0.03f, -0.23f, 0f), new Vector3(0.15f, 0.25f, 0.15f), whiteCoat);
+            Sph(rig.armR, "HandR", new Vector3(0.03f, -0.50f, 0f), Vector3.one * 0.10f, skinM);
+
+            // Yuta's katana glowing with pale-cyan cursed energy
+            rig.swordPivot = new GameObject("YutaKatana").transform;
+            rig.swordPivot.SetParent(rig.armR, false);
+            rig.swordPivot.localPosition = new Vector3(0.04f, -0.50f, 0.08f);
+            Box(rig.swordPivot, "Hilt", new Vector3(0f, 0f, -0.14f), new Vector3(0.055f, 0.055f, 0.34f), whiteCoat);
+            Box(rig.swordPivot, "Tsuba", new Vector3(0f, 0f, 0.05f), new Vector3(0.18f, 0.18f, 0.03f), goldM);
+            Box(rig.swordPivot, "Blade", new Vector3(0f, 0f, 0.82f), new Vector3(0.04f, 0.09f, 1.54f), bladeGlowM, default, false);
+
+            rig.legL = new GameObject("LegL").transform; rig.legL.SetParent(rig.body, false); rig.legL.localPosition = new Vector3(-0.13f, 0.84f, 0f);
+            Cap(rig.legL, "PantL", new Vector3(0f, -0.38f, 0f), new Vector3(0.15f, 0.41f, 0.15f), blackM);
+            Box(rig.legL, "ShoeL", new Vector3(0f, -0.78f, 0.05f), new Vector3(0.13f, 0.11f, 0.25f), blackM);
+
+            rig.legR = new GameObject("LegR").transform; rig.legR.SetParent(rig.body, false); rig.legR.localPosition = new Vector3(0.13f, 0.84f, 0f);
+            Cap(rig.legR, "PantR", new Vector3(0f, -0.38f, 0f), new Vector3(0.15f, 0.41f, 0.15f), blackM);
+            Box(rig.legR, "ShoeR", new Vector3(0f, -0.78f, 0.05f), new Vector3(0.13f, 0.11f, 0.25f), blackM);
+
+            GameObject ring = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            Object.Destroy(ring.GetComponent<Collider>());
+            ring.transform.SetParent(rig.root.transform, false);
+            ring.transform.localPosition = new Vector3(0f, 0.10f, 0f);
+            ring.transform.localEulerAngles = new Vector3(90f, 0f, 0f);
+            ring.transform.localScale = Vector3.one * 2.8f;
+            Material rm = ProceduralMaterials.FromShader("Shaders/WarGodShockRing");
+            rm.SetColor("_Color", new Color(0.45f, 0.92f, 1.0f));
+            rm.SetColor("_InnerColor", new Color(1.0f, 0.72f, 0.92f));
+            ring.GetComponent<Renderer>().sharedMaterial = rm;
+            ring.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            rig.auraRing = ring.transform;
+            rig.dynamicMats.Add(rm);
+
+            GameObject sh = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            Object.Destroy(sh.GetComponent<Collider>());
+            sh.transform.SetParent(rig.root.transform, false);
+            sh.transform.localPosition = new Vector3(0f, 0.02f, 0f);
+            sh.transform.localEulerAngles = new Vector3(90f, 0f, 0f);
+            sh.transform.localScale = Vector3.one * 1.55f;
+            sh.GetComponent<Renderer>().sharedMaterial = ProceduralMaterials.GetBlobShadowMaterial();
+            sh.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+
+            rig.root.SetActive(false);
+            return rig;
+        }
+
+        // -------------------------------------------------------------------
+        // 19. 特级过咒怨灵 · 里香 (Rika Orimoto — Blender FBX ~3.6m floating rig)
+        // -------------------------------------------------------------------
+        public static ShinjukuCharRig CreateRika()
+        {
+            ShinjukuCharRig rig = new ShinjukuCharRig();
+            rig.root = new GameObject("RikaOrimoto");
+            Material cursedM = ProceduralMaterials.Solid(0x16121e, 0.36f, 0.32f, 0x3b1858, 0.28f);
+            Material eyeM = ProceduralMaterials.Unlit(0xfff2fb, 4.0f);
+            Material maskRimM = ProceduralMaterials.Solid(0xe8e4f0, 0.42f, 0.12f, 0xd8c8e8, 0.25f);
+
+            rig.body = new GameObject("Body").transform;
+            rig.body.SetParent(rig.root.transform, false);
+            ProceduralMeshes.AttachModel(rig.body, "RikaFbx", "jjk_rika", Vector3.zero, Vector3.one * 1.18f, cursedM,
+                default, true, ProceduralMeshes.GetSmoothCapsule(12, 8));
+
+            // Pale armored skull-mask visor accent & glowing cyclops eye
+            Sph(rig.body, "MaskAccent", new Vector3(0f, 3.52f, 0.72f), new Vector3(0.42f, 0.48f, 0.22f), maskRimM, false);
+            Sph(rig.body, "CyclopsEye", new Vector3(0f, 3.52f, 0.88f), new Vector3(0.24f, 0.24f, 0.14f), eyeM, false);
+
+            GameObject ring = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            Object.Destroy(ring.GetComponent<Collider>());
+            ring.transform.SetParent(rig.root.transform, false);
+            ring.transform.localPosition = new Vector3(0f, 0.14f, 0f);
+            ring.transform.localEulerAngles = new Vector3(90f, 0f, 0f);
+            ring.transform.localScale = Vector3.one * 4.4f;
+            Material rm = ProceduralMaterials.FromShader("Shaders/WarGodShockRing");
+            rm.SetColor("_Color", new Color(0.76f, 0.28f, 1.0f));
+            rm.SetColor("_InnerColor", new Color(1.0f, 0.90f, 1.0f));
+            ring.GetComponent<Renderer>().sharedMaterial = rm;
+            ring.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            rig.auraRing = ring.transform;
+            rig.dynamicMats.Add(rm);
+
+            rig.root.SetActive(false);
+            return rig;
+        }
+
+        // -------------------------------------------------------------------
+        // 20. Authentic Mutual Love Domain (真赝相爱 · 刀冢 + 巨型水引结)
+        // -------------------------------------------------------------------
+        public static GameObject CreateYutaDomainScene()
+        {
+            GameObject root = new GameObject("AuthenticMutualLoveDomain");
+            Material floorM = ProceduralMaterials.Solid(0x2c1c28, 0.36f, 0.28f, 0x3b1e2e, 0.16f);
+            Material bladeM = ProceduralMaterials.Solid(0xe6ecf4, 0.22f, 0.72f, 0x8adfff, 0.38f);
+            Material knotM = ProceduralMaterials.Solid(0xf2e4ea, 0.36f, 0.22f, 0xff7da8, 0.58f);
+
+            // Reflective dark rose-slate domain floor disk
+            GameObject fl = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            Object.Destroy(fl.GetComponent<Collider>());
+            fl.transform.SetParent(root.transform, false);
+            fl.transform.localPosition = new Vector3(0f, 0.03f, 0f);
+            fl.transform.localScale = new Vector3(66f, 0.04f, 66f);
+            fl.GetComponent<Renderer>().sharedMaterial = floorM;
+            fl.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+
+            // 14 Blender planted katana clusters forming the iconic sword graveyard encircling the arena
+            System.Random rng = new System.Random(249251);
+            for (int i = 0; i < 14; i++)
+            {
+                float a = (i / 14f) * Mathf.PI * 2f;
+                float r = (i % 2 == 0) ? 17.5f : 23.5f;
+                float px = Mathf.Cos(a) * r;
+                float pz = Mathf.Sin(a) * r;
+                float sc = 1.05f + (float)rng.NextDouble() * 0.48f;
+                ProceduralMeshes.AttachModel(root.transform, "KatanaCluster_" + i, "jjk_yuta_katana_cluster",
+                    new Vector3(px, 0f, pz), Vector3.one * sc, bladeM,
+                    new Vector3(0f, i * 37f, 0f), true, ProceduralMeshes.GetCone(0.6f, 0.2f, 1.8f, 6));
+            }
+
+            // 5 giant suspended Mizuhiki Love Knots floating high above the battlefield
+            Vector3[] knotPos = new Vector3[]
+            {
+                new Vector3(0f, 17.5f, -14f),
+                new Vector3(-16f, 15.0f, -6f),
+                new Vector3(16f, 15.0f, -6f),
+                new Vector3(-12f, 18.5f, 14f),
+                new Vector3(12f, 18.5f, 14f)
+            };
+            float[] knotYaw = new float[] { 0f, 42f, -42f, 138f, -138f };
+            for (int k = 0; k < knotPos.Length; k++)
+            {
+                ProceduralMeshes.AttachModel(root.transform, "LoveKnot_" + k, "jjk_love_knot",
+                    knotPos[k], Vector3.one * 2.25f, knotM,
+                    new Vector3(0f, knotYaw[k], 0f), false, ProceduralMeshes.GetSmoothSphere(10, 6));
+            }
+
+            // Soft rose-ivory cathedral lighting from above
+            GameObject lg1 = new GameObject("DomainRoseLight");
+            lg1.transform.SetParent(root.transform, false);
+            lg1.transform.localPosition = new Vector3(0f, 16f, -6f);
+            Light l1 = lg1.AddComponent<Light>();
+            l1.type = LightType.Point;
+            l1.color = new Color(1.0f, 0.72f, 0.84f);
+            l1.intensity = 6.2f;
+            l1.range = 56f;
+
+            // Subtle translucent horizon barrier ring (open sky so camera is never blocked!)
+            Shader std = Shader.Find("Standard");
+            Material wallM = new Material(std);
+            wallM.SetFloat("_Mode", 3f);
+            wallM.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            wallM.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            wallM.SetInt("_ZWrite", 0);
+            wallM.EnableKeyword("_ALPHABLEND_ON");
+            wallM.EnableKeyword("_EMISSION");
+            wallM.renderQueue = 3020;
+            wallM.color = new Color(0.92f, 0.56f, 0.70f, 0.14f);
+            wallM.SetColor("_EmissionColor", new Color(0.95f, 0.42f, 0.62f) * 0.65f);
+            for (int wi = 0; wi < 12; wi++)
+            {
+                float wa = (wi / 12f) * Mathf.PI * 2f;
+                GameObject seg = Box(root.transform, "BarrierRib_" + wi,
+                    new Vector3(Mathf.Cos(wa) * 30.5f, 9f, Mathf.Sin(wa) * 30.5f),
+                    new Vector3(0.42f, 18f, 0.42f), wallM, new Vector3(0f, -wa * Mathf.Rad2Deg, 0f), false);
+                seg.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            }
+
+            root.SetActive(false);
+            return root;
+        }
+
+        // -------------------------------------------------------------------
+        // 21. Hollow Wicker Basket (弥虚葛笼) & Jacob's Ladder Beam (邪去侮之梯子)
+        // -------------------------------------------------------------------
+        public static GameObject CreateHwbSphere()
+        {
+            GameObject root = new GameObject("HollowWickerBasket");
+            Shader std = Shader.Find("Standard");
+            Material domeM = new Material(std);
+            domeM.SetFloat("_Mode", 3f);
+            domeM.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            domeM.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            domeM.SetInt("_ZWrite", 0);
+            domeM.EnableKeyword("_ALPHABLEND_ON");
+            domeM.EnableKeyword("_EMISSION");
+            domeM.renderQueue = 3070;
+            domeM.color = new Color(1.0f, 0.84f, 0.30f, 0.24f);
+            domeM.SetColor("_EmissionColor", new Color(1.0f, 0.78f, 0.24f) * 1.9f);
+
+            Sph(root.transform, "HwbDome", new Vector3(0f, 1.35f, 0f), Vector3.one * 3.1f, domeM, false);
+
+            Material bandM = ProceduralMaterials.Unlit(0xffe066, 3.2f);
+            for (int i = 0; i < 3; i++)
+            {
+                GameObject ring = GameObject.CreatePrimitive(PrimitiveType.Quad);
+                Object.Destroy(ring.GetComponent<Collider>());
+                ring.transform.SetParent(root.transform, false);
+                ring.transform.localPosition = new Vector3(0f, 1.35f, 0f);
+                ring.transform.localEulerAngles = new Vector3(i == 0 ? 90f : (i == 1 ? 35f : -35f), i * 60f, 0f);
+                ring.transform.localScale = Vector3.one * 3.3f;
+                Material rm = ProceduralMaterials.FromShader("Shaders/WarGodShockRing");
+                rm.SetColor("_Color", new Color(1.0f, 0.82f, 0.26f));
+                rm.SetColor("_InnerColor", Color.white);
+                ring.GetComponent<Renderer>().sharedMaterial = rm;
+                ring.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            }
+            Box(root.transform, "WickerBarH", new Vector3(0f, 1.35f, 0f), new Vector3(3.15f, 0.08f, 0.08f), bandM, default, false);
+            root.SetActive(false);
+            return root;
+        }
+
+        public static GameObject CreateJacobLadderPillar()
+        {
+            GameObject root = new GameObject("JacobLadderPillar");
+            Shader std = Shader.Find("Standard");
+            Material outerM = new Material(std);
+            outerM.SetFloat("_Mode", 3f);
+            outerM.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            outerM.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            outerM.SetInt("_ZWrite", 0);
+            outerM.EnableKeyword("_ALPHABLEND_ON");
+            outerM.EnableKeyword("_EMISSION");
+            outerM.renderQueue = 3080;
+            outerM.color = new Color(1.0f, 0.90f, 0.45f, 0.36f);
+            outerM.SetColor("_EmissionColor", new Color(1.0f, 0.90f, 0.50f) * 3.2f);
+
+            GameObject outer = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            Object.Destroy(outer.GetComponent<Collider>());
+            outer.transform.SetParent(root.transform, false);
+            outer.transform.localPosition = new Vector3(0f, 23f, 0f);
+            outer.transform.localScale = new Vector3(5.6f, 23f, 5.6f);
+            outer.GetComponent<Renderer>().sharedMaterial = outerM;
+            outer.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+
+            Material coreM = ProceduralMaterials.Unlit(0xfffbe6, 4.4f);
+            GameObject core = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            Object.Destroy(core.GetComponent<Collider>());
+            core.transform.SetParent(root.transform, false);
+            core.transform.localPosition = new Vector3(0f, 23f, 0f);
+            core.transform.localScale = new Vector3(2.1f, 23f, 2.1f);
+            core.GetComponent<Renderer>().sharedMaterial = coreM;
+            core.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+
+            GameObject sigil = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            Object.Destroy(sigil.GetComponent<Collider>());
+            sigil.transform.SetParent(root.transform, false);
+            sigil.transform.localPosition = new Vector3(0f, 0.16f, 0f);
+            sigil.transform.localEulerAngles = new Vector3(90f, 0f, 0f);
+            sigil.transform.localScale = Vector3.one * 8.5f;
+            Material sm = ProceduralMaterials.FromShader("Shaders/WarGodShockRing");
+            sm.SetColor("_Color", new Color(1.0f, 0.88f, 0.38f));
+            sm.SetColor("_InnerColor", Color.white);
+            sigil.GetComponent<Renderer>().sharedMaterial = sm;
+            sigil.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+
+            root.SetActive(false);
+            return root;
+        }
     }
 }

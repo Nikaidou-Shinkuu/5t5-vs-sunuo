@@ -35,8 +35,10 @@ namespace WarGod.Runtime
         private ShinjukuRooftopView _rooftopView;
         private GameObject _ruinsRoot;
         private ShinjukuCharRig _sukunaRig, _heianRig, _gojoRig, _kashimoRig, _mahoRig, _agitoRig;
-        private ShinjukuCharRig _yujiRig, _higuRig;
+        private ShinjukuCharRig _yujiRig, _higuRig, _yutaRig, _rikaRig;
         private GameObject _gojoCorpseGo, _waffleGridGo, _courtroomGo, _lockReticleGo, _waffleScarsGo;
+        private GameObject _yutaDomainGo, _hwbSphereGo, _jacobPillarGo;
+        private float _jacobStrikeFlashT;
         private GameObject _fpHands;
         private float _mbaSparkCd;
         private GameObject _shrineGo;
@@ -87,6 +89,7 @@ namespace WarGod.Runtime
             _ui.onExitTitle = ExitToTitle;
             _ui.onPreviewKashimo = PreviewKashimoGauntlet;
             _ui.onPreviewYujiHiguruma = EnterYujiHigurumaPreview;
+            _ui.onPreviewYutaYuji = EnterYutaYujiPreview;
             _ui.onTrialChoice = (c) => { if (_engine != null) _engine.SubmitTrialChoice(c); };
             _ui.onVolumesChanged = (m, b, s) => _audio.SetVolumes(m, b, s);
         }
@@ -154,6 +157,12 @@ namespace WarGod.Runtime
             if (_kashimoRig != null) _kashimoRig.root.SetActive(false);
             if (_yujiRig != null) _yujiRig.root.SetActive(false);
             if (_higuRig != null) _higuRig.root.SetActive(false);
+            if (_yutaRig != null) _yutaRig.root.SetActive(false);
+            if (_rikaRig != null) _rikaRig.root.SetActive(false);
+            if (_yutaDomainGo != null) _yutaDomainGo.SetActive(false);
+            if (_hwbSphereGo != null) _hwbSphereGo.SetActive(false);
+            if (_jacobPillarGo != null) _jacobPillarGo.SetActive(false);
+            _jacobStrikeFlashT = 0f;
             if (_courtroomGo != null) _courtroomGo.SetActive(false);
             if (_lockReticleGo != null) _lockReticleGo.SetActive(false);
             if (_waffleScarsGo != null) _waffleScarsGo.SetActive(false);
@@ -187,10 +196,52 @@ namespace WarGod.Runtime
             if (_mahoRig != null) _mahoRig.root.SetActive(false);
             if (_agitoRig != null) _agitoRig.root.SetActive(false);
             if (_courtroomGo != null) _courtroomGo.SetActive(false);
+            if (_yutaRig != null) _yutaRig.root.SetActive(false);
+            if (_rikaRig != null) _rikaRig.root.SetActive(false);
+            if (_yutaDomainGo != null) _yutaDomainGo.SetActive(false);
+            if (_hwbSphereGo != null) _hwbSphereGo.SetActive(false);
+            if (_jacobPillarGo != null) _jacobPillarGo.SetActive(false);
+            _jacobStrikeFlashT = 0f;
             if (_gojoCorpseGo != null) _gojoCorpseGo.SetActive(true);
             if (_waffleScarsGo != null) _waffleScarsGo.SetActive(true);
             _engine.StartYujiHigurumaPreview();
             ApplyShinjukuLighting(true, false, false);
+            _audio.PlayMusic("shinjuku_boss", false);
+            SetCursorLocked(false);
+        }
+
+        public void EnterYutaYujiPreview()
+        {
+            if (!IsActive) Enter();
+            _paused = false;
+            _isFps = false;
+            _camYaw = 0f; _camPitch = -0.10f;
+            _acc = 0f;
+            _bufCleave = _infTxtCd = _invTxtCd = _shrineDmgTxtCd = _fbTxtCd = 0f;
+            _jacobStrikeFlashT = 0f;
+            ClearDynamicObjects();
+            if (_vfx != null) _vfx.ClearDynamicViews();
+            if (_ui != null) _ui.ClearFloatTexts();
+            _audio.StopDeathMusic();
+            if (_rooftopView != null) _rooftopView.root.SetActive(false);
+            if (_ruinsRoot != null) _ruinsRoot.SetActive(true);
+            if (_shrineGo != null) _shrineGo.SetActive(false);
+            if (_uvSphereGo != null) _uvSphereGo.SetActive(false);
+            if (_uvBlackHoleGo != null) _uvBlackHoleGo.SetActive(false);
+            if (_waffleGridGo != null) _waffleGridGo.SetActive(false);
+            if (_gojoRig != null) _gojoRig.root.SetActive(false);
+            if (_kashimoRig != null) _kashimoRig.root.SetActive(false);
+            if (_higuRig != null) _higuRig.root.SetActive(false);
+            if (_mahoRig != null) _mahoRig.root.SetActive(false);
+            if (_agitoRig != null) _agitoRig.root.SetActive(false);
+            if (_courtroomGo != null) _courtroomGo.SetActive(false);
+            if (_yutaDomainGo != null) _yutaDomainGo.SetActive(false);
+            if (_hwbSphereGo != null) _hwbSphereGo.SetActive(false);
+            if (_jacobPillarGo != null) _jacobPillarGo.SetActive(false);
+            if (_gojoCorpseGo != null) _gojoCorpseGo.SetActive(true);
+            if (_waffleScarsGo != null) _waffleScarsGo.SetActive(true);
+            _engine.StartYutaYujiPreview();
+            ApplyShinjukuLighting(true, false, false, false);
             _audio.PlayMusic("shinjuku_boss", false);
             SetCursorLocked(false);
         }
@@ -271,7 +322,10 @@ namespace WarGod.Runtime
             if (!IsActive || _paused || _engine == null) return false;
             if (_engine.worldSlashUnlocked) return false; // Unlock so player can click finale button!
             if (_engine.phase == ShinjukuPhase.DeadlySentencing) return false; // Unlock for 3-choice courtroom trial!
-            return _engine.phase == ShinjukuPhase.Battle || _engine.phase == ShinjukuPhase.KashimoBattle || _engine.phase == ShinjukuPhase.YujiHigurumaBattle;
+            return _engine.phase == ShinjukuPhase.Battle
+                || _engine.phase == ShinjukuPhase.KashimoBattle
+                || _engine.phase == ShinjukuPhase.YujiHigurumaBattle
+                || _engine.phase == ShinjukuPhase.YutaYujiBattle;
         }
 
         private void SetCursorLocked(bool locked)
@@ -331,6 +385,26 @@ namespace WarGod.Runtime
             _higuRig = ShinjukuModels.CreateHiguruma();
             _higuRig.root.transform.SetParent(_root.transform, false);
             _higuRig.root.SetActive(false);
+
+            _yutaRig = ShinjukuModels.CreateYuta();
+            _yutaRig.root.transform.SetParent(_root.transform, false);
+            _yutaRig.root.SetActive(false);
+
+            _rikaRig = ShinjukuModels.CreateRika();
+            _rikaRig.root.transform.SetParent(_root.transform, false);
+            _rikaRig.root.SetActive(false);
+
+            _yutaDomainGo = ShinjukuModels.CreateYutaDomainScene();
+            _yutaDomainGo.transform.SetParent(_root.transform, false);
+            _yutaDomainGo.SetActive(false);
+
+            _hwbSphereGo = ShinjukuModels.CreateHwbSphere();
+            _hwbSphereGo.transform.SetParent(_root.transform, false);
+            _hwbSphereGo.SetActive(false);
+
+            _jacobPillarGo = ShinjukuModels.CreateJacobLadderPillar();
+            _jacobPillarGo.transform.SetParent(_root.transform, false);
+            _jacobPillarGo.SetActive(false);
 
             _courtroomGo = ShinjukuModels.CreateCourtroomScene();
             _courtroomGo.transform.SetParent(_root.transform, false);
@@ -422,6 +496,11 @@ namespace WarGod.Runtime
             if (_kashimoRig != null) { _kashimoRig.Dispose(); _kashimoRig = null; }
             if (_yujiRig != null) { _yujiRig.Dispose(); _yujiRig = null; }
             if (_higuRig != null) { _higuRig.Dispose(); _higuRig = null; }
+            if (_yutaRig != null) { _yutaRig.Dispose(); _yutaRig = null; }
+            if (_rikaRig != null) { _rikaRig.Dispose(); _rikaRig = null; }
+            if (_yutaDomainGo != null) { Destroy(_yutaDomainGo); _yutaDomainGo = null; }
+            if (_hwbSphereGo != null) { Destroy(_hwbSphereGo); _hwbSphereGo = null; }
+            if (_jacobPillarGo != null) { Destroy(_jacobPillarGo); _jacobPillarGo = null; }
             if (_courtroomGo != null) { Destroy(_courtroomGo); _courtroomGo = null; }
             if (_lockReticleGo != null) { Destroy(_lockReticleGo); _lockReticleGo = null; }
             if (_waffleScarsGo != null) { Destroy(_waffleScarsGo); _waffleScarsGo = null; }
@@ -435,7 +514,7 @@ namespace WarGod.Runtime
             if (_root != null) { Destroy(_root); _root = null; }
         }
 
-        private void ApplyShinjukuLighting(bool inRuins, bool shrineOpen, bool uvOpen)
+        private void ApplyShinjukuLighting(bool inRuins, bool shrineOpen, bool uvOpen, bool yutaDomainOpen = false)
         {
             if (uvOpen)
             {
@@ -455,6 +534,15 @@ namespace WarGod.Runtime
                 RenderSettings.ambientEquatorColor = new Color(0.45f, 0.18f, 0.20f);
                 RenderSettings.ambientGroundColor = new Color(0.24f, 0.10f, 0.12f);
                 if (_dirLight != null) { _dirLight.color = new Color(1.0f, 0.48f, 0.48f); _dirLight.intensity = 1.8f; }
+            }
+            else if (yutaDomainOpen)
+            {
+                RenderSettings.fogColor = new Color(0.24f, 0.13f, 0.20f);
+                RenderSettings.fogDensity = 0.0086f;
+                RenderSettings.ambientSkyColor = new Color(0.72f, 0.56f, 0.66f);
+                RenderSettings.ambientEquatorColor = new Color(0.54f, 0.40f, 0.48f);
+                RenderSettings.ambientGroundColor = new Color(0.28f, 0.18f, 0.24f);
+                if (_dirLight != null) { _dirLight.color = new Color(1.0f, 0.84f, 0.90f); _dirLight.intensity = 1.95f; }
             }
             else if (inRuins)
             {
@@ -494,7 +582,10 @@ namespace WarGod.Runtime
                 if (!overUi) { SetCursorLocked(true); swallowLmb = true; }
             }
 
-            bool inActiveBattle = _engine.phase == ShinjukuPhase.Battle || _engine.phase == ShinjukuPhase.KashimoBattle || _engine.phase == ShinjukuPhase.YujiHigurumaBattle;
+            bool inActiveBattle = _engine.phase == ShinjukuPhase.Battle
+                || _engine.phase == ShinjukuPhase.KashimoBattle
+                || _engine.phase == ShinjukuPhase.YujiHigurumaBattle
+                || _engine.phase == ShinjukuPhase.YutaYujiBattle;
             if (!_paused && _engine.phase == ShinjukuPhase.DeadlySentencing && _engine.trialChoice < 0)
             {
                 if (Input.GetKeyDown(KeyCode.Alpha1)) _engine.SubmitTrialChoice(0);
@@ -539,10 +630,12 @@ namespace WarGod.Runtime
             bool pressF = Input.GetKeyDown(KeyCode.F);
             bool pressTab = Input.GetKeyDown(KeyCode.Tab);
             bool pressZ = Input.GetKeyDown(KeyCode.Z);
+            bool pressX = Input.GetKeyDown(KeyCode.X);
             bool pressWs = Input.GetKeyDown(KeyCode.R) || Input.GetKeyDown(KeyCode.Space);
 
             if (!_paused)
             {
+                _jacobStrikeFlashT = Mathf.Max(0f, _jacobStrikeFlashT - dt);
                 _acc += Mathf.Min(0.1f, dt);
                 const float STEP = 1f / 60f;
                 int n = 0;
@@ -565,9 +658,10 @@ namespace WarGod.Runtime
                         rct = pressF,
                         lockOn = pressTab,
                         worldSlash = pressWs,
-                        worldSlashZ = pressZ
+                        worldSlashZ = pressZ,
+                        hwb = pressX
                     };
-                    pressDash = pressE = pressQ = pressC = pressF = pressTab = pressZ = pressWs = false;
+                    pressDash = pressE = pressQ = pressC = pressF = pressTab = pressZ = pressX = pressWs = false;
                     swallowLmb = false;
 
                     _engine.Update(STEP, inp, _camYaw);
@@ -954,6 +1048,137 @@ namespace WarGod.Runtime
                 {
                     _ui.SpawnFloatText(new Vector3(ev.x, ev.y, ev.z), ev.text, new Color(1f, 0.62f, 0.28f), 19);
                 }
+                else if (ev.type == "r4_intro_start")
+                {
+                    if (_courtroomGo != null) _courtroomGo.SetActive(false);
+                    if (_waffleScarsGo != null) _waffleScarsGo.SetActive(true);
+                    SetCursorLocked(false);
+                }
+                else if (ev.type == "r4_land")
+                {
+                    _vfx.SpawnShockRing(new Vector3(ev.x, 0.22f, ev.z), 7.5f, 0x72f0ff, 0.62f, 0xffffff);
+                    _vfx.SpawnShockRing(new Vector3(ev.value, 0.22f, ev.radius), 8.5f, 0xb848ff, 0.68f, 0xffffff);
+                    _vfx.EmitBurst(new Vector3(ev.x, 0.9f, ev.z), 0x72f0ff, 44, 14f);
+                    _vfx.EmitBurst(new Vector3(ev.value, 1.1f, ev.radius), 0xc864ff, 52, 16f);
+                }
+                else if (ev.type == "yuta_domain_open")
+                {
+                    _vfx.SpawnShockRing(new Vector3(0f, 0.3f, 0f), 28f, 0xff82b2, 0.95f, 0xffffff);
+                    _vfx.EmitBurst(new Vector3(0f, 4f, 0f), 0xffb2d2, 68, 22f);
+                }
+                else if (ev.type == "yuta_domain_clash")
+                {
+                    _vfx.SpawnShockRing(new Vector3(0f, 0.3f, 0f), 24f, 0xff2234, 0.8f, 0xffffff);
+                    _ui.ShowToast(ev.text, 2.8f);
+                }
+                else if (ev.type == "jacob_ladder_charge")
+                {
+                    _vfx.SpawnShockRing(new Vector3(ev.x, 0.25f, ev.z), 6.5f, 0xffe466, 0.85f, 0xffffff);
+                }
+                else if (ev.type == "jacob_blocked")
+                {
+                    _jacobStrikeFlashT = 0.45f;
+                    _vfx.SpawnShockRing(new Vector3(ev.x, 0.4f, ev.z), 6.5f, 0xffe048, 0.55f, 0xffffff);
+                    _ui.ShowToast(ev.text, 2.2f);
+                    _ui.SpawnFloatText(new Vector3(ev.x, ev.y + 0.8f, ev.z), "弥虚葛笼 · 免疫必中!", new Color(1f, 0.90f, 0.34f), 24);
+                }
+                else if (ev.type == "jacob_ladder_hit")
+                {
+                    _jacobStrikeFlashT = 0.65f;
+                    _vfx.EmitBurst(new Vector3(ev.x, ev.y, ev.z), 0xfff099, 80, 22f);
+                    _vfx.SpawnShockRing(new Vector3(ev.x, 0.25f, ev.z), 10f, 0xffe042, 0.7f, 0xffffff);
+                    _ui.SpawnFloatText(new Vector3(ev.x, ev.y + 1.0f, ev.z), "邪去侮之梯子 -" + Mathf.RoundToInt(ev.value), new Color(1f, 0.90f, 0.32f), 30);
+                }
+                else if (ev.type == "hwb_open")
+                {
+                    _vfx.SpawnShockRing(new Vector3(ev.x, 0.25f, ev.z), 4.2f, 0xffdc48, 0.45f, 0xffffff);
+                }
+                else if (ev.type == "hwb_hit")
+                {
+                    _vfx.EmitBurst(new Vector3(ev.x, ev.y, ev.z), 0xffe066, 12, 6f);
+                }
+                else if (ev.type == "hwb_shatter")
+                {
+                    _vfx.EmitBurst(new Vector3(ev.x, ev.y, ev.z), 0xffe066, 48, 16f);
+                    _ui.ShowToast(ev.text, 2.2f);
+                }
+                else if (ev.type == "yuta_katana_slash" || ev.type == "yuta_mimic_dismantle")
+                {
+                    _vfx.SpawnSlashArc(new Vector3(ev.x, ev.y, ev.z), ev.value, 3.6f, ev.type == "yuta_mimic_dismantle" ? 0xff4254 : 0x8ef4ff, 0xffffff);
+                }
+                else if (ev.type == "yuta_thin_ice")
+                {
+                    _vfx.SpawnShockRing(new Vector3(ev.x, 1.1f, ev.z), 4.6f, 0xb8f6ff, 0.42f, 0xffffff);
+                    _vfx.EmitBurst(new Vector3(ev.x, ev.y, ev.z), 0xe6fcff, 34, 14f);
+                }
+                else if (ev.type == "yuta_cursed_speech_tele")
+                {
+                    _vfx.SpawnShockRing(new Vector3(ev.x, 0.28f, ev.z), ev.radius > 0f ? ev.radius : 5.5f, 0xc864ff, 0.55f, 0xffffff);
+                    _ui.SpawnFloatText(new Vector3(ev.x, ev.y + 1.6f, ev.z), "「别动！」", new Color(0.86f, 0.52f, 1f), 26);
+                }
+                else if (ev.type == "yuta_cursed_speech_hit")
+                {
+                    _vfx.SpawnShockRing(new Vector3(ev.x, 0.30f, ev.z), 5.5f, 0x9c28ff, 0.45f, 0xffffff);
+                }
+                else if (ev.type == "yuta_shikigami_tele")
+                {
+                    _vfx.SpawnShockRing(new Vector3(ev.x, 0.24f, ev.z), 4.4f, 0x72d8ff, 0.70f, 0xffffff);
+                }
+                else if (ev.type == "yuta_shikigami_boom")
+                {
+                    _vfx.EmitBurst(new Vector3(ev.x, ev.y, ev.z), 0x88e8ff, 34, 14f);
+                }
+                else if (ev.type == "yuta_beam_tele")
+                {
+                    SpawnLightningBolt(new Vector3(ev.x, ev.y, ev.z), new Vector3(ev.x2, ev.y2, ev.z2), 0xff82dc);
+                }
+                else if (ev.type == "yuta_love_beam")
+                {
+                    SpawnLightningBolt(new Vector3(ev.x, ev.y, ev.z), new Vector3(ev.x2, ev.y2, ev.z2), 0x8cf6ff);
+                    SpawnLightningBolt(new Vector3(ev.x, ev.y + 0.15f, ev.z), new Vector3(ev.x2, ev.y2 + 0.15f, ev.z2), 0xff66cc);
+                    _vfx.EmitBurst(new Vector3(ev.x, ev.y, ev.z), 0xff94e0, 42, 16f);
+                }
+                else if (ev.type == "rika_slam")
+                {
+                    _vfx.SpawnShockRing(new Vector3(ev.x, 0.24f, ev.z), 5.5f, 0xb848ff, 0.48f, 0xffffff);
+                    _vfx.EmitBurst(new Vector3(ev.x, 0.8f, ev.z), 0xc864ff, 32, 13f);
+                }
+                else if (ev.type == "rika_grab_tele")
+                {
+                    _vfx.SpawnShockRing(new Vector3(ev.x, 0.24f, ev.z), 3.8f, 0xff2848, 0.65f, 0xffffff);
+                }
+                else if (ev.type == "rika_grab_hit")
+                {
+                    _vfx.EmitBurst(new Vector3(ev.x, ev.y, ev.z), 0xa832ff, 30, 12f);
+                }
+                else if (ev.type == "yuji_blood_burst_tele")
+                {
+                    _vfx.SpawnShockRing(new Vector3(ev.x, 0.26f, ev.z), 3.8f, 0xff2234, 0.60f, 0xffffff);
+                }
+                else if (ev.type == "yuji_blood_burst_boom")
+                {
+                    _vfx.EmitBurst(new Vector3(ev.x, ev.y, ev.z), 0xd81024, 42, 14f);
+                }
+                else if (ev.type == "yuta_finisher_start")
+                {
+                    _vfx.SpawnShockRing(new Vector3(ev.x, 0.28f, ev.z), 10f, 0xff2234, 0.85f, 0xffffff);
+                }
+                else if (ev.type == "yuta_finisher_cut")
+                {
+                    _vfx.EmitBurst(new Vector3(ev.x, ev.y, ev.z), 0xffffff, 110, 26f);
+                    _vfx.EmitBurst(new Vector3(ev.x, ev.y, ev.z), 0xff2234, 72, 22f);
+                    _vfx.SpawnShockRing(new Vector3(ev.x, 0.30f, ev.z), 18f, 0xff82b2, 0.85f, 0xffffff);
+                }
+                else if (ev.type == "yuta_dmg")
+                {
+                    bool isShrineTick = ev.text != null && ev.text.StartsWith("御厨子");
+                    if (!isShrineTick || _shrineDmgTxtCd <= 0f)
+                    {
+                        if (isShrineTick) _shrineDmgTxtCd = 0.22f;
+                        int fs = ev.value >= 200f ? 25 : 20;
+                        _ui.SpawnFloatText(new Vector3(ev.x, ev.y, ev.z), "-" + Mathf.RoundToInt(ev.value) + " " + ev.text, new Color(1f, 0.88f, 0.34f), fs);
+                    }
+                }
                 else if (ev.type == "defeat")
                 {
                     SetCursorLocked(false);
@@ -969,7 +1194,8 @@ namespace WarGod.Runtime
         private void SyncVisuals(float dt)
         {
             ShinjukuEngine e = _engine;
-            ApplyShinjukuLighting(e.inRuins, e.shrineActive, e.uvActive);
+            bool yutaDomVis = e.yutaDomainOpen && e.yutaDomainSuppressT <= 0f;
+            ApplyShinjukuLighting(e.inRuins, e.shrineActive, e.uvActive, yutaDomVis);
 
             // Rooftop opposite skyscraper purple glow flaring wildly during OpeningCharge!
             if (_rooftopView != null && _rooftopView.root.activeSelf)
@@ -1007,20 +1233,26 @@ namespace WarGod.Runtime
                 }
             }
 
-            // World-Cutting Slash rift blade
+            // World-Cutting Slash rift blade (Gojo climax + Ch. 251 Yuta finisher!)
             if (_worldSlashBladeGo != null)
             {
-                bool showRift = e.phase == ShinjukuPhase.WorldSlash && e.worldSlashT >= 0.65f && e.worldSlashT <= 1.8f;
-                _worldSlashBladeGo.SetActive(showRift);
-                if (showRift)
+                bool showGojoRift = e.phase == ShinjukuPhase.WorldSlash && e.worldSlashT >= 0.65f && e.worldSlashT <= 1.8f;
+                bool showYutaRift = e.phase == ShinjukuPhase.YutaWorldSlashFinisher && e.yutaSlashFinisherT >= 1.05f && e.yutaSlashFinisherT <= 2.05f;
+                _worldSlashBladeGo.SetActive(showGojoRift || showYutaRift);
+                if (showGojoRift)
                 {
                     _worldSlashBladeGo.transform.position = new Vector3(e.gojoX, 1.45f, e.gojoZ);
                     _worldSlashBladeGo.transform.eulerAngles = new Vector3(0f, e.sukunaYaw * Mathf.Rad2Deg, -14f);
                 }
+                else if (showYutaRift)
+                {
+                    _worldSlashBladeGo.transform.position = new Vector3(e.yutaX, 1.55f, e.yutaZ);
+                    _worldSlashBladeGo.transform.eulerAngles = new Vector3(0f, e.sukunaYaw * Mathf.Rad2Deg, 16f);
+                }
             }
 
             // Sukuna rig (swap seamlessly between Meguna and 4-Armed True-Form Heian Sukuna!)
-            bool isFight = e.phase == ShinjukuPhase.Battle || e.phase == ShinjukuPhase.KashimoBattle || e.phase == ShinjukuPhase.YujiHigurumaBattle;
+            bool isFight = e.phase == ShinjukuPhase.Battle || e.phase == ShinjukuPhase.KashimoBattle || e.phase == ShinjukuPhase.YujiHigurumaBattle || e.phase == ShinjukuPhase.YutaYujiBattle;
             bool showHeian = e.heianForm;
             bool hideBody = _isFps && isFight;
             ShinjukuCharRig activeSukuna = showHeian ? _heianRig : _sukunaRig;
@@ -1085,10 +1317,14 @@ namespace WarGod.Runtime
                 {
                     activeSukuna.armL.localEulerAngles = new Vector3(-swing * 0.6f, 0f, 6f);
                     activeSukuna.armR.localEulerAngles = new Vector3(swing * 0.6f, 0f, -6f);
-                    if (activeSukuna.armL2 != null) activeSukuna.armL2.localEulerAngles = new Vector3(swing * 0.4f, 0f, 12f);
-                    if (activeSukuna.armR2 != null) activeSukuna.armR2.localEulerAngles = new Vector3(-swing * 0.4f, 0f, -12f);
+                    if (activeSukuna.armL2 != null) activeSukuna.armL2.localEulerAngles = e.hwbActive ? new Vector3(-78f, 46f, -22f) : new Vector3(swing * 0.4f, 0f, 12f);
+                    if (activeSukuna.armR2 != null) activeSukuna.armR2.localEulerAngles = e.hwbActive ? new Vector3(-78f, -46f, 22f) : new Vector3(-swing * 0.4f, 0f, -12f);
                     if (activeSukuna.bowPivot != null) activeSukuna.bowPivot.gameObject.SetActive(false);
-                    if (activeSukuna.handsignGlow != null) activeSukuna.handsignGlow.gameObject.SetActive(false);
+                    if (activeSukuna.handsignGlow != null)
+                    {
+                        activeSukuna.handsignGlow.gameObject.SetActive(e.hwbActive);
+                        if (e.hwbActive) activeSukuna.handsignGlow.localScale = Vector3.one * (0.28f + Mathf.Sin(e.realT * 14f) * 0.06f);
+                    }
                 }
             }
 
@@ -1255,19 +1491,41 @@ namespace WarGod.Runtime
                 }
             }
 
-            // Round 3: Yuji Itadori & Hiromi Higuruma + Courtroom + Floating Lock Reticle
+            // Round 3 & Round 4: Yuji, Higuruma, Yuta, Rika, Authentic Mutual Love, HWB & Jacob's Ladder
             bool isR3 = e.IsRound3Phase();
+            bool isR4 = e.IsRound4Phase();
             if (_courtroomGo != null) _courtroomGo.SetActive(e.phase == ShinjukuPhase.DeadlySentencing);
-            if (_waffleScarsGo != null) _waffleScarsGo.SetActive(isR3);
+            if (_waffleScarsGo != null) _waffleScarsGo.SetActive(isR3 || isR4);
+            if (_yutaDomainGo != null) _yutaDomainGo.SetActive(isR4 && yutaDomVis);
+            if (_hwbSphereGo != null)
+            {
+                _hwbSphereGo.SetActive(e.hwbActive && isR4);
+                if (_hwbSphereGo.activeSelf)
+                {
+                    _hwbSphereGo.transform.position = new Vector3(e.sukunaX, e.sukunaY, e.sukunaZ);
+                    _hwbSphereGo.transform.Rotate(0f, 65f * dt, 0f);
+                }
+            }
+            if (_jacobPillarGo != null)
+            {
+                bool showJacob = isR4 && (e.jacobChargeT > 0f || _jacobStrikeFlashT > 0f);
+                _jacobPillarGo.SetActive(showJacob);
+                if (showJacob)
+                {
+                    _jacobPillarGo.transform.position = new Vector3(e.sukunaX, 0f, e.sukunaZ);
+                    float pulse = _jacobStrikeFlashT > 0f ? 1.45f : (0.55f + (1f - Mathf.Clamp01(e.jacobChargeT / ShinjukuEngine.JACOB_LADDER_CHARGE)) * 0.55f);
+                    _jacobPillarGo.transform.localScale = new Vector3(pulse, 1f, pulse);
+                }
+            }
             if (_yujiRig != null)
             {
-                bool showY = isR3 && e.yujiAlive;
+                bool showY = (isR3 || isR4) && e.yujiAlive;
                 _yujiRig.root.SetActive(showY);
                 if (showY)
                 {
                     _yujiRig.root.transform.position = new Vector3(e.yujiX, e.yujiY, e.yujiZ);
                     _yujiRig.root.transform.rotation = Quaternion.Euler(0f, e.yujiYaw * Mathf.Rad2Deg, 0f);
-                    float w = e.phase == ShinjukuPhase.YujiHigurumaBattle ? Mathf.Sin(e.realT * 13f) * 28f : 0f;
+                    float w = (e.phase == ShinjukuPhase.YujiHigurumaBattle || e.phase == ShinjukuPhase.YutaYujiBattle) ? Mathf.Sin(e.realT * 13f) * 28f : 0f;
                     _yujiRig.legL.localEulerAngles = new Vector3(w, 0f, 0f);
                     _yujiRig.legR.localEulerAngles = new Vector3(-w, 0f, 0f);
                     _yujiRig.armR.localEulerAngles = new Vector3(e.yujiAnimT > 0f ? -110f : -28f, 0f, -10f);
@@ -1277,6 +1535,36 @@ namespace WarGod.Runtime
                         _yujiRig.auraRing.gameObject.SetActive(e.yujiPhase2);
                         if (e.yujiPhase2) _yujiRig.auraRing.localEulerAngles = new Vector3(90f, e.realT * 260f, 0f);
                     }
+                }
+            }
+            if (_yutaRig != null)
+            {
+                bool showYuta = isR4 && e.yutaAlive;
+                _yutaRig.root.SetActive(showYuta);
+                if (showYuta)
+                {
+                    _yutaRig.root.transform.position = new Vector3(e.yutaX, e.yutaY, e.yutaZ);
+                    _yutaRig.root.transform.rotation = Quaternion.Euler(0f, e.yutaYaw * Mathf.Rad2Deg, 0f);
+                    float w = e.phase == ShinjukuPhase.YutaYujiBattle ? Mathf.Sin(e.realT * 12f) * 24f : 0f;
+                    _yutaRig.legL.localEulerAngles = new Vector3(w, 0f, 0f);
+                    _yutaRig.legR.localEulerAngles = new Vector3(-w, 0f, 0f);
+                    _yutaRig.armR.localEulerAngles = new Vector3(e.yutaAnimT > 0f ? -115f : -32f, 10f, -10f);
+                    _yutaRig.armL.localEulerAngles = new Vector3(-w * 0.4f, 0f, 8f);
+                    if (_yutaRig.auraRing != null) _yutaRig.auraRing.localEulerAngles = new Vector3(90f, e.realT * 220f, 0f);
+                }
+            }
+            if (_rikaRig != null)
+            {
+                bool showRika = isR4 && e.rikaActive;
+                _rikaRig.root.SetActive(showRika);
+                if (showRika)
+                {
+                    float hover = Mathf.Sin(e.realT * 3.8f) * 0.25f;
+                    _rikaRig.root.transform.position = new Vector3(e.rikaX, e.rikaY + hover, e.rikaZ);
+                    _rikaRig.root.transform.rotation = Quaternion.Euler(0f, e.rikaYaw * Mathf.Rad2Deg, 0f);
+                    float sc = e.rikaAnimT > 0f ? 1.12f : 1.0f;
+                    _rikaRig.body.localScale = Vector3.one * sc;
+                    if (_rikaRig.auraRing != null) _rikaRig.auraRing.localEulerAngles = new Vector3(90f, -e.realT * 200f, 0f);
                 }
             }
             if (_higuRig != null)
@@ -1305,7 +1593,8 @@ namespace WarGod.Runtime
             }
             if (_lockReticleGo != null)
             {
-                bool showRet = e.phase == ShinjukuPhase.YujiHigurumaBattle && e.lockOn && (e.yujiAlive || e.higurumaAlive);
+                bool showRet = ((e.phase == ShinjukuPhase.YujiHigurumaBattle && (e.yujiAlive || e.higurumaAlive))
+                    || (e.phase == ShinjukuPhase.YutaYujiBattle && (e.yujiAlive || e.yutaAlive))) && e.lockOn;
                 _lockReticleGo.SetActive(showRet);
                 if (showRet)
                 {
@@ -1555,10 +1844,28 @@ namespace WarGod.Runtime
                 return;
             }
 
-            // Lock-on smooth yaw tracking during Battle / KashimoBattle / YujiHigurumaBattle
+            if (e.phase == ShinjukuPhase.YutaYujiIntro)
+            {
+                _cam.fieldOfView = 54f;
+                Vector3 ip = new Vector3(e.sukunaX + 11.2f, 6.8f, e.sukunaZ + 7.2f) + shakeOff;
+                _cam.transform.position = Vector3.Lerp(_cam.transform.position, ip, Mathf.Clamp01(dt * 5f));
+                _cam.transform.LookAt(new Vector3(2.2f, Mathf.Max(1.8f, e.yutaY * 0.42f), -7f));
+                return;
+            }
+            if (e.phase == ShinjukuPhase.YutaWorldSlashFinisher)
+            {
+                _cam.fieldOfView = 52f;
+                Vector3 mid = new Vector3((e.sukunaX + e.yutaX) * 0.5f, 2.6f, (e.sukunaZ + e.yutaZ) * 0.5f);
+                Vector3 wp = mid + new Vector3(13f, 5.2f, 10f) + shakeOff;
+                _cam.transform.position = Vector3.Lerp(_cam.transform.position, wp, Mathf.Clamp01(dt * 5f));
+                _cam.transform.LookAt(new Vector3(e.yutaX, 1.8f, e.yutaZ));
+                return;
+            }
+
+            // Lock-on smooth yaw tracking during Battle / KashimoBattle / YujiHigurumaBattle / YutaYujiBattle
             float ex = e.ActiveEnemyX(), ez = e.ActiveEnemyZ();
             float gDist = GameMath.Hypot(ex - e.sukunaX, ez - e.sukunaZ);
-            bool inDuel = e.phase == ShinjukuPhase.Battle || e.phase == ShinjukuPhase.KashimoBattle || e.phase == ShinjukuPhase.YujiHigurumaBattle;
+            bool inDuel = e.phase == ShinjukuPhase.Battle || e.phase == ShinjukuPhase.KashimoBattle || e.phase == ShinjukuPhase.YujiHigurumaBattle || e.phase == ShinjukuPhase.YutaYujiBattle;
             if (e.lockOn && inDuel && gDist > 0.65f)
             {
                 float targetYaw = Mathf.Atan2(-(ex - e.sukunaX), -(ez - e.sukunaZ));
