@@ -45,7 +45,16 @@ namespace WarGod.Core
         YujoTeaserOutro = 34,
         YujoBattle = 35,
         YujoPurpleClimax = 36,
-        YujoCollapseOutro = 37
+        YujoCollapseOutro = 37,
+        AngelIntro = 38,
+        AngelBattle = 39,
+        AngelClimbFinisher = 40,
+        YujiDomainIntro = 41,
+        YujiDomainBattle = 42,
+        NobaraResonanceCutscene = 43,
+        FinaleLastStand = 44,
+        CanonEndingOutro = 45,
+        IfEndingOutro = 46
     }
 
     public class ShinjukuInput
@@ -61,8 +70,9 @@ namespace WarGod.Core
         public bool rct;            // F 反转术式
         public bool lockOn;         // Tab
         public bool worldSlash;     // Final button / R / Space (Gojo climax)
-        public bool worldSlashZ;    // Z key (Heian Sukuna 3s chant World Slash)
+        public bool worldSlashZ;    // Z key (Heian Sukuna 2s chant World Slash)
         public bool hwb;            // X key (Hollow Wicker Basket 「弥虚葛笼」)
+        public bool skipCutscene;   // Space to skip YujiDomainIntro (3B)
     }
 
     public class ShinjukuEvent
@@ -124,10 +134,11 @@ namespace WarGod.Core
         public const float WORLD_SLASH_Z_CHANT = 2.0f;
         public const float WORLD_SLASH_Z_CD = 10.0f;
         public const float SUKUNA_MAX_CE = 1000f;
-        public const float SHRINE_OPEN_MIN_CE = 500f;
-        public const float SHRINE_CE_DRAIN_PER_SEC = 90f;
+        public const float SHRINE_OPEN_MIN_CE = 1000f;
+        public const float SHRINE_CE_DRAIN_PER_SEC = 150f;
         public const float FUGA_CE_COST = 100f;
-        public const float CE_GAIN_SLASH = 50f;
+        public const float CE_GAIN_SLASH = 25f;
+        public const float RCT_CE_COST = 300f;
         public const float WORLD_SLASH_Z_CE_COST = 200f;
         public const float KASHIMO_STAFF_AOE_RANGE = 4.8f;
         public const float KASHIMO_LIGHTNING_ORB_DMG = 78f;
@@ -228,6 +239,31 @@ namespace WarGod.Core
         public const float YUJO_PURPLE_SUKUNA_DMG_PCT = 0.40f;
         public const float YUJO_POST_PURPLE_BURNOUT = 12.0f;
         public const float YUJO_DEFEAT_PCT = 0.08f;
+        // Round 11: Hana Kurusu / Angel & Yuji & Todo (Ch. 263-264)
+        public const float ANGEL_MAX_HP = 18000f;
+        public const float R11_YUJI_MAX_HP = 21000f;
+        public const float R11_TODO_MAX_HP = 14000f;
+        public const float ANGEL_HOVER_Y = 5.6f;
+        public const float ANGEL_LADDER_CD = 13.5f;
+        public const float ANGEL_LADDER_WARN = 1.6f;
+        public const float ANGEL_LADDER_DUR = 4.5f;
+        public const float ANGEL_LADDER_RADIUS = 9.0f;
+        public const float ANGEL_GROUNDED_DUR = 4.5f;
+        public const float ANGEL_FINISHER_HP_PCT = 0.15f;
+        public const float ANGEL_CLIMB_BURST_DMG = 1800f;
+        // Round 12: Yuji Domain "神秘农家乐" + Megumi Shadow Puddle + Nobara Resonance + Dual Ending (Ch. 265-268)
+        public const float R12_YUJI_MAX_HP = 24000f;
+        public const float R12_RESONANCE_HP_PCT = 0.25f;
+        public const float R12_SUREHIT_INTERVAL = 2.6f;
+        public const float R12_SUREHIT_DMG = 68f;
+        public const float R12_HWB_DUR = 8.0f;
+        public const float R12_SHADOW_PUDDLE_CD = 9.5f;
+        public const float R12_SHADOW_PUDDLE_WARN = 0.70f;
+        public const float R12_SHADOW_PUDDLE_RADIUS = 3.2f;
+        public const float R12_SHADOW_TRAP_DUR = 1.6f;
+        public const float R12_YUJI_FINAL_BF_CD = 3.6f;
+        public const float R12_YUJI_FINAL_BF_TELE = 0.85f;
+        public const float R12_YUJI_FINAL_BF_DMG = 260f;
         public const float BLACK_FLASH_CHANCE = 0.01f;
         public float blackFlashChanceOverride = -1f;
 
@@ -442,6 +478,38 @@ namespace WarGod.Core
         public int yujoCollapseStage;
         public string yujoCollapseReason = "";
 
+        // Round 11: Hana Kurusu / Angel & Yuji & Todo (Ch. 263-264)
+        public bool r11Active;
+        public int r11LockTarget; // 0=Angel, 1=Yuji, 2=Todo
+        public bool angelAlive;
+        public float angelX, angelY, angelZ, angelYaw;
+        public float angelHp = ANGEL_MAX_HP, angelMaxHp = ANGEL_MAX_HP, angelHpLag = ANGEL_MAX_HP;
+        public float angelHitFlashT, angelAnimT, angelHoverPhase;
+        public float angelLadderCd = 5.0f, angelLadderWarnT, angelLadderActiveT;
+        public float angelLadderX, angelLadderZ, angelLadderTickAcc;
+        public float angelGroundedT, angelClimbDashT, angelClimbStartX, angelClimbStartZ;
+        public float angelAtkCd = 2.4f;
+        public bool r11SukunaWoundedArms;
+        public float r11FinisherT;
+        public int r11FinisherStage;
+        private float _r11TodoSwapCd = 4.8f;
+
+        // Round 12: Yuji Domain "神秘农家乐" + Megumi + Nobara Resonance + Dual Ending (Ch. 265-268)
+        public bool r12Active;
+        public int r12IntroStage;
+        public float r12SureHitAcc;
+        public float r12ShadowCd = 6.5f, r12ShadowWarnT, r12ShadowX, r12ShadowZ;
+        public bool r12MegumiAwakened;
+        public float megumiTrapT;
+        public bool r12ResonanceUsed;
+        public float r12ResonanceT;
+        public int r12ResonanceStage;
+        public bool r12HwbShattered;
+        public float r12FinalBfCd = 2.8f, r12FinalBfTeleT, r12FinalBfTargetX, r12FinalBfTargetZ;
+        public float r12EndingT;
+        public int r12EndingStage;
+        public int finaleEndingKind; // 0=none, 1=Canon(Blobkuna), 2=IF(Sukuna reigns)
+
         // Sukuna state
         public float sukunaX, sukunaY, sukunaZ, sukunaYaw;
         public float sukunaVx, sukunaVz;
@@ -600,6 +668,7 @@ namespace WarGod.Core
             ResetRound8State();
             ResetRound9State();
             ResetRound10State();
+            ResetRound11And12State();
 
             sukunaX = 0f; sukunaY = 0f; sukunaZ = 0f; sukunaYaw = GameMath.PI;
             sukunaVx = 0f; sukunaVz = 0f;
@@ -724,6 +793,7 @@ namespace WarGod.Core
             ResetRound8State();
             ResetRound9State();
             ResetRound10State();
+            ResetRound11And12State();
             uvActive = false;
             uvClashActive = false;
             orbs.Clear();
@@ -846,6 +916,182 @@ namespace WarGod.Core
             return phase == ShinjukuPhase.YujoBattle
                 || phase == ShinjukuPhase.YujoPurpleClimax
                 || phase == ShinjukuPhase.YujoCollapseOutro;
+        }
+
+        public bool IsRound11Phase()
+        {
+            return phase == ShinjukuPhase.AngelIntro
+                || phase == ShinjukuPhase.AngelBattle
+                || phase == ShinjukuPhase.AngelClimbFinisher;
+        }
+
+        public bool IsRound12Phase()
+        {
+            return phase == ShinjukuPhase.YujiDomainIntro
+                || phase == ShinjukuPhase.YujiDomainBattle
+                || phase == ShinjukuPhase.NobaraResonanceCutscene
+                || phase == ShinjukuPhase.FinaleLastStand
+                || phase == ShinjukuPhase.CanonEndingOutro
+                || phase == ShinjukuPhase.IfEndingOutro;
+        }
+
+        private void ResetRound11And12State()
+        {
+            r11Active = false;
+            r11LockTarget = 0;
+            angelAlive = false;
+            angelX = 0f; angelY = ANGEL_HOVER_Y; angelZ = -13f; angelYaw = 0f;
+            angelHp = ANGEL_MAX_HP; angelMaxHp = ANGEL_MAX_HP; angelHpLag = ANGEL_MAX_HP;
+            angelHitFlashT = 0f; angelAnimT = 0f; angelHoverPhase = 0f;
+            angelLadderCd = 5.0f; angelLadderWarnT = 0f; angelLadderActiveT = 0f;
+            angelLadderX = 0f; angelLadderZ = 0f; angelLadderTickAcc = 0f;
+            angelGroundedT = 0f; angelClimbDashT = 0f; angelClimbStartX = 0f; angelClimbStartZ = 0f;
+            angelAtkCd = 2.4f;
+            r11SukunaWoundedArms = false;
+            r11FinisherT = 0f; r11FinisherStage = 0;
+            _r11TodoSwapCd = 4.8f;
+
+            r12Active = false;
+            r12IntroStage = 0;
+            r12SureHitAcc = 0f;
+            r12ShadowCd = 6.5f; r12ShadowWarnT = 0f; r12ShadowX = 0f; r12ShadowZ = 0f;
+            r12MegumiAwakened = false;
+            megumiTrapT = 0f;
+            r12ResonanceUsed = false;
+            r12ResonanceT = 0f; r12ResonanceStage = 0;
+            r12HwbShattered = false;
+            r12FinalBfCd = 2.8f; r12FinalBfTeleT = 0f; r12FinalBfTargetX = 0f; r12FinalBfTargetZ = 0f;
+            r12EndingT = 0f; r12EndingStage = 0;
+            finaleEndingKind = 0;
+        }
+
+        private void ClearPriorRoundFlags()
+        {
+            kashimoActive = false; mbaActive = false; shrineActive = false;
+            uvActive = false; uvClashActive = false; playerStunT = 0f;
+            r3Active = false; r4Active = false; r5Active = false; r6Active = false;
+            r7Active = false; r8Active = false; r9Active = false; r10Active = false;
+            yujiAlive = false; higurumaAlive = false; yutaAlive = false; makiAlive = false;
+            kusaAlive = false; miguelAlive = false; larueAlive = false; chosoAlive = false;
+            todoAlive = false; yujoAlive = false;
+            yujiScissorTeleT = 0f; chosoSupernovaTeleT = 0f; chosoBeamTeleT = 0f; yujiBloodShieldT = 0f;
+            todoSwapTeleT = 0f; hwbActive = false; hwbT = 0f;
+            yujoDomainActive = false; yujoClashWarnT = 0f; yujoClashActiveT = 0f;
+            orbs.Clear(); slashes.Clear();
+        }
+
+        private void BeginRound11FromR10()
+        {
+            ClearPriorRoundFlags();
+            ResetRound11And12State();
+
+            heianForm = true; woundedMeguna = false; damageMult = 2.0f;
+            tenShadowsDestroyed = true; finaleLocked1Pct = false; shrineDisabled = false;
+            sukunaMaxHp = SUKUNA_MAX_HP * 2.0f;
+            sukunaHp = Math.Max(sukunaHp, sukunaMaxHp * 0.72f);
+            sukunaHpLag = sukunaHp;
+            sukunaMaxCe = SUKUNA_MAX_CE;
+            sukunaCe = Math.Max(sukunaCe, 700f);
+            sukunaCeLag = sukunaCe;
+            paralyzeT = 0f; lightningStacks = 0; worldSlashChantT = 0f;
+            sukunaOutput = 0.88f; sukunaHeartWound = false;
+            cdDomain = 0f; cdHwb = 0f; cdDismantle = 0f; cdCleave = 0f; cdFuga = 0f; cdWorldSlashZ = 0f;
+
+            r11Active = true;
+            r11SukunaWoundedArms = true;
+            r11LockTarget = 0;
+
+            angelAlive = true;
+            angelHp = ANGEL_MAX_HP; angelMaxHp = ANGEL_MAX_HP; angelHpLag = ANGEL_MAX_HP;
+            angelX = 0f; angelY = ANGEL_HOVER_Y; angelZ = -13.0f; angelYaw = 0f;
+            angelLadderCd = 4.2f;
+
+            yujiAlive = true;
+            yujiHp = R11_YUJI_MAX_HP; yujiMaxHp = R11_YUJI_MAX_HP; yujiHpLag = R11_YUJI_MAX_HP;
+            yujiX = -5.5f; yujiY = 0f; yujiZ = -9.5f; yujiYaw = 0f;
+            yujiAtkCd = 1.2f;
+
+            todoAlive = true;
+            todoHp = R11_TODO_MAX_HP; todoMaxHp = R11_TODO_MAX_HP; todoHpLag = R11_TODO_MAX_HP;
+            todoX = 5.5f; todoY = 0f; todoZ = -10.5f; todoYaw = 0f;
+            todoAtkCd = 1.8f;
+
+            sukunaX = 0f; sukunaY = 0f; sukunaZ = 10.5f; sukunaYaw = GameMath.PI;
+            lockOn = true;
+
+            phase = ShinjukuPhase.AngelIntro;
+            phaseT = 0f;
+            flashWhite = 0.55f;
+            shake = 0.70f;
+            SetSubtitle("天使 · 来栖华降临！「邪念尽灭——『雅各布天梯』！！」", 3.2f, 0f);
+            Emit("angel_intro", "来栖华（天使）& 虎杖 & 东堂", angelX, angelY, angelZ, 0f, 0f);
+            Emit("sfx", "formup", angelX, angelY, angelZ, 1.0f, 0f);
+        }
+
+        public void StartAngelPreview()
+        {
+            Reset();
+            inRuins = true;
+            openingPurpleActive = false;
+            openingResolved = true;
+            gojoHp = 0f; gojoHpLag = 0f;
+            gojoBisected = true; gojoCorpseX = 0f; gojoCorpseZ = -2f; gojoCorpseYaw = 0f;
+            infinityActive = false; adaptProgress = 100f; adaptWheelStep = 8;
+            Emit("enter_ruins", "", 0f, 0f, 0f, 0f, 0f);
+            BeginRound11FromR10();
+            sukunaHp = sukunaMaxHp;
+            sukunaHpLag = sukunaMaxHp;
+            sukunaCe = SUKUNA_MAX_CE;
+            sukunaCeLag = SUKUNA_MAX_CE;
+        }
+
+        private void BeginRound12YujiDomain(bool directPreview)
+        {
+            ClearPriorRoundFlags();
+            ResetRound11And12State();
+
+            heianForm = true; woundedMeguna = false; damageMult = 2.0f;
+            tenShadowsDestroyed = true; finaleLocked1Pct = false; shrineDisabled = false;
+            sukunaMaxHp = SUKUNA_MAX_HP * 2.0f;
+            sukunaHp = sukunaMaxHp;
+            sukunaHpLag = sukunaMaxHp;
+            sukunaMaxCe = SUKUNA_MAX_CE;
+            sukunaCe = SUKUNA_MAX_CE;
+            sukunaCeLag = SUKUNA_MAX_CE;
+            paralyzeT = 0f; lightningStacks = 0; worldSlashChantT = 0f;
+            sukunaOutput = 1.0f; sukunaHeartWound = false;
+            cdDomain = 0f; cdHwb = 0f; cdDismantle = 0f; cdCleave = 0f; cdFuga = 0f; cdWorldSlashZ = 0f;
+
+            r12Active = true;
+            yujiAlive = true;
+            yujiHp = R12_YUJI_MAX_HP; yujiMaxHp = R12_YUJI_MAX_HP; yujiHpLag = R12_YUJI_MAX_HP;
+            yujiX = 0f; yujiY = 0f; yujiZ = -10.5f; yujiYaw = 0f;
+            yujiAtkCd = 1.15f;
+
+            sukunaX = 0f; sukunaY = 0f; sukunaZ = 10.5f; sukunaYaw = GameMath.PI;
+            lockOn = true;
+
+            phase = ShinjukuPhase.YujiDomainIntro;
+            phaseT = 0f;
+            r12IntroStage = 0;
+            flashWhite = directPreview ? 0.50f : 0.72f;
+            shake = 0.85f;
+            SetSubtitle("虎杖悠仁：「领域展开 —— 『神秘农家乐』！！」", 2.4f, 1f);
+            Emit("yuji_domain_open", "神秘农家乐", 0f, 1.5f, 0f, 0f, ARENA_RADIUS);
+            Emit("sfx", "jjk_domain", 0f, 1.5f, 0f, 0.92f, 0f);
+        }
+
+        public void StartYujiDomainPreview()
+        {
+            Reset();
+            inRuins = true;
+            openingPurpleActive = false;
+            openingResolved = true;
+            gojoHp = 0f; gojoHpLag = 0f;
+            gojoBisected = true; gojoCorpseX = 0f; gojoCorpseZ = -2f; gojoCorpseYaw = 0f;
+            infinityActive = false; adaptProgress = 100f; adaptWheelStep = 8;
+            Emit("enter_ruins", "", 0f, 0f, 0f, 0f, 0f);
+            BeginRound12YujiDomain(true);
         }
 
         private void ResetRound10State()
@@ -1491,6 +1737,15 @@ namespace WarGod.Core
                 if (todoAlive) return todoX;
             }
             if (IsRound10Phase()) return yujoX;
+            if (IsRound11Phase())
+            {
+                if (r11LockTarget == 1 && yujiAlive) return yujiX;
+                if (r11LockTarget == 2 && todoAlive) return todoX;
+                if (angelAlive) return angelX;
+                if (yujiAlive) return yujiX;
+                if (todoAlive) return todoX;
+            }
+            if (IsRound12Phase()) return yujiX;
             return gojoX;
         }
 
@@ -1532,6 +1787,15 @@ namespace WarGod.Core
                 if (todoAlive) return todoZ;
             }
             if (IsRound10Phase()) return yujoZ;
+            if (IsRound11Phase())
+            {
+                if (r11LockTarget == 1 && yujiAlive) return yujiZ;
+                if (r11LockTarget == 2 && todoAlive) return todoZ;
+                if (angelAlive) return angelZ;
+                if (yujiAlive) return yujiZ;
+                if (todoAlive) return todoZ;
+            }
+            if (IsRound12Phase()) return yujiZ;
             return gojoZ;
         }
 
@@ -1572,6 +1836,15 @@ namespace WarGod.Core
                 if (todoAlive) return todoMaxHp;
             }
             if (IsRound10Phase()) return yujoMaxHp;
+            if (IsRound11Phase())
+            {
+                if (r11LockTarget == 1 && yujiAlive) return yujiMaxHp;
+                if (r11LockTarget == 2 && todoAlive) return todoMaxHp;
+                if (angelAlive) return angelMaxHp;
+                if (yujiAlive) return yujiMaxHp;
+                if (todoAlive) return todoMaxHp;
+            }
+            if (IsRound12Phase()) return yujiMaxHp;
             return gojoMaxHp;
         }
 
@@ -1618,6 +1891,8 @@ namespace WarGod.Core
             else todoHpLag = todoHp;
             if (yujoHpLag > yujoHp) yujoHpLag = Math.Max(yujoHp, yujoHpLag - YUJO_MAX_HP * 0.25f * dt);
             else yujoHpLag = yujoHp;
+            if (angelHpLag > angelHp) angelHpLag = Math.Max(angelHp, angelHpLag - ANGEL_MAX_HP * 0.25f * dt);
+            else angelHpLag = angelHp;
             if (makiHpLag > makiHp) makiHpLag = Math.Max(makiHp, makiHpLag - MAKI_MAX_HP * 0.25f * dt);
             else makiHpLag = makiHp;
             if (kusaHpLag > kusaHp) kusaHpLag = Math.Max(kusaHp, kusaHpLag - KUSAKABE_MAX_HP * 0.25f * dt);
@@ -2314,7 +2589,38 @@ namespace WarGod.Core
                 return;
             }
 
-            if (phase != ShinjukuPhase.Battle && phase != ShinjukuPhase.KashimoBattle && phase != ShinjukuPhase.YujiHigurumaBattle && phase != ShinjukuPhase.YutaYujiBattle && phase != ShinjukuPhase.MakiBattle && phase != ShinjukuPhase.KusakabeBattle && phase != ShinjukuPhase.MiguelLarueBattle && phase != ShinjukuPhase.AwakenedYujiBattle && phase != ShinjukuPhase.TodoYujiBattle && phase != ShinjukuPhase.YujoBattle) return;
+            if (phase == ShinjukuPhase.AngelIntro)
+            {
+                UpdateAngelIntro(dt);
+                return;
+            }
+            if (phase == ShinjukuPhase.AngelClimbFinisher)
+            {
+                UpdateAngelClimbFinisher(dt);
+                return;
+            }
+            if (phase == ShinjukuPhase.YujiDomainIntro)
+            {
+                UpdateYujiDomainIntro(dt, input);
+                return;
+            }
+            if (phase == ShinjukuPhase.NobaraResonanceCutscene)
+            {
+                UpdateNobaraResonanceCutscene(dt);
+                return;
+            }
+            if (phase == ShinjukuPhase.CanonEndingOutro)
+            {
+                UpdateCanonEndingOutro(dt);
+                return;
+            }
+            if (phase == ShinjukuPhase.IfEndingOutro)
+            {
+                UpdateIfEndingOutro(dt);
+                return;
+            }
+
+            if (phase != ShinjukuPhase.Battle && phase != ShinjukuPhase.KashimoBattle && phase != ShinjukuPhase.YujiHigurumaBattle && phase != ShinjukuPhase.YutaYujiBattle && phase != ShinjukuPhase.MakiBattle && phase != ShinjukuPhase.KusakabeBattle && phase != ShinjukuPhase.MiguelLarueBattle && phase != ShinjukuPhase.AwakenedYujiBattle && phase != ShinjukuPhase.TodoYujiBattle && phase != ShinjukuPhase.YujoBattle && phase != ShinjukuPhase.AngelBattle && phase != ShinjukuPhase.YujiDomainBattle && phase != ShinjukuPhase.FinaleLastStand) return;
 
             // Active Battle Step
             if (worldSlashUnlockDelay > 0f)
@@ -2381,6 +2687,22 @@ namespace WarGod.Core
                     Emit("feedback", "切换锁定：" + (r9LockTarget == 1 ? "东堂葵" : "觉醒虎杖"), sukunaX, sukunaY, sukunaZ, 0f, 0f);
                     Emit("sfx", "lock_on", sukunaX, sukunaY, sukunaZ, r9LockTarget == 1 ? 1.2f : 0.95f, 0f);
                 }
+                else if (phase == ShinjukuPhase.AngelBattle)
+                {
+                    for (int step = 1; step <= 3; step++)
+                    {
+                        int cand = (r11LockTarget + step) % 3;
+                        if ((cand == 0 && angelAlive) || (cand == 1 && yujiAlive) || (cand == 2 && todoAlive))
+                        {
+                            r11LockTarget = cand;
+                            break;
+                        }
+                    }
+                    lockOn = true;
+                    string tName = r11LockTarget == 0 ? "来栖华（天使）" : (r11LockTarget == 1 ? "觉醒虎杖" : "东堂葵");
+                    Emit("feedback", "切换锁定：" + tName, sukunaX, sukunaY, sukunaZ, 0f, 0f);
+                    Emit("sfx", "lock_on", sukunaX, sukunaY, sukunaZ, 1.15f, 0f);
+                }
                 else
                 {
                     lockOn = !lockOn;
@@ -2430,6 +2752,14 @@ namespace WarGod.Core
             else if (phase == ShinjukuPhase.YujoBattle)
             {
                 UpdateYujoBattle(dt);
+            }
+            else if (phase == ShinjukuPhase.AngelBattle)
+            {
+                UpdateAngelBattle(dt);
+            }
+            else if (phase == ShinjukuPhase.YujiDomainBattle || phase == ShinjukuPhase.FinaleLastStand)
+            {
+                UpdateYujiDomainBattle(dt);
             }
             else if (phase == ShinjukuPhase.Battle)
             {
@@ -2482,6 +2812,10 @@ namespace WarGod.Core
             todoAnimT = Math.Max(0f, todoAnimT - dt);
             yujoHitFlashT = Math.Max(0f, yujoHitFlashT - dt);
             yujoAnimT = Math.Max(0f, yujoAnimT - dt);
+            angelHitFlashT = Math.Max(0f, angelHitFlashT - dt);
+            angelAnimT = Math.Max(0f, angelAnimT - dt);
+            if (angelClimbDashT > 0f) angelClimbDashT = Math.Max(0f, angelClimbDashT - dt);
+            if (megumiTrapT > 0f) megumiTrapT = Math.Max(0f, megumiTrapT - dt);
             if (sukunaAdaptedTodoT > 0f) sukunaAdaptedTodoT = Math.Max(0f, sukunaAdaptedTodoT - dt);
             if (miguelStunT > 0f) miguelStunT = Math.Max(0f, miguelStunT - dt);
             if (larueHeartPullT > 0f) larueHeartPullT = Math.Max(0f, larueHeartPullT - dt);
@@ -2523,7 +2857,7 @@ namespace WarGod.Core
                 }
             }
 
-            if (r3Active || r4Active || r5Active || r6Active || r7Active || r8Active || r9Active)
+            if (r3Active || r4Active || r5Active || r6Active || r7Active || r8Active || r9Active || r11Active || r12Active)
             {
                 if (outputRecoverDelayT > 0f) outputRecoverDelayT = Math.Max(0f, outputRecoverDelayT - dt);
                 else if (sukunaOutput < 1.0f) sukunaOutput = Math.Min(1.0f, sukunaOutput + 0.04f * dt);
@@ -2576,7 +2910,11 @@ namespace WarGod.Core
         {
             float m = damageMult;
             if (paralyzeT > 0f) m *= 0.50f;
-            if (r3Active || r4Active || r5Active || r6Active || r7Active || r8Active || r9Active) m *= sukunaOutput;
+            if (r3Active || r4Active || r5Active || r6Active || r7Active || r8Active || r9Active || r11Active || r12Active) m *= sukunaOutput;
+            if (r11Active && r11SukunaWoundedArms) m *= 0.85f;
+            if (phase == ShinjukuPhase.AngelBattle && angelLadderActiveT > 0f
+                && GameMath.Hypot(sukunaX - angelLadderX, sukunaZ - angelLadderZ) <= ANGEL_LADDER_RADIUS)
+                m *= 0.82f;
             if (phase == ShinjukuPhase.MiguelLarueBattle && miguelAlive && miguelPrayerActive && miguelStunT <= 0f
                 && GameMath.Hypot(sukunaX - miguelX, sukunaZ - miguelZ) <= MIGUEL_PRAYER_RADIUS)
                 m *= 0.85f;
@@ -2608,17 +2946,26 @@ namespace WarGod.Core
                 return;
             }
 
-            // X — Hollow Wicker Basket (弥虚葛笼), usable in Round 4 & Round 10 domains!
-            if (input.hwb && (phase == ShinjukuPhase.YutaYujiBattle || phase == ShinjukuPhase.YujoBattle))
+            // X — Hollow Wicker Basket (弥虚葛笼), usable in Round 4, Round 10, and Round 12 domains!
+            if (input.hwb && (phase == ShinjukuPhase.YutaYujiBattle || phase == ShinjukuPhase.YujoBattle || phase == ShinjukuPhase.YujiDomainBattle || phase == ShinjukuPhase.FinaleLastStand))
             {
-                if (!hwbActive && cdHwb <= 0f)
+                if (phase == ShinjukuPhase.FinaleLastStand || r12HwbShattered)
+                {
+                    if (_lockWarnCd <= 0f)
+                    {
+                        _lockWarnCd = 0.70f;
+                        Emit("feedback", "弥虚葛笼已被野蔷薇「共鸣」粉碎，无法再展开！", sukunaX, sukunaY + 1.4f, sukunaZ, 0f, 0f);
+                        Emit("sfx", "blip", sukunaX, sukunaY, sukunaZ, 0.75f, 0f);
+                    }
+                }
+                else if (!hwbActive && cdHwb <= 0f)
                 {
                     hwbActive = true;
-                    hwbT = HWB_DURATION;
-                    cdHwb = HWB_CD;
+                    hwbT = phase == ShinjukuPhase.YujiDomainBattle ? R12_HWB_DUR : HWB_DURATION;
+                    cdHwb = phase == ShinjukuPhase.YujiDomainBattle ? 6.0f : HWB_CD;
                     hwbDurability = HWB_MAX_DURABILITY;
                     sukunaAtkAnimT = 0.30f;
-                    Emit("hwb_open", "弥虚葛笼", sukunaX, sukunaY + 1.2f, sukunaZ, HWB_DURATION, 0f);
+                    Emit("hwb_open", "弥虚葛笼", sukunaX, sukunaY + 1.2f, sukunaZ, hwbT, 0f);
                     Emit("sfx", "formup", sukunaX, sukunaY + 1.2f, sukunaZ, 1.15f, 0f);
                 }
                 else if (hwbActive)
@@ -2669,8 +3016,18 @@ namespace WarGod.Core
             }
             bool hasMv = GameMath.Hypot(mvX, mvZ) > 0.05f;
 
+            // Round 11: Reverse-light Ladder Climb Strike when pressing Shift or RMB inside Jacob's Ladder!
+            if (phase == ShinjukuPhase.AngelBattle && angelAlive && angelGroundedT <= 0f
+                && (angelLadderActiveT > 0f || (angelLadderWarnT > 0f && angelLadderWarnT <= 0.65f))
+                && (input.dash || input.cleave)
+                && GameMath.Hypot(sukunaX - angelLadderX, sukunaZ - angelLadderZ) <= 5.4f)
+            {
+                TriggerAngelClimbStrike();
+                return;
+            }
+
             // Dash (Shift)
-            if (input.dash && cdDash <= 0f)
+            if (input.dash && cdDash <= 0f && megumiTrapT <= 0f)
             {
                 cdDash = 0.65f;
                 sukunaDashT = SUKUNA_DASH_DURATION;
@@ -2694,6 +3051,8 @@ namespace WarGod.Core
             else
             {
                 float spd = SUKUNA_MOVE_SPEED;
+                if (phase == ShinjukuPhase.YujiDomainBattle && hwbActive) spd *= 0.85f;
+                if (megumiTrapT > 0f) spd = 0f;
                 sukunaVx = mvX * spd;
                 sukunaVz = mvZ * spd;
                 if (input.fpsMode) sukunaYaw = aimYaw;
@@ -2886,12 +3245,28 @@ namespace WarGod.Core
                         else if (dt0 <= CLEAVE_RANGE) { d = dt0; cleaveTarget = 6; }
                         else if (dy <= CLEAVE_RANGE) { d = dy; cleaveTarget = 0; }
                     }
+                    else if (phase == ShinjukuPhase.AngelBattle)
+                    {
+                        float da = (angelAlive && angelGroundedT > 0f) ? GameMath.Hypot(angelX - sukunaX, angelZ - sukunaZ) : 999f;
+                        float dy = yujiAlive ? GameMath.Hypot(yujiX - sukunaX, yujiZ - sukunaZ) : 999f;
+                        float dt0 = todoAlive ? GameMath.Hypot(todoX - sukunaX, todoZ - sukunaZ) : 999f;
+                        if (r11LockTarget == 0 && da <= CLEAVE_RANGE) { d = da; cleaveTarget = 7; }
+                        else if (r11LockTarget == 1 && dy <= CLEAVE_RANGE) { d = dy; cleaveTarget = 0; }
+                        else if (r11LockTarget == 2 && dt0 <= CLEAVE_RANGE) { d = dt0; cleaveTarget = 6; }
+                        else if (da <= CLEAVE_RANGE) { d = da; cleaveTarget = 7; }
+                        else if (dy <= CLEAVE_RANGE) { d = dy; cleaveTarget = 0; }
+                        else if (dt0 <= CLEAVE_RANGE) { d = dt0; cleaveTarget = 6; }
+                        else d = 999f;
+                    }
                     if (d > CLEAVE_RANGE)
                     {
                         if (_cleaveWarnCd <= 0f)
                         {
                             _cleaveWarnCd = 0.55f;
-                            Emit("feedback", "需近身接触目标才能发动「捌」", sukunaX, sukunaY, sukunaZ, 0f, 0f);
+                            string msg = (phase == ShinjukuPhase.AngelBattle && r11LockTarget == 0 && angelGroundedT <= 0f)
+                                ? "天使在高空！光柱内按 [Shift/右键] 逆光攀梯将其击落！"
+                                : "需近身接触目标才能发动「捌」";
+                            Emit("feedback", msg, sukunaX, sukunaY, sukunaZ, 0f, 0f);
                             Emit("sfx", "blip", sukunaX, sukunaY, sukunaZ, 0.8f, 0f);
                         }
                     }
@@ -2901,8 +3276,8 @@ namespace WarGod.Core
                         GainSukunaCe(CE_GAIN_SLASH);
                         sukunaAtkAnimT = 0.34f;
                         sukunaAtkKind = "cleave";
-                        float ex = cleaveTarget == 0 ? yujiX : (cleaveTarget == 1 ? higuX : (cleaveTarget == 2 ? yutaX : (cleaveTarget == 3 ? miguelX : (cleaveTarget == 4 ? larueX : (cleaveTarget == 5 ? chosoX : (cleaveTarget == 6 ? todoX : ActiveEnemyX()))))));
-                        float ez = cleaveTarget == 0 ? yujiZ : (cleaveTarget == 1 ? higuZ : (cleaveTarget == 2 ? yutaZ : (cleaveTarget == 3 ? miguelZ : (cleaveTarget == 4 ? larueZ : (cleaveTarget == 5 ? chosoZ : (cleaveTarget == 6 ? todoZ : ActiveEnemyZ()))))));
+                        float ex = cleaveTarget == 0 ? yujiX : (cleaveTarget == 1 ? higuX : (cleaveTarget == 2 ? yutaX : (cleaveTarget == 3 ? miguelX : (cleaveTarget == 4 ? larueX : (cleaveTarget == 5 ? chosoX : (cleaveTarget == 6 ? todoX : (cleaveTarget == 7 ? angelX : ActiveEnemyX())))))));
+                        float ez = cleaveTarget == 0 ? yujiZ : (cleaveTarget == 1 ? higuZ : (cleaveTarget == 2 ? yutaZ : (cleaveTarget == 3 ? miguelZ : (cleaveTarget == 4 ? larueZ : (cleaveTarget == 5 ? chosoZ : (cleaveTarget == 6 ? todoZ : (cleaveTarget == 7 ? angelZ : ActiveEnemyZ())))))));
                         sukunaYaw = (float)Math.Atan2(ex - sukunaX, ez - sukunaZ);
                         Emit("cleave_hit", "", ex, 1.35f, ez, sukunaYaw, 0f);
                         Emit("sfx", "jjk_slash", ex, 0f, ez, 0.78f, 0f);
@@ -2913,6 +3288,7 @@ namespace WarGod.Core
                         else if (cleaveTarget == 4) DamageLarue(CLEAVE_DMG * SukunaOutgoingMult(), "捌");
                         else if (cleaveTarget == 5) DamageChoso(CLEAVE_DMG * SukunaOutgoingMult(), "捌");
                         else if (cleaveTarget == 6) DamageTodo(CLEAVE_DMG * SukunaOutgoingMult(), "捌");
+                        else if (cleaveTarget == 7) DamageAngel(CLEAVE_DMG * SukunaOutgoingMult(), "捌");
                         else DamageActiveEnemy(CLEAVE_DMG * SukunaOutgoingMult(), "捌");
                     }
                 }
@@ -2980,7 +3356,7 @@ namespace WarGod.Core
                     if (_lockWarnCd <= 0f)
                     {
                         _lockWarnCd = 0.75f;
-                        Emit("feedback", "咒力不足！需 ≥ 500 点才能展开「伏魔御厨子」（当前 " + (int)Math.Floor(sukunaCe) + "）", sukunaX, sukunaY, sukunaZ, 0f, 0f);
+                        Emit("feedback", "咒力不足！需满 1000 点才能展开「伏魔御厨子」（当前 " + (int)Math.Floor(sukunaCe) + "）", sukunaX, sukunaY, sukunaZ, 0f, 0f);
                         Emit("sfx", "blip", sukunaX, sukunaY, sukunaZ, 0.8f, 0f);
                     }
                 }
@@ -3013,8 +3389,8 @@ namespace WarGod.Core
                     jacobChargeT = 0f;
                     hwbActive = false;
                     hwbT = 0f;
-                    Emit("yuta_domain_clash", "伏魔御厨子压制「真赝相爱」！中断邪去侮之梯子 10s！", 0f, 0f, 0f, 10f, 0f);
-                    SetSubtitle("领域压制！「伏魔御厨子」中断了「邪去侮之梯子」！", 3.0f, 4f);
+                    Emit("yuta_domain_clash", "伏魔御厨子压制「真赝相爱」！中断雅各布天梯 10s！", 0f, 0f, 0f, 10f, 0f);
+                    SetSubtitle("领域压制！「伏魔御厨子」中断了「雅各布天梯」！", 3.0f, 4f);
                     flashWhite = 0.5f;
                 }
                 if (phase == ShinjukuPhase.MiguelLarueBattle && miguelAlive && miguelPrayerActive)
@@ -3108,8 +3484,18 @@ namespace WarGod.Core
                 {
                     Emit("feedback", "已濒临极限！请释放「龙鳞、反发、成双之流星」！", sukunaX, sukunaY, sukunaZ, 0f, 0f);
                 }
+                else if (sukunaCe < RCT_CE_COST)
+                {
+                    if (_lockWarnCd <= 0f)
+                    {
+                        _lockWarnCd = 0.75f;
+                        Emit("feedback", "咒力不足！反转术式需 ≥ 300 点咒力（当前 " + (int)Math.Floor(sukunaCe) + "）", sukunaX, sukunaY, sukunaZ, 0f, 0f);
+                        Emit("sfx", "blip", sukunaX, sukunaY, sukunaZ, 0.8f, 0f);
+                    }
+                }
                 else
                 {
+                    sukunaCe = Math.Max(0f, sukunaCe - RCT_CE_COST);
                     cdRct = 12.0f;
                     float pct = sukunaHeartWound ? 0.25f : 0.50f;
                     float heal = sukunaMaxHp * pct;
@@ -3174,6 +3560,12 @@ namespace WarGod.Core
                 }
                 else if (phase == ShinjukuPhase.TodoYujiBattle)
                 {
+                    if (yujiAlive) DamageYuji(dmg, tag);
+                    if (todoAlive) DamageTodo(dmg, tag);
+                }
+                else if (phase == ShinjukuPhase.AngelBattle)
+                {
+                    if (angelAlive) DamageAngel(dmg, tag);
                     if (yujiAlive) DamageYuji(dmg, tag);
                     if (todoAlive) DamageTodo(dmg, tag);
                 }
@@ -3299,6 +3691,13 @@ namespace WarGod.Core
             return ch > 0f && _rng.NextDouble() < ch;
         }
 
+        private bool CanTriggerSukunaBlackFlash(string source)
+        {
+            if (!string.IsNullOrEmpty(source) && (source.StartsWith("御厨子") || source.StartsWith("伏魔御厨子")))
+                return false;
+            return RollBlackFlash();
+        }
+
         public void DamageActiveEnemy(float amount, string source)
         {
             if (phase == ShinjukuPhase.KashimoBattle) DamageKashimo(amount, source);
@@ -3338,6 +3737,18 @@ namespace WarGod.Core
             else if (phase == ShinjukuPhase.YujoBattle)
             {
                 DamageYujo(amount, source);
+            }
+            else if (phase == ShinjukuPhase.AngelBattle)
+            {
+                if (r11LockTarget == 1 && yujiAlive) DamageYuji(amount, source);
+                else if (r11LockTarget == 2 && todoAlive) DamageTodo(amount, source);
+                else if (angelAlive) DamageAngel(amount, source);
+                else if (yujiAlive) DamageYuji(amount, source);
+                else if (todoAlive) DamageTodo(amount, source);
+            }
+            else if (phase == ShinjukuPhase.YujiDomainBattle || phase == ShinjukuPhase.FinaleLastStand)
+            {
+                DamageYuji(amount, source);
             }
             else DamageGojo(amount, source);
         }
@@ -3381,8 +3792,8 @@ namespace WarGod.Core
 
         public void DamageYuji(float amount, string source)
         {
-            if ((phase != ShinjukuPhase.YujiHigurumaBattle && phase != ShinjukuPhase.YutaYujiBattle && phase != ShinjukuPhase.AwakenedYujiBattle && phase != ShinjukuPhase.TodoYujiBattle) || !yujiAlive || amount <= 0f) return;
-            if (RollBlackFlash()) ApplySukunaBlackFlashBonus(ref amount, ref source, yujiX, yujiY, yujiZ);
+            if ((phase != ShinjukuPhase.YujiHigurumaBattle && phase != ShinjukuPhase.YutaYujiBattle && phase != ShinjukuPhase.AwakenedYujiBattle && phase != ShinjukuPhase.TodoYujiBattle && phase != ShinjukuPhase.AngelBattle && phase != ShinjukuPhase.YujiDomainBattle && phase != ShinjukuPhase.FinaleLastStand) || !yujiAlive || amount <= 0f) return;
+            if (CanTriggerSukunaBlackFlash(source)) ApplySukunaBlackFlashBonus(ref amount, ref source, yujiX, yujiY, yujiZ);
             if (phase == ShinjukuPhase.AwakenedYujiBattle && yujiBloodShieldT > 0f)
             {
                 amount *= 0.65f;
@@ -3391,6 +3802,41 @@ namespace WarGod.Core
             yujiHp = Math.Max(0f, yujiHp - amount);
             yujiHitFlashT = 0.14f;
             Emit("yuji_dmg", source, yujiX, yujiY + 2.1f, yujiZ, amount, 0f);
+
+            if (phase == ShinjukuPhase.AngelBattle)
+            {
+                if (yujiHp <= 0f)
+                {
+                    yujiHp = R11_YUJI_MAX_HP * 0.08f; // Yuji holds on for the final domain showdown!
+                    Emit("feedback", "虎杖悠仁咬牙撑住！「还没结束，宿傩！！」", yujiX, 1.8f, yujiZ, 0f, 0f);
+                }
+                return;
+            }
+            if (phase == ShinjukuPhase.YujiDomainBattle)
+            {
+                if (!r12MegumiAwakened && yujiHp <= R12_YUJI_MAX_HP * 0.65f)
+                {
+                    r12MegumiAwakened = true;
+                    r12ShadowCd = 2.0f;
+                    SetSubtitle("伏黑惠的灵魂在领域深处反抗——小心脚下「十影影潭」！！", 3.2f, 1f);
+                    Emit("megumi_awaken", "伏黑惠觉醒！小心脚下影潭！", sukunaX, 0.3f, sukunaZ, 0f, 0f);
+                    Emit("sfx", "formup", sukunaX, 1.0f, sukunaZ, 0.85f, 0f);
+                }
+                if (!r12ResonanceUsed && yujiHp <= R12_YUJI_MAX_HP * R12_RESONANCE_HP_PCT)
+                {
+                    yujiHp = R12_YUJI_MAX_HP * R12_RESONANCE_HP_PCT;
+                    TriggerNobaraResonanceCutscene();
+                }
+                return;
+            }
+            if (phase == ShinjukuPhase.FinaleLastStand)
+            {
+                if (yujiHp <= 0f)
+                {
+                    TriggerIfEndingOutro();
+                }
+                return;
+            }
 
             if (phase == ShinjukuPhase.TodoYujiBattle)
             {
@@ -3470,7 +3916,7 @@ namespace WarGod.Core
         public void DamageYuta(float amount, string source)
         {
             if (phase != ShinjukuPhase.YutaYujiBattle || !yutaAlive || amount <= 0f) return;
-            if (RollBlackFlash()) ApplySukunaBlackFlashBonus(ref amount, ref source, yutaX, yutaY, yutaZ);
+            if (CanTriggerSukunaBlackFlash(source)) ApplySukunaBlackFlashBonus(ref amount, ref source, yutaX, yutaY, yutaZ);
             yutaHp = Math.Max(0f, yutaHp - amount);
             yutaHitFlashT = 0.14f;
             Emit("yuta_dmg", source, yutaX, yutaY + 2.1f, yutaZ, amount, 0f);
@@ -3512,7 +3958,7 @@ namespace WarGod.Core
                 amount *= 0.50f;
                 Emit("domain_amp_block", "领域展延 -50%", higuX, higuY + 1.5f, higuZ, amount, 0f);
             }
-            if (RollBlackFlash()) ApplySukunaBlackFlashBonus(ref amount, ref source, higuX, higuY, higuZ);
+            if (CanTriggerSukunaBlackFlash(source)) ApplySukunaBlackFlashBonus(ref amount, ref source, higuX, higuY, higuZ);
             higuHp = Math.Max(0f, higuHp - amount);
             higuHitFlashT = 0.14f;
             Emit("higu_dmg", source, higuX, higuY + 2.1f, higuZ, amount, 0f);
@@ -3783,14 +4229,14 @@ namespace WarGod.Core
                 yutaDomainDone = true;
                 yutaDomainOpen = true;
                 jacobCd = 6.5f;
-                SetSubtitle("「领域展开 · 真赝相爱」—— 必中术式设定为「邪去侮之梯子」！（按 [X] 开启弥虚葛笼）", 4.6f, 1f);
+                SetSubtitle("「领域展开 · 真赝相爱」—— 必中术式设定为「雅各布天梯」！（按 [X] 开启弥虚葛笼）", 4.6f, 1f);
                 Emit("yuta_domain_open", "真赝相爱", 0f, 0f, 0f, 0f, ARENA_RADIUS);
                 Emit("sfx", "jjk_domain", 0f, 1.5f, 0f, 0.96f, 0f);
                 flashWhite = Math.Max(flashWhite, 0.55f);
                 shake = Math.Max(shake, 0.85f);
             }
 
-            // Sure-hit Angel's Technique: 「邪去侮之梯子」 (Jacob's Ladder)
+            // Sure-hit Angel's Technique: 「雅各布天梯」 (Jacob's Ladder)
             if (yutaDomainOpen && yutaAlive && yutaDomainSuppressT <= 0f)
             {
                 if (jacobChargeT > 0f)
@@ -3802,7 +4248,7 @@ namespace WarGod.Core
                         jacobCd = JACOB_LADDER_CD;
                         if (hwbActive && hwbDurability > 0f)
                         {
-                            Emit("jacob_blocked", "弥虚葛笼完美抵御「邪去侮之梯子」！", sukunaX, sukunaY + 1.8f, sukunaZ, 0f, 0f);
+                            Emit("jacob_blocked", "弥虚葛笼完美抵御「雅各布天梯」！", sukunaX, sukunaY + 1.8f, sukunaZ, 0f, 0f);
                             Emit("sfx", "block", sukunaX, sukunaY + 1.5f, sukunaZ, 1.25f, 0f);
                         }
                         else
@@ -3813,10 +4259,10 @@ namespace WarGod.Core
                             yutaStunSukunaT = Math.Max(yutaStunSukunaT, 1.2f);
                             flashWhite = Math.Max(flashWhite, 0.85f);
                             shake = Math.Max(shake, 1.55f);
-                            SetSubtitle("「邪去侮之梯子」命中！-30%生命上限，咒力出力骤降！", 2.8f, 0f);
-                            Emit("jacob_ladder_hit", "邪去侮之梯子！-" + (int)jDmg, sukunaX, sukunaY + 1.8f, sukunaZ, jDmg, 0f);
+                            SetSubtitle("「雅各布天梯」命中！-30%生命上限，咒力出力骤降！", 2.8f, 0f);
+                            Emit("jacob_ladder_hit", "雅各布天梯！-" + (int)jDmg, sukunaX, sukunaY + 1.8f, sukunaZ, jDmg, 0f);
                             Emit("sfx", "explode", sukunaX, sukunaY + 1.5f, sukunaZ, 0.96f, 0f);
-                            DamageSukunaFromR4(jDmg, "邪去侮之梯子", false, false, 0f, true);
+                            DamageSukunaFromR4(jDmg, "雅各布天梯", false, false, 0f, true);
                             if (phase != ShinjukuPhase.YutaYujiBattle) return;
                         }
                     }
@@ -3827,8 +4273,8 @@ namespace WarGod.Core
                     if (jacobCd <= 0f)
                     {
                         jacobChargeT = JACOB_LADDER_CHARGE;
-                        SetSubtitle("警告！「邪去侮之梯子」必中蓄力中！立即按 [X] 开启「弥虚葛笼」！", 3.2f, 0f);
-                        Emit("jacob_ladder_charge", "邪去侮之梯子蓄力", sukunaX, sukunaY + 0.5f, sukunaZ, JACOB_LADDER_CHARGE, 0f);
+                        SetSubtitle("警告！「雅各布天梯」必中蓄力中！立即按 [X] 开启「弥虚葛笼」！", 3.2f, 0f);
+                        Emit("jacob_ladder_charge", "雅各布天梯蓄力", sukunaX, sukunaY + 0.5f, sukunaZ, JACOB_LADDER_CHARGE, 0f);
                         Emit("sfx", "jjk_domain", sukunaX, sukunaY + 2f, sukunaZ, 1.28f, 0f);
                     }
                 }
@@ -4195,7 +4641,7 @@ namespace WarGod.Core
             sukunaHp = Math.Max(0f, sukunaHp - amount);
             sukunaHitFlashT = 0.18f;
             flashRed = Math.Max(flashRed, 0.42f);
-            shake = Math.Max(shake, source == "邪去侮之梯子" ? 1.55f : 0.48f);
+            shake = Math.Max(shake, source == "雅各布天梯" ? 1.55f : 0.48f);
             Emit("sukuna_dmg", source, sukunaX, sukunaY + 2.0f, sukunaZ, amount, 0f);
             Emit("sfx", "hurt", sukunaX, sukunaY, sukunaZ, 0.95f, 0f);
             if (sukunaHp <= 0f)
@@ -4209,7 +4655,7 @@ namespace WarGod.Core
         public void DamageMaki(float amount, string source)
         {
             if (phase != ShinjukuPhase.MakiBattle || !makiAlive || amount <= 0f) return;
-            if (RollBlackFlash()) ApplySukunaBlackFlashBonus(ref amount, ref source, makiX, makiY, makiZ);
+            if (CanTriggerSukunaBlackFlash(source)) ApplySukunaBlackFlashBonus(ref amount, ref source, makiX, makiY, makiZ);
             makiHp = Math.Max(0f, makiHp - amount);
             makiHitFlashT = 0.14f;
             Emit("maki_dmg", source, makiX, makiY + 2.1f, makiZ, amount, 0f);
@@ -4350,7 +4796,7 @@ namespace WarGod.Core
             }
 
             if (kusaDomainBrokenT > 0f) amount *= KUSAKABE_BROKEN_VULN;
-            if (RollBlackFlash()) ApplySukunaBlackFlashBonus(ref amount, ref source, kusaX, kusaY, kusaZ);
+            if (CanTriggerSukunaBlackFlash(source)) ApplySukunaBlackFlashBonus(ref amount, ref source, kusaX, kusaY, kusaZ);
 
             kusaHp = Math.Max(0f, kusaHp - amount);
             kusaHitFlashT = 0.14f;
@@ -4522,7 +4968,7 @@ namespace WarGod.Core
         {
             if (phase != ShinjukuPhase.MiguelLarueBattle || !miguelAlive || amount <= 0f) return;
             if (miguelStunT > 0f) amount *= 1.30f;
-            if (RollBlackFlash()) ApplySukunaBlackFlashBonus(ref amount, ref source, miguelX, miguelY, miguelZ);
+            if (CanTriggerSukunaBlackFlash(source)) ApplySukunaBlackFlashBonus(ref amount, ref source, miguelX, miguelY, miguelZ);
             miguelHp = Math.Max(0f, miguelHp - amount);
             miguelHitFlashT = 0.14f;
             Emit("miguel_dmg", source, miguelX, miguelY + 2.1f, miguelZ, amount, 0f);
@@ -4532,7 +4978,7 @@ namespace WarGod.Core
         public void DamageLarue(float amount, string source)
         {
             if (phase != ShinjukuPhase.MiguelLarueBattle || !larueAlive || amount <= 0f) return;
-            if (RollBlackFlash()) ApplySukunaBlackFlashBonus(ref amount, ref source, larueX, larueY, larueZ);
+            if (CanTriggerSukunaBlackFlash(source)) ApplySukunaBlackFlashBonus(ref amount, ref source, larueX, larueY, larueZ);
             larueHp = Math.Max(0f, larueHp - amount);
             larueHitFlashT = 0.14f;
             Emit("larue_dmg", source, larueX, larueY + 2.1f, larueZ, amount, 0f);
@@ -4721,7 +5167,7 @@ namespace WarGod.Core
         public void DamageChoso(float amount, string source)
         {
             if (phase != ShinjukuPhase.AwakenedYujiBattle || !chosoAlive || amount <= 0f) return;
-            if (RollBlackFlash()) ApplySukunaBlackFlashBonus(ref amount, ref source, chosoX, chosoY, chosoZ);
+            if (CanTriggerSukunaBlackFlash(source)) ApplySukunaBlackFlashBonus(ref amount, ref source, chosoX, chosoY, chosoZ);
             chosoHp = Math.Max(0f, chosoHp - amount);
             chosoHitFlashT = 0.14f;
             Emit("choso_dmg", source, chosoX, chosoY + 2.1f, chosoZ, amount, 0f);
@@ -4954,7 +5400,7 @@ namespace WarGod.Core
             if (yujoBurnoutT > 0f) amount *= 1.30f;
             else if (yujoClumsyT > 0f) amount *= 1.25f;
 
-            if (RollBlackFlash()) ApplySukunaBlackFlashBonus(ref amount, ref source, yujoX, 0f, yujoZ);
+            if (CanTriggerSukunaBlackFlash(source)) ApplySukunaBlackFlashBonus(ref amount, ref source, yujoX, 0f, yujoZ);
             yujoHp = Math.Max(0f, yujoHp - amount);
             yujoHitFlashT = 0.14f;
             Emit("yujo_dmg", source, yujoX, 2.2f, yujoZ, amount, 0f);
@@ -5100,9 +5546,568 @@ namespace WarGod.Core
             }
             if (yujoCollapseT >= 5.5f)
             {
+                BeginRound11FromR10();
+            }
+        }
+
+        // ===================================================================
+        // ROUND 11: Hana Kurusu / Angel & Yuji & Todo (Ch. 263-264)
+        // ===================================================================
+        private void UpdateAngelIntro(float dt)
+        {
+            angelHoverPhase += dt * 2.2f;
+            angelY = ANGEL_HOVER_Y + (float)Math.Sin(angelHoverPhase) * 0.25f;
+            angelYaw = (float)Math.Atan2(sukunaX - angelX, sukunaZ - angelZ);
+            if (phaseT >= 3.2f)
+            {
+                phase = ShinjukuPhase.AngelBattle;
+                phaseT = 0f;
+                SetSubtitle("雅各布天梯下按 [Shift] 或 [右键] 踏碎石逆光攀梯击落天使！", 3.6f, 0f);
+                Emit("angel_battle_start", "第 11 战 · 来栖华（天使）", angelX, angelY, angelZ, 0f, 0f);
+            }
+        }
+
+        public void DamageAngel(float amount, string source)
+        {
+            if (phase != ShinjukuPhase.AngelBattle || !angelAlive || amount <= 0f) return;
+            if (angelGroundedT > 0f) amount *= 1.35f;
+            else if (source == "解") amount *= 0.55f;
+
+            if (CanTriggerSukunaBlackFlash(source)) ApplySukunaBlackFlashBonus(ref amount, ref source, angelX, angelY, angelZ);
+            angelHp = Math.Max(0f, angelHp - amount);
+            angelHitFlashT = 0.14f;
+            Emit("angel_dmg", source, angelX, angelY + 1.8f, angelZ, amount, 0f);
+            if (angelHp <= ANGEL_MAX_HP * ANGEL_FINISHER_HP_PCT)
+            {
+                angelHp = ANGEL_MAX_HP * ANGEL_FINISHER_HP_PCT;
+                TriggerAngelClimbFinisher();
+            }
+        }
+
+        public void TriggerAngelClimbStrike()
+        {
+            if (phase != ShinjukuPhase.AngelBattle || !angelAlive) return;
+            angelLadderActiveT = 0f;
+            angelLadderWarnT = 0f;
+            angelLadderCd = ANGEL_LADDER_CD;
+            angelGroundedT = ANGEL_GROUNDED_DUR;
+            angelY = 0f;
+            angelClimbDashT = 0.55f;
+            angelClimbStartX = sukunaX;
+            angelClimbStartZ = sukunaZ;
+            float dx = angelX - sukunaX, dz = angelZ - sukunaZ;
+            float d = GameMath.Hypot(dx, dz);
+            float nx = d > 0.1f ? dx / d : 0f, nz = d > 0.1f ? dz / d : -1f;
+            sukunaX = angelX - nx * 2.1f;
+            sukunaZ = angelZ - nz * 2.1f;
+            ClampToArena(ref sukunaX, ref sukunaZ, 0.8f);
+            sukunaYaw = (float)Math.Atan2(angelX - sukunaX, angelZ - sukunaZ);
+            sukunaInvulnT = 0.65f;
+            cdDash = 0.65f;
+            flashWhite = 0.72f;
+            shake = 1.25f;
+            SetSubtitle("逆光攀梯！！宿傩踏碎石冲天击落来栖华！（破防 4.5s · 易伤 +35%）", 2.8f, 4f);
+            Emit("angel_climb_strike", "逆光攀梯！击落天使！", angelX, 3.0f, angelZ, ANGEL_CLIMB_BURST_DMG, 0f);
+            Emit("sfx", "jjk_black_flash", angelX, 2.5f, angelZ, 1.05f, 0f);
+            DamageAngel(ANGEL_CLIMB_BURST_DMG, "逆光攀梯");
+        }
+
+        private void TriggerAngelClimbFinisher()
+        {
+            angelLadderActiveT = 0f;
+            angelLadderWarnT = 0f;
+            orbs.Clear();
+            slashes.Clear();
+            if (shrineActive) { shrineActive = false; Emit("shrine_close", "", 0f, 0f, 0f, 0f, 0f); }
+            phase = ShinjukuPhase.AngelClimbFinisher;
+            phaseT = 0f;
+            r11FinisherT = 0f;
+            r11FinisherStage = 0;
+            flashWhite = 0.85f;
+            flashRed = 0.75f;
+            shake = 1.60f;
+            SetSubtitle("黑闪！！东堂挺身挡下致命一击，来栖华重创退场！", 2.4f, 4f);
+            Emit("angel_finisher_bf", "黑闪 · 反转术式回路复苏！", angelX, 2.0f, angelZ, 0f, 0f);
+            Emit("sfx", "jjk_black_flash", angelX, 1.8f, angelZ, 1.0f, 0f);
+        }
+
+        private void UpdateAngelClimbFinisher(float dt)
+        {
+            r11FinisherT += dt;
+            if (r11FinisherStage == 0 && r11FinisherT >= 2.2f)
+            {
+                r11FinisherStage = 1;
+                r11SukunaWoundedArms = false;
+                sukunaMaxHp = SUKUNA_MAX_HP * 2.0f;
+                sukunaHp = sukunaMaxHp;
+                sukunaHpLag = sukunaMaxHp;
+                sukunaCe = SUKUNA_MAX_CE;
+                sukunaCeLag = SUKUNA_MAX_CE;
+                sukunaOutput = 1.0f;
+                angelAlive = false;
+                todoAlive = false;
+                flashWhite = 0.75f;
+                shake = 1.15f;
+                SetSubtitle("两面宿傩四臂完整复原！反转术式全开 · 生命与咒力回满！！", 2.2f, 4f);
+                Emit("sukuna_four_arms_restore", "四臂完全复原！", sukunaX, 1.6f, sukunaZ, 0f, 0f);
+                Emit("sfx", "formup", sukunaX, 1.5f, sukunaZ, 1.1f, 0f);
+            }
+            if (r11FinisherT >= 4.4f)
+            {
+                BeginRound12YujiDomain(false);
+            }
+        }
+
+        private void UpdateAngelBattle(float dt)
+        {
+            angelHoverPhase += dt * 2.0f;
+            if (angelAlive)
+            {
+                if (angelGroundedT > 0f)
+                {
+                    angelGroundedT = Math.Max(0f, angelGroundedT - dt);
+                    angelY = 0f;
+                    if (angelGroundedT <= 0f)
+                    {
+                        angelY = ANGEL_HOVER_Y;
+                        Emit("feedback", "来栖华重振双翼，再次升空！", angelX, 3.0f, angelZ, 0f, 0f);
+                    }
+                }
+                else
+                {
+                    // Gentle airborne orbit around the arena center
+                    float ang = angelHoverPhase * 0.42f;
+                    float tx = (float)Math.Cos(ang) * 12.5f;
+                    float tz = (float)Math.Sin(ang) * 12.5f;
+                    angelX += (tx - angelX) * Math.Min(1f, dt * 1.4f);
+                    angelZ += (tz - angelZ) * Math.Min(1f, dt * 1.4f);
+                    angelY = ANGEL_HOVER_Y + (float)Math.Sin(angelHoverPhase) * 0.35f;
+                }
+                angelYaw = (float)Math.Atan2(sukunaX - angelX, sukunaZ - angelZ);
+
+                // Jacob's Ladder cycle
+                if (angelLadderWarnT > 0f)
+                {
+                    angelLadderWarnT -= dt;
+                    if (angelLadderWarnT <= 0f)
+                    {
+                        angelLadderWarnT = 0f;
+                        angelLadderActiveT = ANGEL_LADDER_DUR;
+                        angelLadderTickAcc = 0f;
+                        flashWhite = 0.45f;
+                        shake = 0.90f;
+                        Emit("angel_ladder_fire", "雅各布天梯降临！", angelLadderX, 0.2f, angelLadderZ, ANGEL_LADDER_DUR, ANGEL_LADDER_RADIUS);
+                        Emit("sfx", "jjk_domain", angelLadderX, 1.0f, angelLadderZ, 1.15f, 0f);
+                    }
+                }
+                else if (angelLadderActiveT > 0f)
+                {
+                    angelLadderActiveT -= dt;
+                    angelLadderTickAcc += dt;
+                    if (angelLadderTickAcc >= 0.50f)
+                    {
+                        angelLadderTickAcc -= 0.50f;
+                        if (GameMath.Hypot(sukunaX - angelLadderX, sukunaZ - angelLadderZ) <= ANGEL_LADDER_RADIUS)
+                        {
+                            sukunaCe = Math.Max(0f, sukunaCe - 40f);
+                            sukunaOutput = Math.Max(0.55f, sukunaOutput - 0.03f);
+                            outputRecoverDelayT = 2.0f;
+                            DamageSukunaFromFinale(45f, "雅各布天梯");
+                        }
+                    }
+                    if (angelLadderActiveT <= 0f)
+                        angelLadderCd = ANGEL_LADDER_CD;
+                }
+                else if (angelGroundedT <= 0f)
+                {
+                    angelLadderCd -= dt;
+                    if (angelLadderCd <= 0f)
+                    {
+                        angelLadderWarnT = ANGEL_LADDER_WARN;
+                        angelLadderX = sukunaX;
+                        angelLadderZ = sukunaZ;
+                        SetSubtitle("警告！「雅各布天梯」蓄力！留在光柱内按 [Shift/右键] 逆光攀梯反杀！", 2.8f, 0f);
+                        Emit("angel_ladder_warn", "雅各布天梯预警", angelLadderX, 0.1f, angelLadderZ, ANGEL_LADDER_WARN, ANGEL_LADDER_RADIUS);
+                    }
+                }
+            }
+
+            // Yuji ground soul-boundary pressure
+            if (yujiAlive)
+            {
+                float dx = sukunaX - yujiX, dz = sukunaZ - yujiZ;
+                float dist = GameMath.Hypot(dx, dz);
+                if (dist > 0.05f) yujiYaw = (float)Math.Atan2(dx, dz);
+                if (dist > 2.4f)
+                {
+                    float spd = 8.4f;
+                    yujiX += (dx / dist) * spd * dt;
+                    yujiZ += (dz / dist) * spd * dt;
+                    ClampToArena(ref yujiX, ref yujiZ, 0.9f);
+                }
+                yujiAtkCd -= dt;
+                if (dist <= 3.1f && yujiAtkCd <= 0f)
+                {
+                    yujiAtkCd = 1.65f;
+                    yujiAnimT = 0.35f;
+                    sukunaOutput = Math.Max(0.55f, sukunaOutput - 0.05f);
+                    outputRecoverDelayT = 2.5f;
+                    DamageSukunaFromFinale(52f, "虎杖·灵魂解");
+                }
+                SeparateBodies(ref sukunaX, ref sukunaZ, ref yujiX, ref yujiZ, 1.55f);
+            }
+
+            // Todo restrained Boogie Woogie support (~4.8s cd)
+            if (todoAlive)
+            {
+                float dx = sukunaX - todoX, dz = sukunaZ - todoZ;
+                float dist = GameMath.Hypot(dx, dz);
+                if (dist > 0.05f) todoYaw = (float)Math.Atan2(dx, dz);
+                if (dist > 4.2f)
+                {
+                    float spd = 7.4f;
+                    todoX += (dx / dist) * spd * dt;
+                    todoZ += (dz / dist) * spd * dt;
+                    ClampToArena(ref todoX, ref todoZ, 0.9f);
+                }
+                _r11TodoSwapCd -= dt;
+                if (_r11TodoSwapCd <= 0f && yujiAlive)
+                {
+                    _r11TodoSwapCd = 4.8f;
+                    float tx = yujiX, tz = yujiZ;
+                    yujiX = todoX; yujiZ = todoZ;
+                    todoX = tx; todoZ = tz;
+                    Emit("todo_swap", "不义游戏·掩护换位", yujiX, 1.4f, yujiZ, 0f, 0f);
+                    Emit("sfx", "dash", todoX, 1.3f, todoZ, 1.3f, 0f);
+                }
+                todoAtkCd -= dt;
+                if (dist <= 3.2f && todoAtkCd <= 0f)
+                {
+                    todoAtkCd = 2.2f;
+                    todoAnimT = 0.35f;
+                    DamageSukunaFromFinale(40f, "东堂·重击");
+                }
+                SeparateBodies(ref sukunaX, ref sukunaZ, ref todoX, ref todoZ, 1.65f);
+            }
+        }
+
+        // ===================================================================
+        // ROUND 12: Yuji Domain "神秘农家乐" + Megumi + Nobara Resonance + Dual Ending
+        // ===================================================================
+        private void UpdateYujiDomainIntro(float dt, ShinjukuInput input)
+        {
+            if (phaseT >= 0.35f && (input.skipCutscene || input.worldSlash))
+            {
+                EnterYujiDomainBattleNow();
+                return;
+            }
+            if (r12IntroStage == 0 && phaseT >= 2.2f)
+            {
+                r12IntroStage = 1;
+                SetSubtitle("虎杖悠仁：「这里是我从小长大的故乡……陪我走一段路吧，宿傩。」", 2.8f, 1f);
+            }
+            else if (r12IntroStage == 1 && phaseT >= 5.0f)
+            {
+                r12IntroStage = 2;
+                SetSubtitle("虎杖悠仁：「我可以杀了你。放过伏黑，回到我体内吧，宿傩。」", 3.0f, 1f);
+            }
+            else if (r12IntroStage == 2 && phaseT >= 8.0f)
+            {
+                r12IntroStage = 3;
+                SetSubtitle("两面宿傩：「少看扁我了，臭小鬼！！我绝对要把你珍视的一切碾得粉碎！！」", 3.2f, 4f);
+            }
+            if (phaseT >= 11.2f)
+            {
+                EnterYujiDomainBattleNow();
+            }
+        }
+
+        private void EnterYujiDomainBattleNow()
+        {
+            phase = ShinjukuPhase.YujiDomainBattle;
+            phaseT = 0f;
+            r12SureHitAcc = 0f;
+            SetSubtitle("「神秘农家乐」必中生效中！按 [X] 维持四手「弥虚葛笼」抵御灵魂剪裁！", 3.6f, 1f);
+            Emit("yuji_domain_battle_start", "第 12 战 · 神秘农家乐", 0f, 1.5f, 0f, 0f, 0f);
+        }
+
+        private void TriggerNobaraResonanceCutscene()
+        {
+            r12ResonanceUsed = true;
+            hwbActive = false; hwbT = 0f;
+            r12ShadowWarnT = 0f;
+            megumiTrapT = 0f;
+            r12FinalBfTeleT = 0f;
+            orbs.Clear(); slashes.Clear();
+            if (shrineActive) { shrineActive = false; Emit("shrine_close", "", 0f, 0f, 0f, 0f, 0f); }
+            phase = ShinjukuPhase.NobaraResonanceCutscene;
+            phaseT = 0f;
+            r12ResonanceT = 0f;
+            r12ResonanceStage = 0;
+            flashRed = 0.55f;
+            shake = 0.90f;
+            SetSubtitle("两面宿傩：「术式恢复了！臭小鬼——领域展开 · 伏魔御厨……」", 1.2f, 4f);
+            Emit("nobara_pre_shrine", "宿傩强行重启大脑！", sukunaX, 1.8f, sukunaZ, 0f, 0f);
+            Emit("sfx", "jjk_domain", sukunaX, 1.6f, sukunaZ, 1.2f, 0f);
+        }
+
+        private void UpdateNobaraResonanceCutscene(float dt)
+        {
+            r12ResonanceT += dt;
+            if (r12ResonanceStage == 0 && r12ResonanceT >= 0.95f)
+            {
+                r12ResonanceStage = 1;
+                flashWhite = 0.65f;
+                shake = 1.0f;
+                SetSubtitle("钉崎野蔷薇：「喂——！臭混蛋！！刍灵咒法 · 共 鸣！！」", 2.0f, 0f);
+                Emit("nobara_cutscene_start", "钉崎野蔷薇 · 共鸣！", 0f, 1.5f, 0f, 0f, 0f);
+                Emit("sfx", "heavyhit", 0f, 1.5f, 0f, 1.15f, 0f);
+            }
+            else if (r12ResonanceStage == 1 && r12ResonanceT >= 2.75f)
+            {
+                r12ResonanceStage = 2;
+                r12HwbShattered = true;
+                hwbActive = false; hwbT = 0f;
+                sukunaHp = Math.Max(250f, Math.Min(sukunaHp, sukunaMaxHp * 0.28f));
+                sukunaHitFlashT = 0.45f;
+                flashRed = 0.92f;
+                flashWhite = 0.85f;
+                shake = 1.85f;
+                SetSubtitle("巨钉贯穿宿傩灵魂！御厨子中断 · 弥虚葛笼粉碎 — 最终背水死斗！！", 2.8f, 4f);
+                Emit("nobara_resonance_impact", "共鸣贯穿！！", sukunaX, 1.6f, sukunaZ, 0f, 0f);
+                Emit("sfx", "jjk_black_flash", sukunaX, 1.6f, sukunaZ, 1.1f, 0f);
+            }
+            if (r12ResonanceT >= 3.60f)
+            {
+                phase = ShinjukuPhase.FinaleLastStand;
+                phaseT = 0f;
+                r12SureHitAcc = 0f;
+                r12FinalBfCd = 2.0f;
+                Emit("finale_last_stand", "最终背水死斗！", 0f, 1.5f, 0f, 0f, 0f);
+            }
+        }
+
+        private void TriggerCanonEndingOutro()
+        {
+            if (phase == ShinjukuPhase.CanonEndingOutro) return;
+            finaleEndingKind = 1;
+            r12EndingT = 0f;
+            r12EndingStage = 0;
+            r12FinalBfTeleT = 0f;
+            orbs.Clear(); slashes.Clear();
+            if (shrineActive) { shrineActive = false; Emit("shrine_close", "", 0f, 0f, 0f, 0f, 0f); }
+            phase = ShinjukuPhase.CanonEndingOutro;
+            phaseT = 0f;
+            flashWhite = 0.90f;
+            flashRed = 0.80f;
+            shake = 1.80f;
+            SetSubtitle("虎杖悠仁：「——结束了吧，宿傩。我们走吧，伏黑。」", 3.2f, 1f);
+            Emit("canon_ending_blobkuna", "原著真结局 · 黑泥宿傩", sukunaX, 1.0f, sukunaZ, 0f, 0f);
+            Emit("sfx", "jjk_black_flash", sukunaX, 1.5f, sukunaZ, 0.95f, 0f);
+        }
+
+        private void UpdateCanonEndingOutro(float dt)
+        {
+            r12EndingT += dt;
+            if (r12EndingStage == 0 && r12EndingT >= 3.0f)
+            {
+                r12EndingStage = 1;
+                SetSubtitle("两面宿傩：「……休想同情我，臭小鬼！我可是……诅咒啊……！！」", 3.2f, 4f);
+            }
+            if (r12EndingT >= 6.2f)
+            {
                 phase = ShinjukuPhase.Victory;
                 phaseT = 0f;
-                Emit("victory", "十连战制霸 · 宿傩胜！", yujoX, 0f, yujoZ, 0f, 0f);
+                Emit("victory", "原著真结局 · 诅咒之王的落幕", sukunaX, 0f, sukunaZ, 1f, 0f);
+            }
+        }
+
+        private void TriggerIfEndingOutro()
+        {
+            if (phase == ShinjukuPhase.IfEndingOutro) return;
+            finaleEndingKind = 2;
+            r12EndingT = 0f;
+            r12EndingStage = 0;
+            r12FinalBfTeleT = 0f;
+            orbs.Clear(); slashes.Clear();
+            if (shrineActive) { shrineActive = false; Emit("shrine_close", "", 0f, 0f, 0f, 0f, 0f); }
+            phase = ShinjukuPhase.IfEndingOutro;
+            phaseT = 0f;
+            flashRed = 0.95f;
+            flashWhite = 0.85f;
+            shake = 1.85f;
+            SetSubtitle("两面宿傩：「『神秘农家乐』？呵——连同你的妄想，一并碾碎吧！！」", 3.2f, 4f);
+            Emit("if_ending_reign", "IF隐藏结局 · 天上天下唯我独尊", sukunaX, 1.6f, sukunaZ, 0f, 0f);
+            Emit("sfx", "jjk_world_slash", sukunaX, 1.5f, sukunaZ, 1.0f, 0f);
+        }
+
+        private void UpdateIfEndingOutro(float dt)
+        {
+            r12EndingT += dt;
+            if (r12EndingT >= 4.5f)
+            {
+                phase = ShinjukuPhase.Victory;
+                phaseT = 0f;
+                Emit("victory", "IF 隐藏结局 · 天上天下唯我独尊", sukunaX, 0f, sukunaZ, 2f, 0f);
+            }
+        }
+
+        public void DamageSukunaFromFinale(float amount, string source)
+        {
+            if ((phase != ShinjukuPhase.AngelBattle && phase != ShinjukuPhase.YujiDomainBattle && phase != ShinjukuPhase.FinaleLastStand) || amount <= 0f) return;
+            if (sukunaInvulnT > 0f) return;
+            if (hwbActive && phase == ShinjukuPhase.YujiDomainBattle)
+            {
+                hwbDurability = Math.Max(0f, hwbDurability - 16f);
+                if (hwbDurability <= 0f)
+                {
+                    hwbActive = false; hwbT = 0f;
+                    Emit("feedback", "「弥虚葛笼」被虎杖强攻震碎！", sukunaX, 1.6f, sukunaZ, 0f, 0f);
+                }
+            }
+            sukunaHp = Math.Max(0f, sukunaHp - amount);
+            sukunaHitFlashT = 0.18f;
+            flashRed = Math.Max(flashRed, 0.42f);
+            shake = Math.Max(shake, 0.50f);
+            Emit("sukuna_dmg", source, sukunaX, sukunaY + 2.0f, sukunaZ, amount, 0f);
+            Emit("sfx", "hurt", sukunaX, sukunaY, sukunaZ, 0.95f, 0f);
+            if (sukunaHp <= 0f)
+            {
+                if (phase == ShinjukuPhase.FinaleLastStand)
+                {
+                    TriggerCanonEndingOutro();
+                }
+                else
+                {
+                    phase = ShinjukuPhase.Defeat;
+                    phaseT = 0f;
+                    Emit("defeat", phase == ShinjukuPhase.AngelBattle ? "宿傩败于雅各布天梯与虎杖东堂联手……" : "宿傩败于「神秘农家乐」……", sukunaX, sukunaY, sukunaZ, 0f, 0f);
+                }
+            }
+        }
+
+        private void UpdateYujiDomainBattle(float dt)
+        {
+            bool lastStand = phase == ShinjukuPhase.FinaleLastStand;
+
+            // Domain sure-hit: 「神秘农家乐 · 灵魂境界·解」
+            r12SureHitAcc += dt;
+            float interval = lastStand ? 4.0f : R12_SUREHIT_INTERVAL;
+            if (r12SureHitAcc >= interval)
+            {
+                r12SureHitAcc -= interval;
+                if (hwbActive && !lastStand)
+                {
+                    hwbDurability = Math.Max(0f, hwbDurability - 18f);
+                    Emit("feedback", "四手「弥虚葛笼」抵御了神秘农家乐必中！", sukunaX, 1.7f, sukunaZ, 0f, 0f);
+                    if (hwbDurability <= 0f)
+                    {
+                        hwbActive = false; hwbT = 0f;
+                        Emit("feedback", "「弥虚葛笼」耐久耗尽！", sukunaX, 1.7f, sukunaZ, 0f, 0f);
+                    }
+                }
+                else
+                {
+                    float sDmg = lastStand ? 30f : R12_SUREHIT_DMG;
+                    if (!lastStand)
+                    {
+                        sukunaCe = Math.Max(0f, sukunaCe - 60f);
+                        sukunaOutput = Math.Max(0.55f, sukunaOutput - 0.06f);
+                        outputRecoverDelayT = 2.5f;
+                    }
+                    Emit("r12_surehit", "神秘农家乐·灵魂解", sukunaX, 1.6f, sukunaZ, sDmg, 0f);
+                    DamageSukunaFromFinale(sDmg, "神秘农家乐·灵魂解");
+                }
+            }
+
+            // Megumi Ten Shadows Puddle (active after Yuji <= 65% HP in YujiDomainBattle)
+            if (r12MegumiAwakened && !lastStand)
+            {
+                if (r12ShadowWarnT > 0f)
+                {
+                    r12ShadowWarnT -= dt;
+                    if (r12ShadowWarnT <= 0f)
+                    {
+                        r12ShadowWarnT = 0f;
+                        if (GameMath.Hypot(sukunaX - r12ShadowX, sukunaZ - r12ShadowZ) <= R12_SHADOW_PUDDLE_RADIUS)
+                        {
+                            megumiTrapT = R12_SHADOW_TRAP_DUR;
+                            Emit("megumi_trapped", "十影影潭陷足 1.6s！", sukunaX, 0.4f, sukunaZ, R12_SHADOW_TRAP_DUR, 0f);
+                            Emit("sfx", "hurt", sukunaX, 0.8f, sukunaZ, 0.72f, 0f);
+                        }
+                        r12ShadowCd = R12_SHADOW_PUDDLE_CD;
+                    }
+                }
+                else
+                {
+                    r12ShadowCd -= dt;
+                    if (r12ShadowCd <= 0f)
+                    {
+                        r12ShadowWarnT = R12_SHADOW_PUDDLE_WARN;
+                        r12ShadowX = sukunaX;
+                        r12ShadowZ = sukunaZ;
+                        Emit("megumi_puddle_warn", "伏黑影潭！快 [Shift] 闪开！", r12ShadowX, 0.08f, r12ShadowZ, R12_SHADOW_PUDDLE_WARN, R12_SHADOW_PUDDLE_RADIUS);
+                    }
+                }
+            }
+
+            // Yuji AI (with FinaleLastStand final Black Flash rush!)
+            if (yujiAlive)
+            {
+                float dx = sukunaX - yujiX, dz = sukunaZ - yujiZ;
+                float dist = GameMath.Hypot(dx, dz);
+                if (dist > 0.05f) yujiYaw = (float)Math.Atan2(dx, dz);
+
+                if (lastStand)
+                {
+                    if (r12FinalBfTeleT > 0f)
+                    {
+                        r12FinalBfTeleT -= dt;
+                        if (r12FinalBfTeleT <= 0f)
+                        {
+                            r12FinalBfTeleT = 0f;
+                            yujiX = r12FinalBfTargetX;
+                            yujiZ = r12FinalBfTargetZ;
+                            ClampToArena(ref yujiX, ref yujiZ, 0.9f);
+                            yujiAnimT = 0.45f;
+                            if (GameMath.Hypot(sukunaX - yujiX, sukunaZ - yujiZ) <= 3.6f)
+                            {
+                                flashRed = 0.85f;
+                                shake = 1.45f;
+                                Emit("black_flash", "虎杖·终极黑闪！", sukunaX, 1.5f, sukunaZ, R12_YUJI_FINAL_BF_DMG, 0f);
+                                Emit("sfx", "jjk_black_flash", sukunaX, 1.5f, sukunaZ, 1.0f, 0f);
+                                DamageSukunaFromFinale(R12_YUJI_FINAL_BF_DMG, "虎杖·终极黑闪");
+                            }
+                            r12FinalBfCd = R12_YUJI_FINAL_BF_CD;
+                        }
+                        return;
+                    }
+                    r12FinalBfCd -= dt;
+                    if (r12FinalBfCd <= 0f)
+                    {
+                        r12FinalBfTeleT = R12_YUJI_FINAL_BF_TELE;
+                        float nx = dist > 0.1f ? dx / dist : 0f, nz = dist > 0.1f ? dz / dist : 1f;
+                        r12FinalBfTargetX = sukunaX - nx * 1.4f;
+                        r12FinalBfTargetZ = sukunaZ - nz * 1.4f;
+                        Emit("yuji_final_bf_warn", "终极黑闪来袭！快 [Shift] 闪避！", sukunaX, 1.6f, sukunaZ, R12_YUJI_FINAL_BF_TELE, 0f);
+                    }
+                }
+
+                if (dist > 2.2f)
+                {
+                    float spd = lastStand ? 9.8f : (megumiTrapT > 0f ? 10.6f : 8.8f);
+                    yujiX += (dx / dist) * spd * dt;
+                    yujiZ += (dz / dist) * spd * dt;
+                    ClampToArena(ref yujiX, ref yujiZ, 0.9f);
+                }
+                yujiAtkCd -= dt;
+                if (dist <= 3.1f && yujiAtkCd <= 0f)
+                {
+                    yujiAtkCd = lastStand ? 1.4f : 1.35f;
+                    yujiAnimT = 0.35f;
+                    DamageSukunaFromFinale(lastStand ? 75f : 64f, "虎杖·灵魂黑闪拳");
+                }
+                SeparateBodies(ref sukunaX, ref sukunaZ, ref yujiX, ref yujiZ, 1.55f);
             }
         }
 
@@ -5307,12 +6312,22 @@ namespace WarGod.Core
         // -------------------------------------------------------------------
         public void DamageTodo(float amount, string source)
         {
-            if (phase != ShinjukuPhase.TodoYujiBattle || !todoAlive || amount <= 0f) return;
+            if ((phase != ShinjukuPhase.TodoYujiBattle && phase != ShinjukuPhase.AngelBattle) || !todoAlive || amount <= 0f) return;
             if (sukunaAdaptedTodoT > 0f) amount *= 1.25f;
-            if (RollBlackFlash()) ApplySukunaBlackFlashBonus(ref amount, ref source, todoX, todoY, todoZ);
+            if (CanTriggerSukunaBlackFlash(source)) ApplySukunaBlackFlashBonus(ref amount, ref source, todoX, todoY, todoZ);
             todoHp = Math.Max(0f, todoHp - amount);
             todoHitFlashT = 0.14f;
             Emit("todo_dmg", source, todoX, todoY + 2.1f, todoZ, amount, 0f);
+            if (phase == ShinjukuPhase.AngelBattle)
+            {
+                if (todoHp <= 0f)
+                {
+                    todoAlive = false;
+                    r11LockTarget = angelAlive ? 0 : 1;
+                    Emit("feedback", "东堂葵重创退场！", todoX, 1.3f, todoZ, 0f, 0f);
+                }
+                return;
+            }
             if (todoHp <= 0f)
             {
                 todoAlive = false;
@@ -5613,7 +6628,7 @@ namespace WarGod.Core
         public void DamageKashimo(float amount, string source)
         {
             if (phase != ShinjukuPhase.KashimoBattle || amount <= 0f) return;
-            if (RollBlackFlash())
+            if (CanTriggerSukunaBlackFlash(source))
             {
                 amount *= 2.0f;
                 sukunaCe = sukunaMaxCe;
@@ -5857,7 +6872,7 @@ namespace WarGod.Core
                 return;
             }
 
-            if (RollBlackFlash())
+            if (CanTriggerSukunaBlackFlash(source))
             {
                 amount *= 2.0f;
                 sukunaCe = sukunaMaxCe;
@@ -6332,6 +7347,40 @@ namespace WarGod.Core
                         continue;
                     }
                 }
+                else if (phase == ShinjukuPhase.AngelBattle)
+                {
+                    if (angelAlive && GameMath.Hypot(sl.x - angelX, sl.z - angelZ) <= sl.r + 1.4f)
+                    {
+                        if (sl.type == "fuga_arrow") DetonateFuga(sl.x, sl.y, sl.z);
+                        else DamageAngel(sl.dmg, "解");
+                        slashes.RemoveAt(i);
+                        continue;
+                    }
+                    if (yujiAlive && GameMath.Hypot(sl.x - yujiX, sl.z - yujiZ) <= sl.r + 1.15f)
+                    {
+                        if (sl.type == "fuga_arrow") DetonateFuga(sl.x, sl.y, sl.z);
+                        else DamageYuji(sl.dmg, "解");
+                        slashes.RemoveAt(i);
+                        continue;
+                    }
+                    if (todoAlive && GameMath.Hypot(sl.x - todoX, sl.z - todoZ) <= sl.r + 1.15f)
+                    {
+                        if (sl.type == "fuga_arrow") DetonateFuga(sl.x, sl.y, sl.z);
+                        else DamageTodo(sl.dmg, "解");
+                        slashes.RemoveAt(i);
+                        continue;
+                    }
+                }
+                else if (phase == ShinjukuPhase.YujiDomainBattle || phase == ShinjukuPhase.FinaleLastStand)
+                {
+                    if (yujiAlive && GameMath.Hypot(sl.x - yujiX, sl.z - yujiZ) <= sl.r + 1.15f)
+                    {
+                        if (sl.type == "fuga_arrow") DetonateFuga(sl.x, sl.y, sl.z);
+                        else DamageYuji(sl.dmg, "解");
+                        slashes.RemoveAt(i);
+                        continue;
+                    }
+                }
                 else
                 {
                     float ex = ActiveEnemyX(), ez = ActiveEnemyZ();
@@ -6392,6 +7441,20 @@ namespace WarGod.Core
                     DamageYuji(FUGA_DMG * SukunaOutgoingMult(), "灶「开」");
                 if (todoAlive && GameMath.Hypot(todoX - x, todoZ - z) <= FUGA_RADIUS + 1.0f)
                     DamageTodo(FUGA_DMG * SukunaOutgoingMult(), "灶「开」");
+            }
+            else if (phase == ShinjukuPhase.AngelBattle)
+            {
+                if (angelAlive && GameMath.Hypot(angelX - x, angelZ - z) <= FUGA_RADIUS + 1.5f)
+                    DamageAngel(FUGA_DMG * SukunaOutgoingMult(), "灶「开」");
+                if (yujiAlive && GameMath.Hypot(yujiX - x, yujiZ - z) <= FUGA_RADIUS + 1.0f)
+                    DamageYuji(FUGA_DMG * SukunaOutgoingMult(), "灶「开」");
+                if (todoAlive && GameMath.Hypot(todoX - x, todoZ - z) <= FUGA_RADIUS + 1.0f)
+                    DamageTodo(FUGA_DMG * SukunaOutgoingMult(), "灶「开」");
+            }
+            else if (phase == ShinjukuPhase.YujiDomainBattle || phase == ShinjukuPhase.FinaleLastStand)
+            {
+                if (yujiAlive && GameMath.Hypot(yujiX - x, yujiZ - z) <= FUGA_RADIUS + 1.0f)
+                    DamageYuji(FUGA_DMG * SukunaOutgoingMult(), "灶「开」");
             }
             else if (GameMath.Hypot(ActiveEnemyX() - x, ActiveEnemyZ() - z) <= FUGA_RADIUS + 1.0f)
             {

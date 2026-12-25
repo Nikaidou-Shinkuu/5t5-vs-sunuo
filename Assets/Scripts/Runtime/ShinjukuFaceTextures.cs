@@ -43,7 +43,8 @@ namespace WarGod.Runtime
             bool makiBurn = false,
             bool chosoNoseBar = false,
             bool todoLeftScar = false,
-            bool kashimoMarks = false)
+            bool kashimoMarks = false,
+            bool leftEyepatch = false)
         {
             if (_cache.TryGetValue(key, out Texture2D cached) && cached != null) return cached;
 
@@ -253,6 +254,19 @@ namespace WarGod.Runtime
                         c = Blend(c, mouthColor, 1f - Smoothstep(mW * 0.55f, mW, Mathf.Abs(v - mCurve)));
                     }
 
+                    // Nobara Ch. 267 LEFT eye black eyepatch (Blender +X -> u_centered > 0!)
+                    if (leftEyepatch)
+                    {
+                        float epu = (u - 0.165f) / 0.125f;
+                        float epv = (v - eyeY) / 0.088f;
+                        float epd = Mathf.Sqrt(epu * epu + epv * epv);
+                        c = Blend(c, new Color(0.06f, 0.06f, 0.08f), 1f - Smoothstep(0.88f, 1.02f, epd));
+                        // Diagonal strap crossing forehead
+                        float strapD = Mathf.Abs((v - eyeY) + (u - 0.165f) * 0.85f);
+                        if (u > -0.08f)
+                            c = Blend(c, new Color(0.06f, 0.06f, 0.08f), (1f - Smoothstep(0.014f, 0.022f, strapD)) * 0.92f);
+                    }
+
                     px[y * sz + x] = c;
                 }
             }
@@ -340,5 +354,17 @@ namespace WarGod.Runtime
             new Color(0.78f, 0.28f, 0.58f), new Color(1.0f, 0.66f, 0.86f),
             new Color(0.12f, 0.08f, 0.10f), new Color(0.76f, 0.62f, 0.24f), new Color(0.46f, 0.20f, 0.26f),
             eyeY: 0.55f, browTilt: -0.05f, smile: true, stern: false);
+
+        public static Texture2D Angel() => BuildFace("angel",
+            new Color(0.97f, 0.88f, 0.83f), new Color(0.84f, 0.72f, 0.68f),
+            new Color(0.72f, 0.48f, 0.18f), new Color(1.0f, 0.84f, 0.44f),
+            new Color(0.22f, 0.14f, 0.10f), new Color(0.42f, 0.28f, 0.16f), new Color(0.56f, 0.28f, 0.28f),
+            eyeY: 0.55f, eyeRx: 0.092f, eyeRy: 0.056f, browTilt: -0.14f, smile: true, stern: false);
+
+        public static Texture2D Nobara() => BuildFace("nobara",
+            new Color(0.95f, 0.84f, 0.78f), new Color(0.80f, 0.66f, 0.60f),
+            new Color(0.58f, 0.26f, 0.12f), new Color(0.96f, 0.56f, 0.24f),
+            new Color(0.14f, 0.09f, 0.08f), new Color(0.42f, 0.20f, 0.10f), new Color(0.46f, 0.20f, 0.22f),
+            eyeY: 0.55f, eyeRx: 0.088f, eyeRy: 0.048f, browTilt: 0.26f, smile: true, stern: false, leftEyepatch: true);
     }
 }

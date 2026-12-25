@@ -53,7 +53,7 @@ public static class ShinjukuR10Test
         ShinjukuInput inp = new ShinjukuInput();
         inp.dismantle = true;
         e.Update(0.016f, inp, 0f);
-        Assert(e.sukunaCe >= 449f, "Dismantle still grants +50 CE even against Infinity");
+        Assert(e.sukunaCe >= 424f && e.sukunaCe <= 426f, "Dismantle grants +25 CE even against Infinity");
         e.DrainEvents();
         e.DamageYujo(200f, "解");
         e.DamageYujo(500f, "灶「开」");
@@ -73,7 +73,7 @@ public static class ShinjukuR10Test
         // 3. Basketball Domain Clash: [Q] opens clash, 1400 dmg shatters domain -> 5s burnout & 130% Dismantle!
         e.StartYujoPreview();
         e.yujoClashWarnT = 4.0f;
-        e.sukunaCe = 600f;
+        e.sukunaCe = 1000f;
         e.DrainEvents();
         inp = new ShinjukuInput();
         inp.domain = true;
@@ -129,11 +129,11 @@ public static class ShinjukuR10Test
         Assert(Math.Abs(hpAtBoom - e.sukunaMaxHp * 0.10f) < 1f, "2B Purple clamps Sukuna HP to >= 10% non-lethal");
         Assert(e.yujoBurnoutT >= 11.5f && !e.yujoDomainActive, "post-Purple domain shattered & 12s burnout");
 
-        // 6a. Win path 1: defeat Yujo <= 8% HP after Purple -> YujoCollapseOutro -> Victory
+        // 6a. Win path 1: defeat Yujo <= 8% HP after Purple -> YujoCollapseOutro -> Round 11 AngelIntro
         e.DamageYujo(e.yujoHp, "捌");
         Assert(e.phase == ShinjukuPhase.YujoCollapseOutro, "enters YujoCollapseOutro on HP defeat");
         for (int f = 0; f < 380; f++) e.Update(0.016f, new ShinjukuInput(), 0f);
-        Assert(e.phase == ShinjukuPhase.Victory, "reaches Victory after collapse outro");
+        Assert(e.phase == ShinjukuPhase.AngelIntro, "seamlessly advances to Round 11 AngelIntro after R10 collapse outro");
 
         // 6b. Win path 2: Copy timer expiry (120s) -> YujoCollapseOutro -> Victory
         e.StartYujoPreview();

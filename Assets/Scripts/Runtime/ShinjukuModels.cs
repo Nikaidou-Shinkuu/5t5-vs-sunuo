@@ -1673,7 +1673,7 @@ namespace WarGod.Runtime
         }
 
         // -------------------------------------------------------------------
-        // 21. Hollow Wicker Basket (弥虚葛笼) & Jacob's Ladder Beam (邪去侮之梯子)
+        // 21. Hollow Wicker Basket (弥虚葛笼) & Jacob's Ladder Beam (雅各布天梯)
         // -------------------------------------------------------------------
         public static GameObject CreateHwbSphere()
         {
@@ -2691,6 +2691,352 @@ namespace WarGod.Runtime
             outerM.SetColor("_EmissionColor", new Color(0.82f, 0.26f, 1.0f) * 2.8f);
             Sph(root.transform, "Core", Vector3.zero, Vector3.one * 2.2f, coreM, false);
             Sph(root.transform, "Halo", Vector3.zero, Vector3.one * 5.2f, outerM, false);
+            root.SetActive(false);
+            return root;
+        }
+
+        // -------------------------------------------------------------------
+        // 33. Finale Chapter (Rounds 11-12): Angel, Nobara, Ritual Chamber,
+        //     Blobkuna, Yuji Domain "神秘农家乐", Shadow Puddle, Nails & Stones
+        // -------------------------------------------------------------------
+        public static ShinjukuCharRig CreateAngel()
+        {
+            ShinjukuCharRig rig = new ShinjukuCharRig();
+            rig.root = new GameObject("HanaAngel");
+            Material robeM = ProceduralMaterials.Solid(0xe8e2d8, 0.90f, 0.02f, 0xdad0be, 0.03f);
+            Material sashM = ProceduralMaterials.Solid(0xdcb448, 0.44f, 0.62f, 0xe8c458, 0.16f);
+            Material wingM = ProceduralMaterials.Solid(0xf2efe8, 0.88f, 0.02f, 0xe8e0cc, 0.06f);
+            Material skinM = ProceduralMaterials.Solid(0xf0d6c8, 0.90f, 0f);
+            Material hairM = ProceduralMaterials.Solid(0xc4924c, 0.88f, 0.04f);
+            Material goldM = ProceduralMaterials.Solid(0xf0be3e, 0.30f, 0.84f, 0xf2c856, 0.25f);
+            Material shoeM = ProceduralMaterials.Solid(0xd4c3ac, 0.88f, 0.04f);
+            Material faceM = ProceduralMaterials.Textured("angel_face", ShinjukuFaceTextures.Angel(), 0xffffff, 0.92f, 0f, false, 0f);
+            rig.dynamicMats.Add(faceM);
+
+            rig.body = new GameObject("Body").transform; rig.body.SetParent(rig.root.transform, false);
+            rig.head = new GameObject("Head").transform; rig.head.SetParent(rig.body, false); rig.head.localPosition = new Vector3(0f, 1.56f, 0f);
+            rig.armL = new GameObject("ArmL").transform; rig.armL.SetParent(rig.body, false); rig.armL.localPosition = new Vector3(-0.20f, 1.38f, 0f);
+            rig.armR = new GameObject("ArmR").transform; rig.armR.SetParent(rig.body, false); rig.armR.localPosition = new Vector3(0.20f, 1.38f, 0f);
+            rig.legL = new GameObject("LegL").transform; rig.legL.SetParent(rig.body, false); rig.legL.localPosition = new Vector3(-0.11f, 0.86f, 0f);
+            rig.legR = new GameObject("LegR").transform; rig.legR.SetParent(rig.body, false); rig.legR.localPosition = new Vector3(0.11f, 0.86f, 0f);
+
+            ProceduralMeshes.AttachCharParts(rig.body, rig.head, rig.armL, rig.armR, rig.legL, rig.legR,
+                "jjk_char_angel", new Dictionary<string, Material> {
+                    { "robe", robeM }, { "sash", sashM }, { "wings", wingM },
+                    { "skin", skinM }, { "face", faceM }, { "hair", hairM },
+                    { "halo", goldM }, { "trumpet", goldM }, { "shoe", shoeM }
+                }, fallbackMat: robeM);
+
+            GameObject ring = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            Object.Destroy(ring.GetComponent<Collider>());
+            ring.transform.SetParent(rig.root.transform, false);
+            ring.transform.localPosition = new Vector3(0f, 0.08f, 0f);
+            ring.transform.localEulerAngles = new Vector3(90f, 0f, 0f);
+            ring.transform.localScale = Vector3.one * 3.8f;
+            Material rm = ProceduralMaterials.FromShader("Shaders/WarGodShockRing");
+            rm.SetColor("_Color", new Color(1.0f, 0.88f, 0.42f));
+            rm.SetColor("_InnerColor", Color.white);
+            ring.GetComponent<Renderer>().sharedMaterial = rm;
+            ring.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            rig.auraRing = ring.transform;
+            rig.dynamicMats.Add(rm);
+
+            GameObject sh = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            Object.Destroy(sh.GetComponent<Collider>());
+            sh.transform.SetParent(rig.root.transform, false);
+            sh.transform.localPosition = new Vector3(0f, 0.02f, 0f);
+            sh.transform.localEulerAngles = new Vector3(90f, 0f, 0f);
+            sh.transform.localScale = Vector3.one * 1.45f;
+            sh.GetComponent<Renderer>().sharedMaterial = ProceduralMaterials.GetBlobShadowMaterial();
+            sh.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+
+            rig.root.SetActive(false);
+            return rig;
+        }
+
+        public static ShinjukuCharRig CreateNobara()
+        {
+            ShinjukuCharRig rig = new ShinjukuCharRig();
+            rig.root = new GameObject("NobaraKugisaki");
+            Material uniformM = ProceduralMaterials.Solid(0x1b2236, 0.88f, 0.06f);
+            Material skirtM = ProceduralMaterials.Solid(0x151a2a, 0.88f, 0.05f);
+            Material goldM = ProceduralMaterials.Solid(0xe8bd4c, 0.30f, 0.82f);
+            Material skinM = ProceduralMaterials.Solid(0xf4d8c8, 0.88f, 0f);
+            Material hairM = ProceduralMaterials.Solid(0xa24a24, 0.88f, 0.03f);
+            Material patchM = ProceduralMaterials.Solid(0x0b0b0e, 0.90f, 0.04f);
+            Material hammerM = ProceduralMaterials.Solid(0x4c525c, 0.42f, 0.68f);
+            Material tightsM = ProceduralMaterials.Solid(0x1a1a22, 0.90f, 0.02f);
+            Material shoeM = ProceduralMaterials.Solid(0x2d1e18, 0.78f, 0.10f);
+            Material faceM = ProceduralMaterials.Textured("nobara_face", ShinjukuFaceTextures.Nobara(), 0xffffff, 0.94f, 0f, false, 0f);
+            rig.dynamicMats.Add(faceM);
+
+            rig.body = new GameObject("Body").transform; rig.body.SetParent(rig.root.transform, false);
+            rig.head = new GameObject("Head").transform; rig.head.SetParent(rig.body, false); rig.head.localPosition = new Vector3(0f, 1.56f, 0f);
+            rig.armL = new GameObject("ArmL").transform; rig.armL.SetParent(rig.body, false); rig.armL.localPosition = new Vector3(-0.20f, 1.38f, 0f);
+            rig.armR = new GameObject("ArmR").transform; rig.armR.SetParent(rig.body, false); rig.armR.localPosition = new Vector3(0.20f, 1.38f, 0f);
+            rig.legL = new GameObject("LegL").transform; rig.legL.SetParent(rig.body, false); rig.legL.localPosition = new Vector3(-0.11f, 0.86f, 0f);
+            rig.legR = new GameObject("LegR").transform; rig.legR.SetParent(rig.body, false); rig.legR.localPosition = new Vector3(0.11f, 0.86f, 0f);
+
+            ProceduralMeshes.AttachCharParts(rig.body, rig.head, rig.armL, rig.armR, rig.legL, rig.legR,
+                "jjk_char_nobara", new Dictionary<string, Material> {
+                    { "uniform", uniformM }, { "skirt", skirtM }, { "gold", goldM },
+                    { "skin", skinM }, { "face", faceM }, { "hair", hairM },
+                    { "eyepatch", patchM }, { "hammer", hammerM }, { "tights", tightsM }, { "shoe", shoeM }
+                }, fallbackMat: uniformM);
+
+            GameObject sh = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            Object.Destroy(sh.GetComponent<Collider>());
+            sh.transform.SetParent(rig.root.transform, false);
+            sh.transform.localPosition = new Vector3(0f, 0.02f, 0f);
+            sh.transform.localEulerAngles = new Vector3(90f, 0f, 0f);
+            sh.transform.localScale = Vector3.one * 1.40f;
+            sh.GetComponent<Renderer>().sharedMaterial = ProceduralMaterials.GetBlobShadowMaterial();
+            sh.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+
+            rig.root.SetActive(false);
+            return rig;
+        }
+
+        public static GameObject CreateBlobkuna()
+        {
+            GameObject root = new GameObject("Blobkuna");
+            Material sludgeM = ProceduralMaterials.Solid(0x180c16, 0.84f, 0.06f, 0x380c1c, 0.16f);
+            Material eyeM = ProceduralMaterials.Unlit(0xff1c32, 2.2f);
+            Material teethM = ProceduralMaterials.Solid(0xe6dace, 0.82f, 0.02f);
+            ProceduralMeshes.AttachCharParts(root.transform, null, null, null, null, null,
+                "jjk_blobkuna", new Dictionary<string, Material> {
+                    { "sludge", sludgeM }, { "eye", eyeM }, { "teeth", teethM }
+                }, fallbackMat: sludgeM);
+            root.SetActive(false);
+            return root;
+        }
+
+        public static GameObject CreateNobaraResonanceChamber(out ShinjukuCharRig chamberNobara, out Light chamberSpot, out GameObject chamberFlashRing)
+        {
+            GameObject root = new GameObject("NobaraResonanceChamber");
+            root.transform.position = new Vector3(140f, 0f, 0f);
+
+            // Dark wooden chamber floor & backdrop walls
+            Material woodM = ProceduralMaterials.Solid(0x2b1e16, 0.88f, 0.04f);
+            Material wallM = ProceduralMaterials.Solid(0x131118, 0.92f, 0.02f);
+            GameObject floor = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            Object.Destroy(floor.GetComponent<Collider>());
+            floor.transform.SetParent(root.transform, false);
+            floor.transform.localPosition = new Vector3(0f, -0.1f, 0f);
+            floor.transform.localScale = new Vector3(10f, 0.2f, 10f);
+            floor.GetComponent<Renderer>().sharedMaterial = woodM;
+
+            GameObject backWall = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            backWall.name = "ChamberBackWall";
+            Object.Destroy(backWall.GetComponent<Collider>());
+            backWall.transform.SetParent(root.transform, false);
+            backWall.transform.localPosition = new Vector3(0f, 2.4f, -3.2f);
+            backWall.transform.localScale = new Vector3(10f, 5.2f, 0.2f);
+            backWall.GetComponent<Renderer>().sharedMaterial = wallM;
+
+            // Altar table directly in front of Nobara
+            GameObject table = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            table.name = "ChamberTable";
+            Object.Destroy(table.GetComponent<Collider>());
+            table.transform.SetParent(root.transform, false);
+            table.transform.localPosition = new Vector3(0f, 0.38f, 1.05f);
+            table.transform.localScale = new Vector3(1.65f, 0.76f, 0.90f);
+            table.GetComponent<Renderer>().sharedMaterial = ProceduralMaterials.Solid(0x3a261a, 0.88f, 0.03f);
+
+            // Straw doll + Sukuna's 20th finger + black nail ritual prop on table
+            Material strawM = ProceduralMaterials.Solid(0xc4a25e, 0.92f, 0f);
+            Material fingerM = ProceduralMaterials.Solid(0x4f3532, 0.82f, 0.04f, 0x7c1c2a, 0.25f);
+            Material nailM = ProceduralMaterials.Solid(0x16141a, 0.34f, 0.78f, 0xff2840, 0.35f);
+            GameObject ritual = new GameObject("RitualProp");
+            ritual.transform.SetParent(root.transform, false);
+            ritual.transform.localPosition = new Vector3(0f, 0.76f, 1.05f);
+            ritual.transform.localScale = new Vector3(1.05f, 0.72f, 1.05f);
+            ProceduralMeshes.AttachCharParts(ritual.transform, null, null, null, null, null,
+                "jjk_nobara_ritual", new Dictionary<string, Material> {
+                    { "straw", strawM }, { "finger", fingerM }, { "nail", nailM }
+                }, fallbackMat: strawM);
+
+            // Resonance burst shock ring at nail impact
+            chamberFlashRing = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            Object.Destroy(chamberFlashRing.GetComponent<Collider>());
+            chamberFlashRing.transform.SetParent(root.transform, false);
+            chamberFlashRing.transform.localPosition = new Vector3(0f, 0.98f, 1.05f);
+            chamberFlashRing.transform.localEulerAngles = new Vector3(90f, 0f, 0f);
+            chamberFlashRing.transform.localScale = Vector3.one * 2.4f;
+            Material rm = ProceduralMaterials.FromShader("Shaders/WarGodShockRing");
+            rm.SetColor("_Color", new Color(1.0f, 0.24f, 0.36f));
+            rm.SetColor("_InnerColor", Color.white);
+            chamberFlashRing.GetComponent<Renderer>().sharedMaterial = rm;
+            chamberFlashRing.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            chamberFlashRing.SetActive(false);
+
+            // Standing Nobara behind the table facing camera (+Z)
+            chamberNobara = CreateNobara();
+            chamberNobara.root.transform.SetParent(root.transform, false);
+            chamberNobara.root.transform.localPosition = new Vector3(0f, 0f, 0.10f);
+            chamberNobara.root.transform.localRotation = Quaternion.identity;
+            chamberNobara.root.SetActive(true);
+
+            // Dramatic warm/cold chamber spotlight (balanced intensity so face stays crisp!)
+            GameObject spGo = new GameObject("ChamberSpot");
+            spGo.transform.SetParent(root.transform, false);
+            spGo.transform.localPosition = new Vector3(2.2f, 3.2f, 2.8f);
+            spGo.transform.LookAt(root.transform.position + new Vector3(0f, 1.35f, 0.45f));
+            chamberSpot = spGo.AddComponent<Light>();
+            chamberSpot.type = LightType.Point;
+            chamberSpot.color = new Color(1.0f, 0.90f, 0.78f);
+            chamberSpot.range = 14f;
+            chamberSpot.intensity = 1.55f;
+            chamberSpot.shadows = LightShadows.None;
+
+            root.SetActive(false);
+            return root;
+        }
+
+        public static GameObject CreateYujiDomainEnv()
+        {
+            GameObject root = new GameObject("YujiDomainEnv");
+            Material skyM = new Material(Shader.Find("Standard"));
+            skyM.SetFloat("_Mode", 3f);
+            skyM.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            skyM.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            skyM.SetInt("_ZWrite", 0);
+            skyM.EnableKeyword("_ALPHABLEND_ON");
+            skyM.EnableKeyword("_EMISSION");
+            skyM.renderQueue = 3005;
+            skyM.color = new Color(0.86f, 0.93f, 0.99f, 0.34f);
+            skyM.SetColor("_EmissionColor", new Color(0.76f, 0.88f, 0.98f) * 0.72f);
+            Material fenceM = ProceduralMaterials.Solid(0x6c5846, 0.90f, 0f);
+
+            GameObject domeGo = new GameObject("DomainDomeMesh");
+            domeGo.transform.SetParent(root.transform, false);
+            domeGo.transform.localScale = Vector3.one * 31.5f;
+            ProceduralMeshes.AttachCharParts(domeGo.transform, null, null, null, null, null,
+                "jjk_yuji_domain_dome", new Dictionary<string, Material> {
+                    { "sky", skyM }, { "fence", fenceM }
+                }, fallbackMat: skyM);
+
+            // Bright snowy ground mist disc cleanly above ruin paving slabs
+            GameObject ground = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            Object.Destroy(ground.GetComponent<Collider>());
+            ground.transform.SetParent(root.transform, false);
+            ground.transform.localPosition = new Vector3(0f, 0.14f, 0f);
+            ground.transform.localScale = new Vector3(60f, 0.04f, 60f);
+            ground.GetComponent<Renderer>().sharedMaterial = ProceduralMaterials.Solid(0xdce6f0, 0.94f, 0f);
+            ground.GetComponent<Renderer>().receiveShadows = true;
+            ground.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+
+            // Gentle falling snow particles
+            GameObject snowGo = new GameObject("DomainSnow");
+            snowGo.transform.SetParent(root.transform, false);
+            snowGo.transform.localPosition = new Vector3(0f, 14f, 0f);
+            ParticleSystem ps = snowGo.AddComponent<ParticleSystem>();
+            var main = ps.main;
+            main.loop = true;
+            main.startLifetime = 4.5f;
+            main.startSpeed = 1.4f;
+            main.startSize = 0.11f;
+            main.maxParticles = 220;
+            main.startColor = new Color(1f, 1f, 1f, 0.72f);
+            var em = ps.emission;
+            em.rateOverTime = 50f;
+            var shape = ps.shape;
+            shape.shapeType = ParticleSystemShapeType.Box;
+            shape.scale = new Vector3(44f, 1f, 44f);
+            var vel = ps.velocityOverLifetime;
+            vel.enabled = true;
+            vel.y = -3.0f;
+            ParticleSystemRenderer psr = snowGo.GetComponent<ParticleSystemRenderer>();
+            Texture2D snowTex = new Texture2D(64, 64, TextureFormat.RGBA32, false);
+            for (int sy = 0; sy < 64; sy++)
+            {
+                for (int sx = 0; sx < 64; sx++)
+                {
+                    float dx = (sx - 31.5f) / 31.5f;
+                    float dy = (sy - 31.5f) / 31.5f;
+                    float d = Mathf.Sqrt(dx * dx + dy * dy);
+                    float a = Mathf.Clamp01(1f - d);
+                    snowTex.SetPixel(sx, sy, new Color(1f, 1f, 1f, a * a));
+                }
+            }
+            snowTex.Apply();
+            Material snowMat = new Material(Shader.Find("Standard"));
+            snowMat.SetFloat("_Mode", 3f);
+            snowMat.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            snowMat.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            snowMat.SetInt("_ZWrite", 0);
+            snowMat.EnableKeyword("_ALPHABLEND_ON");
+            snowMat.EnableKeyword("_EMISSION");
+            snowMat.renderQueue = 3080;
+            snowMat.mainTexture = snowTex;
+            snowMat.color = new Color(1f, 1f, 1f, 0.85f);
+            snowMat.SetColor("_EmissionColor", Color.white * 0.9f);
+            psr.sharedMaterial = snowMat;
+
+            root.SetActive(false);
+            return root;
+        }
+
+        public static GameObject CreateMegumiShadowPuddle()
+        {
+            GameObject root = new GameObject("MegumiShadowPuddle");
+            GameObject disc = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            Object.Destroy(disc.GetComponent<Collider>());
+            disc.transform.SetParent(root.transform, false);
+            disc.transform.localPosition = new Vector3(0f, 0.06f, 0f);
+            disc.transform.localScale = new Vector3(6.4f, 0.04f, 6.4f);
+            disc.GetComponent<Renderer>().sharedMaterial = ProceduralMaterials.Solid(0x06060b, 0.25f, 0.40f, 0x162244, 0.40f);
+            disc.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+
+            GameObject ring = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            Object.Destroy(ring.GetComponent<Collider>());
+            ring.transform.SetParent(root.transform, false);
+            ring.transform.localPosition = new Vector3(0f, 0.11f, 0f);
+            ring.transform.localEulerAngles = new Vector3(90f, 0f, 0f);
+            ring.transform.localScale = Vector3.one * 7.2f;
+            Material rm = ProceduralMaterials.FromShader("Shaders/WarGodShockRing");
+            rm.SetColor("_Color", new Color(0.28f, 0.56f, 1.0f));
+            rm.SetColor("_InnerColor", new Color(0.08f, 0.08f, 0.16f));
+            ring.GetComponent<Renderer>().sharedMaterial = rm;
+            ring.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            root.SetActive(false);
+            return root;
+        }
+
+        public static GameObject CreateResonanceNails()
+        {
+            GameObject root = new GameObject("ResonanceNails");
+            Material nailM = ProceduralMaterials.Solid(0x141016, 0.28f, 0.85f, 0xff203c, 1.35f);
+            for (int i = 0; i < 6; i++)
+            {
+                float a = (i / 6f) * Mathf.PI * 2f;
+                GameObject n = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                Object.Destroy(n.GetComponent<Collider>());
+                n.transform.SetParent(root.transform, false);
+                n.transform.localPosition = new Vector3(Mathf.Cos(a) * 1.15f, 1.35f + (i % 2) * 0.28f, Mathf.Sin(a) * 1.15f);
+                n.transform.localEulerAngles = new Vector3(Mathf.Sin(a) * 75f, 0f, -Mathf.Cos(a) * 75f);
+                n.transform.localScale = new Vector3(0.09f, 1.65f, 0.09f);
+                n.GetComponent<Renderer>().sharedMaterial = nailM;
+                n.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            }
+            root.SetActive(false);
+            return root;
+        }
+
+        public static GameObject CreateJacobSteppingStones()
+        {
+            GameObject root = new GameObject("JacobSteppingStones");
+            Material stoneM = ProceduralMaterials.Solid(0x706c64, 0.85f, 0.05f, 0xffd268, 0.35f);
+            for (int i = 0; i < 5; i++)
+            {
+                GameObject s = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                Object.Destroy(s.GetComponent<Collider>());
+                s.transform.SetParent(root.transform, false);
+                s.transform.localPosition = new Vector3((i % 2 == 0 ? -0.9f : 0.9f), 0.7f + i * 1.1f, i * 0.55f);
+                s.transform.localEulerAngles = new Vector3(8f * i, 24f * i, 6f);
+                s.transform.localScale = new Vector3(1.1f, 0.28f, 0.95f);
+                s.GetComponent<Renderer>().sharedMaterial = stoneM;
+            }
             root.SetActive(false);
             return root;
         }
