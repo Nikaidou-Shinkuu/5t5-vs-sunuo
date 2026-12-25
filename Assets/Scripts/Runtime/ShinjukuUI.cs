@@ -679,7 +679,7 @@ namespace WarGod.Runtime
                 SyncSkill(0, e.cdDismantle, 0.28f, e.shrineActive ? "结印中" : "远程斩击", false);
                 SyncSkill(1, e.cdCleave, 0.55f, e.shrineActive ? "结印中" : (dist <= ShinjukuEngine.CLEAVE_RANGE ? "可发动!" : "需近身"), !e.shrineActive && dist <= ShinjukuEngine.CLEAVE_RANGE && e.cdCleave <= 0.02f);
                 SyncSkill(2, e.cdFuga, 9.0f, "5倍炎箭", false);
-                SyncSkill(3, e.cdDomain, 22.0f, e.shrineDisabled ? "已禁用" : (e.uvClashActive ? "领域对抗!" : (e.shrineActive ? "展开中" : "全场斩击")), e.uvClashActive);
+                SyncSkill(3, e.cdDomain, 22.0f, e.shrineDisabled ? "黑闪解锁" : (e.uvClashActive ? "领域对抗!" : (e.shrineActive ? "展开中" : "全场斩击")), e.uvClashActive || (!e.shrineDisabled && e.phase == ShinjukuPhase.KashimoBattle && e.cdDomain <= 0.02f));
                 if (!e.heianForm)
                     SyncSkill(4, e.cdTenShadows, 14.0f, e.tenShadowsDestroyed ? "已阵亡" : ((e.mahoAlive && e.agitoAlive) ? "已在场" : "双式神"), false);
                 SyncSkill(5, e.cdRct, 12.0f, e.woundedMeguna ? "无法回血" : "回50%血", false);

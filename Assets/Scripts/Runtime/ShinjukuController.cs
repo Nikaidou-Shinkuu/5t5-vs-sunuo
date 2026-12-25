@@ -711,6 +711,19 @@ namespace WarGod.Runtime
                     SpawnLightningBolt(new Vector3(ev.x, ev.y, ev.z), new Vector3(ev.x2, ev.y2, ev.z2), 0x58f2ff);
                     _vfx.EmitBurst(new Vector3(ev.x2, ev.y2, ev.z2), 0x58f2ff, 22, 10f);
                 }
+                else if (ev.type == "shrine_unlocked")
+                {
+                    Vector3 up = new Vector3(ev.x, ev.y, ev.z);
+                    _vfx.SpawnShockRing(new Vector3(ev.x, 0.25f, ev.z), 9.0f, 0xff2234, 0.65f, 0xffd848);
+                    _vfx.EmitBurst(up, 0xff2234, 48, 16f);
+                    _ui.ShowToast(ev.text, 3.2f);
+                    _ui.SpawnFloatText(up + Vector3.up * 0.9f, "★ 伏魔御厨子 已解锁!", new Color(1f, 0.86f, 0.26f), 28);
+                }
+                else if (ev.type == "kashimo_retreat")
+                {
+                    _vfx.SpawnShockRing(new Vector3(ev.x, 0.22f, ev.z), 4.2f, 0x58f2ff, 0.35f, 0xffffff);
+                    _vfx.EmitBurst(new Vector3(ev.x, ev.y, ev.z), 0x7ef6ff, 22, 11f);
+                }
                 else if (ev.type == "kashimo_spit_orb")
                 {
                     _vfx.SpawnShockRing(new Vector3(ev.x, ev.y, ev.z), 1.8f, 0x78f6ff, 0.28f, 0xffffff);

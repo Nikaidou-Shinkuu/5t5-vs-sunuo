@@ -101,6 +101,13 @@ namespace WarGod.Core
         public const float KASHIMO_STAFF_AOE_RANGE = 4.8f;
         public const float KASHIMO_LIGHTNING_ORB_DMG = 78f;
         public const float KASHIMO_LIGHTNING_ORB_SPEED = 24.5f;
+        public const float SUKUNA_DASH_DURATION = 0.30f;
+        public const float SUKUNA_DASH_SPEED = 36.0f;
+        public const float KASHIMO_MELEE_WINDOW = 5.5f;
+        public const float KASHIMO_RETREAT_HP_STEP = 1800f;
+        public const float KASHIMO_RANGED_DURATION = 5.0f;
+        public const float KASHIMO_RANGED_MIN_DIST = 14.5f;
+        public const float KASHIMO_RANGED_MAX_DIST = 20.5f;
         public const float DISMANTLE_DMG = 100f;
         public const float CLEAVE_DMG = 200f;       // 2x 解
         public const float FUGA_DMG = 500f;         // 5x 解
@@ -137,6 +144,10 @@ namespace WarGod.Core
         public float kashimoHp = KASHIMO_MAX_HP, kashimoMaxHp = KASHIMO_MAX_HP, kashimoHpLag = KASHIMO_MAX_HP;
         public float kashimoAtkCd = 1.4f, kashimoDashCd = 2.2f, kashimoAnimT;
         public float kashimoOrbCd = 1.8f, kashimoSpitAnimT;
+        public bool kashimoRangedMode;
+        public float kashimoModeT;
+        public float kashimoDamageSinceRetreat;
+        private float _kashimoStrafeDir = 1f;
         public bool mbaActive;
         public float mbaElapsed;
         public float kashimoStaffSwingT;
@@ -291,6 +302,7 @@ namespace WarGod.Core
             kashimoHp = KASHIMO_MAX_HP; kashimoHpLag = KASHIMO_MAX_HP;
             kashimoAtkCd = 1.4f; kashimoDashCd = 2.2f; kashimoAnimT = 0f;
             kashimoOrbCd = 1.8f; kashimoSpitAnimT = 0f;
+            kashimoRangedMode = false; kashimoModeT = 0f; kashimoDamageSinceRetreat = 0f; _kashimoStrafeDir = 1f;
             mbaActive = false; mbaElapsed = 0f; kashimoStaffSwingT = 0f;
             lightningStacks = 0; paralyzeT = 0f;
             woundedMeguna = false; tenShadowsDestroyed = false; shrineDisabled = false;
@@ -405,6 +417,7 @@ namespace WarGod.Core
             kashimoHp = KASHIMO_MAX_HP; kashimoHpLag = KASHIMO_MAX_HP;
             kashimoAtkCd = 1.4f; kashimoDashCd = 2.2f; kashimoAnimT = 0f;
             kashimoOrbCd = 1.8f; kashimoSpitAnimT = 0f;
+            kashimoRangedMode = false; kashimoModeT = 0f; kashimoDamageSinceRetreat = 0f; _kashimoStrafeDir = 1f;
             mbaActive = false; mbaElapsed = 0f; kashimoStaffSwingT = 0f;
             lightningStacks = 0; paralyzeT = 0f;
             woundedMeguna = false; tenShadowsDestroyed = false; shrineDisabled = false;
@@ -731,6 +744,9 @@ namespace WarGod.Core
                     // Kashimo activates Mythical Beast Amber (幻兽琥珀)!
                     mbaActive = true;
                     mbaElapsed = 0f;
+                    kashimoRangedMode = false;
+                    kashimoModeT = 0f;
+                    kashimoDamageSinceRetreat = 0f;
                     kashimoHp = KASHIMO_MAX_HP;
                     kashimoHpLag = KASHIMO_MAX_HP;
                     SetSubtitle("「幻兽琥珀」—— 全身缠绕雷电，移速极快（180 秒后自动死亡）！", 4.2f, 1f);
@@ -946,8 +962,8 @@ namespace WarGod.Core
             if (input.dash && cdDash <= 0f)
             {
                 cdDash = 0.65f;
-                sukunaDashT = 0.24f;
-                sukunaInvulnT = 0.40f;
+                sukunaDashT = SUKUNA_DASH_DURATION;
+                sukunaInvulnT = 0.44f;
                 if (hasMv) sukunaDashYaw = (float)Math.Atan2(mvX, mvZ);
                 else if (input.fpsMode) sukunaDashYaw = aimYaw;
                 else sukunaDashYaw = sukunaYaw;
@@ -958,7 +974,7 @@ namespace WarGod.Core
             if (sukunaDashT > 0f)
             {
                 sukunaDashT -= dt;
-                float spd = 25.0f;
+                float spd = SUKUNA_DASH_SPEED;
                 sukunaVx = (float)Math.Sin(sukunaDashYaw) * spd;
                 sukunaVz = (float)Math.Cos(sukunaDashYaw) * spd;
                 if (input.fpsMode) sukunaYaw = aimYaw;
@@ -1131,7 +1147,7 @@ namespace WarGod.Core
                     if (_lockWarnCd <= 0f)
                     {
                         _lockWarnCd = 0.75f;
-                        Emit("feedback", "脑部受损，无法发动「伏魔御厨子」", sukunaX, sukunaY, sukunaZ, 0f, 0f);
+                        Emit("feedback", "脑部受损，打出「黑闪」后可解锁「伏魔御厨子」", sukunaX, sukunaY, sukunaZ, 0f, 0f);
                         Emit("sfx", "blip", sukunaX, sukunaY, sukunaZ, 0.8f, 0f);
                     }
                 }
@@ -1389,9 +1405,18 @@ namespace WarGod.Core
                 {
                     sukunaHp = Math.Min(sukunaMaxHp, sukunaHp + sukunaMaxHp * 0.20f);
                 }
+                bool unlockedShrine = false;
+                if (shrineDisabled)
+                {
+                    shrineDisabled = false;
+                    cdDomain = 0f;
+                    unlockedShrine = true;
+                    Emit("shrine_unlocked", "黑闪觉醒！大脑回路修复，已解锁 [Q] 伏魔御厨子！", sukunaX, sukunaY + 1.8f, sukunaZ, 0f, 0f);
+                    Emit("sfx", "formup", sukunaX, sukunaY + 1.5f, sukunaZ, 1.15f, 0f);
+                }
                 flashRed = Math.Max(flashRed, 0.72f);
                 shake = Math.Max(shake, 1.25f);
-                SetSubtitle("「黑 闪」！！", 1.6f, 4f);
+                SetSubtitle(unlockedShrine ? "「黑 闪」！！大脑回路修复，已解锁「伏魔御厨子」！" : "「黑 闪」！！", unlockedShrine ? 2.8f : 1.6f, 4f);
                 Emit("black_flash", "宿傩·黑闪", kashimoX, kashimoY + 1.5f, kashimoZ, amount, 0f);
                 Emit("sfx", "jjk_black_flash", kashimoX, kashimoY + 1.5f, kashimoZ, 1.0f, 0f);
                 source = "黑闪·" + source;
@@ -1404,6 +1429,11 @@ namespace WarGod.Core
             if (kashimoHp <= onePct)
             {
                 kashimoHp = onePct;
+                if (shrineActive)
+                {
+                    shrineActive = false;
+                    Emit("shrine_close", "", 0f, 0f, 0f, 0f, 0f);
+                }
                 phase = ShinjukuPhase.KashimoWaffleFinisher;
                 phaseT = 0f;
                 waffleSlashT = 0f;
@@ -1415,6 +1445,25 @@ namespace WarGod.Core
                 Emit("waffle_chant", "「龙鳞、反发、成双之流星」", sukunaX, 1.6f, sukunaZ, 0f, 0f);
                 Emit("sfx", "jjk_world_slash", sukunaX, 1.5f, sukunaZ, 0.92f, 0f);
             }
+            else if (!kashimoRangedMode)
+            {
+                kashimoDamageSinceRetreat += amount;
+                if (kashimoDamageSinceRetreat >= KASHIMO_RETREAT_HP_STEP)
+                {
+                    EnterKashimoRangedMode();
+                }
+            }
+        }
+
+        private void EnterKashimoRangedMode()
+        {
+            kashimoRangedMode = true;
+            kashimoModeT = 0f;
+            kashimoDamageSinceRetreat = 0f;
+            _kashimoStrafeDir = -_kashimoStrafeDir;
+            if (kashimoOrbCd > 0.55f) kashimoOrbCd = 0.55f;
+            Emit("kashimo_retreat", "雷神后撤 · 远程电浆炮击！", kashimoX, 0.8f, kashimoZ, kashimoYaw, 0f);
+            Emit("sfx", "dash", kashimoX, 1.0f, kashimoZ, 1.25f, 0f);
         }
 
         private void UpdateKashimo(float dt)
@@ -1442,22 +1491,90 @@ namespace WarGod.Core
             kashimoStaffSwingT = Math.Max(0f, kashimoStaffSwingT - dt);
             kashimoSpitAnimT = Math.Max(0f, kashimoSpitAnimT - dt);
 
-            // Extreme MBA movement speed
-            if (dist > 3.2f)
+            // Alternating Melee Pressure <-> Retreat & Ranged Kiting phase
+            kashimoModeT += dt;
+            if (!kashimoRangedMode)
             {
-                float spd = mbaActive ? 16.5f : 11.5f;
-                kashimoX += (dx / dist) * spd * dt;
-                kashimoZ += (dz / dist) * spd * dt;
+                if (kashimoModeT >= KASHIMO_MELEE_WINDOW)
+                    EnterKashimoRangedMode();
+            }
+            else if (kashimoModeT >= KASHIMO_RANGED_DURATION)
+            {
+                kashimoRangedMode = false;
+                kashimoModeT = 0f;
+                kashimoDamageSinceRetreat = 0f;
+            }
+
+            if (!kashimoRangedMode)
+            {
+                // Melee pressure phase (less clingy: 14.0 m/s chase + subtle weave at close range)
+                if (dist > 3.4f)
+                {
+                    float spd = mbaActive ? 14.0f : 11.0f;
+                    kashimoX += (dx / dist) * spd * dt;
+                    kashimoZ += (dz / dist) * spd * dt;
+                }
+                else if (dist > 0.1f)
+                {
+                    float lx = -(dz / dist) * _kashimoStrafeDir;
+                    float lz = (dx / dist) * _kashimoStrafeDir;
+                    kashimoX += lx * 4.5f * dt;
+                    kashimoZ += lz * 4.5f * dt;
+                }
                 ClampToArena(ref kashimoX, ref kashimoZ, 0.9f);
+            }
+            else
+            {
+                // Retreat & Ranged phase: actively disengage to 14.5..20.5m and kite tangentially
+                float awayX = dist > 0.05f ? -dx / dist : 0f;
+                float awayZ = dist > 0.05f ? -dz / dist : -1f;
+                float latX = -awayZ * _kashimoStrafeDir;
+                float latZ = awayX * _kashimoStrafeDir;
+                float rimR = GameMath.Hypot(kashimoX, kashimoZ);
+                bool nearRim = rimR > ARENA_RADIUS - 4.0f;
+
+                float mx = 0f, mz = 0f, spd = 12.5f;
+                if (dist < KASHIMO_RANGED_MIN_DIST)
+                {
+                    spd = 16.5f;
+                    if (nearRim && rimR > 0.1f)
+                    {
+                        mx = latX * 0.92f - (kashimoX / rimR) * 0.35f;
+                        mz = latZ * 0.92f - (kashimoZ / rimR) * 0.35f;
+                    }
+                    else
+                    {
+                        mx = awayX * 0.88f + latX * 0.48f;
+                        mz = awayZ * 0.88f + latZ * 0.48f;
+                    }
+                }
+                else if (dist <= KASHIMO_RANGED_MAX_DIST)
+                {
+                    spd = 11.5f;
+                    mx = latX; mz = latZ;
+                }
+                else
+                {
+                    spd = 12.5f;
+                    mx = -awayX * 0.45f + latX * 0.88f;
+                    mz = -awayZ * 0.45f + latZ * 0.88f;
+                }
+                float mLen = GameMath.Hypot(mx, mz);
+                if (mLen > 0.01f)
+                {
+                    kashimoX += (mx / mLen) * spd * dt;
+                    kashimoZ += (mz / mLen) * spd * dt;
+                    ClampToArena(ref kashimoX, ref kashimoZ, 0.9f);
+                }
             }
 
             // MBA Peashooter head ranged lightning orb spit (ALL lightning attribute!)
             if (mbaActive)
             {
                 kashimoOrbCd -= dt;
-                if (kashimoOrbCd <= 0f && dist <= 32f && dist > 0.1f)
+                if (kashimoOrbCd <= 0f && dist > 0.1f && dist <= 32f && (kashimoRangedMode || dist >= 9.0f))
                 {
-                    kashimoOrbCd = 2.1f;
+                    kashimoOrbCd = kashimoRangedMode ? 1.45f : 2.2f;
                     kashimoSpitAnimT = 0.42f;
                     kashimoAnimT = 0.35f;
                     float nx = dx / dist, nz = dz / dist;
@@ -1481,9 +1598,10 @@ namespace WarGod.Core
 
             // Nyoi Staff close-range AoE sweep (ALL lightning attribute!)
             kashimoAtkCd -= dt;
-            if (dist <= KASHIMO_STAFF_AOE_RANGE && kashimoAtkCd <= 0f)
+            float staffRange = kashimoRangedMode ? 4.2f : KASHIMO_STAFF_AOE_RANGE;
+            if (dist <= staffRange && kashimoAtkCd <= 0f)
             {
-                kashimoAtkCd = 1.15f;
+                kashimoAtkCd = kashimoRangedMode ? 1.75f : 1.35f;
                 kashimoAnimT = 0.42f;
                 kashimoStaffSwingT = 0.42f;
                 Emit("kashimo_staff_aoe", "", kashimoX, 0.3f, kashimoZ, kashimoYaw, KASHIMO_STAFF_AOE_RANGE);
@@ -1491,9 +1609,9 @@ namespace WarGod.Core
                 DamageSukuna(65f, "如意棒·雷击", true);
             }
 
-            // High-voltage discharge bolt (lightning attribute!)
+            // High-voltage discharge bolt (ranged phase pressure, lightning attribute!)
             kashimoDashCd -= dt;
-            if (kashimoDashCd <= 0f && dist <= 20f)
+            if (kashimoDashCd <= 0f && kashimoRangedMode && dist >= 7.5f && dist <= 24f)
             {
                 kashimoDashCd = 3.4f;
                 kashimoAnimT = 0.32f;
@@ -1533,9 +1651,18 @@ namespace WarGod.Core
                 {
                     sukunaHp = Math.Min(sukunaMaxHp, sukunaHp + sukunaMaxHp * 0.20f);
                 }
+                bool unlockedShrine = false;
+                if (shrineDisabled)
+                {
+                    shrineDisabled = false;
+                    cdDomain = 0f;
+                    unlockedShrine = true;
+                    Emit("shrine_unlocked", "黑闪觉醒！大脑回路修复，已解锁 [Q] 伏魔御厨子！", sukunaX, sukunaY + 1.8f, sukunaZ, 0f, 0f);
+                    Emit("sfx", "formup", sukunaX, sukunaY + 1.5f, sukunaZ, 1.15f, 0f);
+                }
                 flashRed = Math.Max(flashRed, 0.72f);
                 shake = Math.Max(shake, 1.25f);
-                SetSubtitle("「黑 闪」！！", 1.6f, 4f);
+                SetSubtitle(unlockedShrine ? "「黑 闪」！！大脑回路修复，已解锁「伏魔御厨子」！" : "「黑 闪」！！", unlockedShrine ? 2.8f : 1.6f, 4f);
                 Emit("black_flash", "宿傩·黑闪", gojoX, gojoY + 1.5f, gojoZ, amount, 0f);
                 Emit("sfx", "jjk_black_flash", gojoX, gojoY + 1.5f, gojoZ, 1.0f, 0f);
                 source = "黑闪·" + source;
