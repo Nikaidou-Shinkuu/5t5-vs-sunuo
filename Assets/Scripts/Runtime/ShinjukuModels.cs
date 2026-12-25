@@ -14,6 +14,7 @@ namespace WarGod.Runtime
         public Transform normalHeadRoot, peashooterHeadRoot, peashooterMuzzle;
         public Transform leftHandGroup, kamutokeProp;
         public Transform gavelRoot, execSwordRoot;
+        public Transform steelBladeRoot, energyBladeRoot;
         public Renderer infinityRen;
         public Material mbaMat;
         public float wheelTargetAngle, wheelCurrentAngle;
@@ -1990,6 +1991,300 @@ namespace WarGod.Runtime
             sigil.GetComponent<Renderer>().sharedMaterial = sm;
             sigil.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
 
+            root.SetActive(false);
+            return root;
+        }
+
+        // -------------------------------------------------------------------
+        // 22. 禅院真希 (Maki Zenin — Zero CE Heavenly Restriction & SSK)
+        // -------------------------------------------------------------------
+        private static Texture2D _makiFaceTex, _kusaFaceTex;
+
+        private static Texture2D GetMakiFaceTexture()
+        {
+            if (_makiFaceTex != null) return _makiFaceTex;
+            int w = 256, h = 256;
+            Texture2D tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
+            Color skin = new Color(0.92f, 0.80f, 0.72f);
+            Color burn = new Color(0.76f, 0.56f, 0.50f);
+            Color ink = new Color(0.08f, 0.08f, 0.12f);
+            Color eye = new Color(0.18f, 0.16f, 0.20f);
+            for (int y = 0; y < h; y++)
+            {
+                for (int x = 0; x < w; x++)
+                {
+                    float u = x / (float)(w - 1) - 0.5f;
+                    float v = y / (float)(h - 1);
+                    Color c = (u > 0.10f && v > 0.22f && v < 0.76f) ? Color.Lerp(skin, burn, 0.45f) : skin;
+                    for (int s = -1; s <= 1; s += 2)
+                    {
+                        float eu = (u - s * 0.15f) / 0.084f, ev = (v - 0.56f) / 0.036f;
+                        if (eu * eu + ev * ev < 1f) c = ink;
+                        float iru = (u - s * 0.15f) / 0.042f, irv = (v - 0.56f) / 0.026f;
+                        if (iru * iru + irv * irv < 1f) c = eye;
+                        if (Mathf.Abs(u - s * 0.15f) < 0.09f && Mathf.Abs(v - 0.64f) < 0.013f) c = ink;
+                    }
+                    if (Mathf.Abs(u) < 0.11f && Mathf.Abs(v - 0.29f) < 0.013f) c = ink;
+                    tex.SetPixel(x, y, c);
+                }
+            }
+            tex.Apply();
+            _makiFaceTex = tex;
+            return tex;
+        }
+
+        private static Texture2D GetKusakabeFaceTexture()
+        {
+            if (_kusaFaceTex != null) return _kusaFaceTex;
+            int w = 256, h = 256;
+            Texture2D tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
+            Color skin = new Color(0.91f, 0.78f, 0.68f);
+            Color stubble = new Color(0.56f, 0.48f, 0.42f);
+            Color ink = new Color(0.09f, 0.08f, 0.10f);
+            for (int y = 0; y < h; y++)
+            {
+                for (int x = 0; x < w; x++)
+                {
+                    float u = x / (float)(w - 1) - 0.5f;
+                    float v = y / (float)(h - 1);
+                    Color c = (v < 0.34f && Mathf.Abs(u) < 0.28f) ? Color.Lerp(skin, stubble, 0.40f) : skin;
+                    for (int s = -1; s <= 1; s += 2)
+                    {
+                        float eu = (u - s * 0.15f) / 0.08f, ev = (v - 0.56f) / 0.028f;
+                        if (eu * eu + ev * ev < 1f) c = ink;
+                        if (Mathf.Abs(u - s * 0.15f) < 0.09f && Mathf.Abs(v - 0.64f) < 0.015f) c = ink;
+                    }
+                    if (Mathf.Abs(u) < 0.13f && Mathf.Abs(v - 0.29f) < 0.013f) c = ink;
+                    tex.SetPixel(x, y, c);
+                }
+            }
+            tex.Apply();
+            _kusaFaceTex = tex;
+            return tex;
+        }
+
+        public static ShinjukuCharRig CreateMaki()
+        {
+            ShinjukuCharRig rig = new ShinjukuCharRig();
+            rig.root = new GameObject("MakiZenin");
+            Material skinM = ProceduralMaterials.Solid(0xeac8b4, 0.50f, 0f);
+            Material suitM = ProceduralMaterials.Solid(0x161c22, 0.54f, 0.14f);
+            Material beltM = ProceduralMaterials.Solid(0x2a2420, 0.58f, 0.22f);
+            Material hairM = ProceduralMaterials.Solid(0x101c16, 0.46f, 0.10f);
+            Material sskM = ProceduralMaterials.Solid(0xdce6ea, 0.22f, 0.80f, 0x8cf4e0, 0.42f);
+            Material faceM = ProceduralMaterials.Textured("maki_face", GetMakiFaceTexture(), 0xffffff, 0.45f, 0f, false, 1f);
+            rig.dynamicMats.Add(faceM);
+
+            rig.body = new GameObject("Body").transform;
+            rig.body.SetParent(rig.root.transform, false);
+
+            Cap(rig.body, "Chest", new Vector3(0f, 1.18f, 0f), new Vector3(0.42f, 0.34f, 0.24f), suitM);
+            Box(rig.body, "Belt", new Vector3(0f, 0.92f, 0f), new Vector3(0.42f, 0.09f, 0.26f), beltM);
+            Box(rig.body, "Strap", new Vector3(-0.08f, 1.22f, 0.12f), new Vector3(0.08f, 0.38f, 0.05f), beltM, new Vector3(0f, 0f, 24f));
+
+            rig.head = new GameObject("Head").transform;
+            rig.head.SetParent(rig.body, false);
+            rig.head.localPosition = new Vector3(0f, 1.56f, 0f);
+            Sph(rig.head, "Cranium", Vector3.zero, new Vector3(0.30f, 0.34f, 0.29f), skinM);
+            Box(rig.head, "FacePlate", new Vector3(0f, 0f, 0.145f), new Vector3(0.23f, 0.23f, 0.02f), faceM, new Vector3(0f, 180f, 0f), false);
+            ProceduralMeshes.AttachModel(rig.head, "MakiHairFbx", "jjk_maki_hair", Vector3.zero, Vector3.one * 0.96f, hairM,
+                default, true, ProceduralMeshes.GetSmoothSphere(12, 8));
+
+            rig.armL = new GameObject("ArmL").transform; rig.armL.SetParent(rig.body, false); rig.armL.localPosition = new Vector3(-0.28f, 1.32f, 0f);
+            Cap(rig.armL, "SleeveL", new Vector3(-0.03f, -0.23f, 0f), new Vector3(0.13f, 0.25f, 0.13f), suitM);
+            Sph(rig.armL, "HandL", new Vector3(-0.03f, -0.50f, 0f), Vector3.one * 0.095f, skinM);
+
+            rig.armR = new GameObject("ArmR").transform; rig.armR.SetParent(rig.body, false); rig.armR.localPosition = new Vector3(0.28f, 1.32f, 0f);
+            Cap(rig.armR, "SleeveR", new Vector3(0.03f, -0.23f, 0f), new Vector3(0.13f, 0.25f, 0.13f), suitM);
+            Sph(rig.armR, "HandR", new Vector3(0.03f, -0.50f, 0f), Vector3.one * 0.095f, skinM);
+
+            // Split Soul Katana (释魂刀 Blender FBX)
+            rig.swordPivot = new GameObject("SplitSoulKatana").transform;
+            rig.swordPivot.SetParent(rig.armR, false);
+            rig.swordPivot.localPosition = new Vector3(0.04f, -0.50f, 0.08f);
+            ProceduralMeshes.AttachModel(rig.swordPivot, "SskFbx", "jjk_maki_ssk", Vector3.zero, Vector3.one * 1.12f, sskM,
+                default, true, ProceduralMeshes.GetSmoothCapsule(6, 4));
+            Material furM = ProceduralMaterials.Solid(0xf4f6f8, 0.85f, 0f);
+            Sph(rig.swordPivot, "FurGuardAccent", new Vector3(0f, 0f, 0.07f), new Vector3(0.28f, 0.28f, 0.14f), furM, false);
+
+            rig.legL = new GameObject("LegL").transform; rig.legL.SetParent(rig.body, false); rig.legL.localPosition = new Vector3(-0.12f, 0.84f, 0f);
+            Cap(rig.legL, "PantL", new Vector3(0f, -0.38f, 0f), new Vector3(0.14f, 0.41f, 0.14f), suitM);
+            Box(rig.legL, "BootL", new Vector3(0f, -0.78f, 0.05f), new Vector3(0.12f, 0.11f, 0.24f), beltM);
+
+            rig.legR = new GameObject("LegR").transform; rig.legR.SetParent(rig.body, false); rig.legR.localPosition = new Vector3(0.12f, 0.84f, 0f);
+            Cap(rig.legR, "PantR", new Vector3(0f, -0.38f, 0f), new Vector3(0.14f, 0.41f, 0.14f), suitM);
+            Box(rig.legR, "BootR", new Vector3(0f, -0.78f, 0.05f), new Vector3(0.12f, 0.11f, 0.24f), beltM);
+
+            GameObject ring = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            Object.Destroy(ring.GetComponent<Collider>());
+            ring.transform.SetParent(rig.root.transform, false);
+            ring.transform.localPosition = new Vector3(0f, 0.10f, 0f);
+            ring.transform.localEulerAngles = new Vector3(90f, 0f, 0f);
+            ring.transform.localScale = Vector3.one * 2.5f;
+            Material rm = ProceduralMaterials.FromShader("Shaders/WarGodShockRing");
+            rm.SetColor("_Color", new Color(0.75f, 0.96f, 0.92f));
+            rm.SetColor("_InnerColor", Color.white);
+            ring.GetComponent<Renderer>().sharedMaterial = rm;
+            ring.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            rig.auraRing = ring.transform;
+            rig.dynamicMats.Add(rm);
+
+            GameObject sh = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            Object.Destroy(sh.GetComponent<Collider>());
+            sh.transform.SetParent(rig.root.transform, false);
+            sh.transform.localPosition = new Vector3(0f, 0.02f, 0f);
+            sh.transform.localEulerAngles = new Vector3(90f, 0f, 0f);
+            sh.transform.localScale = Vector3.one * 1.45f;
+            sh.GetComponent<Renderer>().sharedMaterial = ProceduralMaterials.GetBlobShadowMaterial();
+            sh.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+
+            rig.root.SetActive(false);
+            return rig;
+        }
+
+        // -------------------------------------------------------------------
+        // 23. 日下部笃也 (Atsuya Kusakabe — Trench Coat, Steel & Energy Blade)
+        // -------------------------------------------------------------------
+        public static ShinjukuCharRig CreateKusakabe()
+        {
+            ShinjukuCharRig rig = new ShinjukuCharRig();
+            rig.root = new GameObject("AtsuyaKusakabe");
+            Material skinM = ProceduralMaterials.Solid(0xe8ccb8, 0.54f, 0f);
+            Material coatM = ProceduralMaterials.Solid(0xc4b08c, 0.72f, 0.04f);
+            Material shirtM = ProceduralMaterials.Solid(0xf2f4f8, 0.72f, 0.04f);
+            Material darkM = ProceduralMaterials.Solid(0x202026, 0.64f, 0.08f);
+            Material steelM = ProceduralMaterials.Solid(0xd6dde6, 0.24f, 0.85f);
+            Material energyM = ProceduralMaterials.Unlit(0x6cf4ff, 3.8f);
+            Material faceM = ProceduralMaterials.Textured("kusa_face", GetKusakabeFaceTexture(), 0xffffff, 0.48f, 0f, false, 1f);
+            rig.dynamicMats.Add(faceM);
+
+            rig.body = new GameObject("Body").transform;
+            rig.body.SetParent(rig.root.transform, false);
+
+            Cap(rig.body, "Chest", new Vector3(0f, 1.22f, 0f), new Vector3(0.49f, 0.35f, 0.29f), coatM);
+            Box(rig.body, "ShirtV", new Vector3(0f, 1.26f, 0.145f), new Vector3(0.15f, 0.30f, 0.03f), shirtM);
+            Box(rig.body, "Tie", new Vector3(0.02f, 1.20f, 0.16f), new Vector3(0.045f, 0.24f, 0.02f), darkM, new Vector3(0f, 0f, 10f));
+            Box(rig.body, "CoatSkirt", new Vector3(0f, 0.76f, -0.04f), new Vector3(0.50f, 0.52f, 0.30f), coatM);
+
+            rig.head = new GameObject("Head").transform;
+            rig.head.SetParent(rig.body, false);
+            rig.head.localPosition = new Vector3(0f, 1.60f, 0f);
+            Sph(rig.head, "Cranium", Vector3.zero, new Vector3(0.32f, 0.36f, 0.31f), skinM);
+            Box(rig.head, "FacePlate", new Vector3(0f, 0f, 0.155f), new Vector3(0.24f, 0.24f, 0.02f), faceM, new Vector3(0f, 180f, 0f), false);
+            for (int i = 0; i < 8; i++)
+            {
+                float a = (i / 7f - 0.5f) * 2.2f;
+                ProceduralMeshes.AttachMesh(rig.head, "Hair_" + i, ProceduralMeshes.GetCone(0.068f, 0.015f, 0.24f, 7),
+                    new Vector3(Mathf.Sin(a) * 0.14f, 0.16f, -0.03f - Mathf.Abs(a) * 0.05f), Vector3.one, darkM,
+                    new Vector3(-42f, a * 20f, -a * 24f));
+            }
+
+            rig.armL = new GameObject("ArmL").transform; rig.armL.SetParent(rig.body, false); rig.armL.localPosition = new Vector3(-0.32f, 1.34f, 0f);
+            Cap(rig.armL, "SleeveL", new Vector3(-0.04f, -0.23f, 0f), new Vector3(0.16f, 0.25f, 0.16f), coatM);
+            Sph(rig.armL, "HandL", new Vector3(-0.04f, -0.50f, 0f), Vector3.one * 0.105f, skinM);
+
+            rig.armR = new GameObject("ArmR").transform; rig.armR.SetParent(rig.body, false); rig.armR.localPosition = new Vector3(0.32f, 1.34f, 0f);
+            Cap(rig.armR, "SleeveR", new Vector3(0.04f, -0.23f, 0f), new Vector3(0.16f, 0.25f, 0.16f), coatM);
+            Sph(rig.armR, "HandR", new Vector3(0.04f, -0.50f, 0f), Vector3.one * 0.105f, skinM);
+
+            rig.swordPivot = new GameObject("KusakabeSwordPivot").transform;
+            rig.swordPivot.SetParent(rig.armR, false);
+            rig.swordPivot.localPosition = new Vector3(0.04f, -0.50f, 0.08f);
+
+            // Phase 1 Steel Uchigatana (Blender FBX)
+            rig.steelBladeRoot = new GameObject("SteelBlade").transform;
+            rig.steelBladeRoot.SetParent(rig.swordPivot, false);
+            ProceduralMeshes.AttachModel(rig.steelBladeRoot, "KusaKatanaFbx", "jjk_kusakabe_katana", Vector3.zero, Vector3.one * 1.15f, steelM,
+                default, true, ProceduralMeshes.GetSmoothCapsule(6, 4));
+
+            // Phase 2 Broken Hilt + Glowing Cyan Cursed Energy Blade!
+            rig.energyBladeRoot = new GameObject("EnergyBlade").transform;
+            rig.energyBladeRoot.SetParent(rig.swordPivot, false);
+            Box(rig.energyBladeRoot, "Hilt", new Vector3(0f, 0f, -0.14f), new Vector3(0.055f, 0.055f, 0.34f), darkM);
+            Box(rig.energyBladeRoot, "Guard", new Vector3(0f, 0f, 0.04f), new Vector3(0.20f, 0.20f, 0.03f), steelM);
+            Box(rig.energyBladeRoot, "CEBlade", new Vector3(0f, 0f, 0.80f), new Vector3(0.055f, 0.09f, 1.52f), energyM, default, false);
+            rig.energyBladeRoot.gameObject.SetActive(false);
+
+            rig.legL = new GameObject("LegL").transform; rig.legL.SetParent(rig.body, false); rig.legL.localPosition = new Vector3(-0.14f, 0.84f, 0f);
+            Cap(rig.legL, "PantL", new Vector3(0f, -0.38f, 0f), new Vector3(0.16f, 0.41f, 0.16f), darkM);
+            Box(rig.legL, "ShoeL", new Vector3(0f, -0.78f, 0.05f), new Vector3(0.14f, 0.11f, 0.26f), darkM);
+
+            rig.legR = new GameObject("LegR").transform; rig.legR.SetParent(rig.body, false); rig.legR.localPosition = new Vector3(0.14f, 0.84f, 0f);
+            Cap(rig.legR, "PantR", new Vector3(0f, -0.38f, 0f), new Vector3(0.16f, 0.41f, 0.16f), darkM);
+            Box(rig.legR, "ShoeR", new Vector3(0f, -0.78f, 0.05f), new Vector3(0.14f, 0.11f, 0.26f), darkM);
+
+            GameObject sh = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            Object.Destroy(sh.GetComponent<Collider>());
+            sh.transform.SetParent(rig.root.transform, false);
+            sh.transform.localPosition = new Vector3(0f, 0.02f, 0f);
+            sh.transform.localEulerAngles = new Vector3(90f, 0f, 0f);
+            sh.transform.localScale = Vector3.one * 1.55f;
+            sh.GetComponent<Renderer>().sharedMaterial = ProceduralMaterials.GetBlobShadowMaterial();
+            sh.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+
+            rig.root.SetActive(false);
+            return rig;
+        }
+
+        // -------------------------------------------------------------------
+        // 24. New Shadow Style Simple Domain Ring & Ch. 254 X-Slash VFX
+        // -------------------------------------------------------------------
+        public static GameObject CreateSimpleDomainRing()
+        {
+            GameObject root = new GameObject("SimpleDomainRing");
+            Material ringM = ProceduralMaterials.Unlit(0x6cf4ff, 3.6f);
+            ProceduralMeshes.AttachModel(root.transform, "SdRingFbx", "jjk_simple_domain_ring",
+                new Vector3(0f, 0.16f, 0f), new Vector3(1f, 4.0f, 1f), ringM,
+                default, false, ProceduralMeshes.GetSmoothSphere(8, 4));
+
+            // Crisp glowing cyan double-circle LineRenderers guaranteed visible above cobblestone floor
+            int segs = 48;
+            float[] radii = new float[] { 1.0f, 0.80f };
+            float[] widths = new float[] { 0.24f, 0.11f };
+            for (int ri = 0; ri < radii.Length; ri++)
+            {
+                GameObject lGo = new GameObject("SdLine_" + ri);
+                lGo.transform.SetParent(root.transform, false);
+                LineRenderer lr = lGo.AddComponent<LineRenderer>();
+                lr.useWorldSpace = false;
+                lr.loop = true;
+                lr.positionCount = segs;
+                lr.startWidth = widths[ri];
+                lr.endWidth = widths[ri];
+                lr.material = ProceduralMaterials.Unlit(ri == 0 ? 0x6cf4ff : 0xffffff, 3.6f);
+                lr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                for (int s = 0; s < segs; s++)
+                {
+                    float a = (s / (float)segs) * Mathf.PI * 2f;
+                    lr.SetPosition(s, new Vector3(Mathf.Cos(a) * radii[ri], 0.18f, Mathf.Sin(a) * radii[ri]));
+                }
+            }
+
+            // Soft glowing translucent base aura disc
+            GameObject glow = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            Object.Destroy(glow.GetComponent<Collider>());
+            glow.transform.SetParent(root.transform, false);
+            glow.transform.localPosition = new Vector3(0f, 0.12f, 0f);
+            glow.transform.localEulerAngles = new Vector3(90f, 0f, 0f);
+            glow.transform.localScale = Vector3.one * 2.08f;
+            Material gm = ProceduralMaterials.FromShader("Shaders/WarGodShockRing");
+            gm.SetColor("_Color", new Color(0.32f, 0.94f, 1.0f));
+            gm.SetColor("_InnerColor", Color.white);
+            glow.GetComponent<Renderer>().sharedMaterial = gm;
+            glow.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            root.SetActive(false);
+            return root;
+        }
+
+        public static GameObject CreateXSlashVfx()
+        {
+            GameObject root = new GameObject("KusakabeXSlash");
+            Material redM = ProceduralMaterials.Unlit(0xff1e2e, 4.0f);
+            Material whiteM = ProceduralMaterials.Unlit(0xffffff, 4.4f);
+            Box(root.transform, "SlashA", Vector3.zero, new Vector3(14f, 0.28f, 0.55f), redM, new Vector3(0f, 0f, 38f), false);
+            Box(root.transform, "SlashACore", Vector3.zero, new Vector3(14f, 0.12f, 0.62f), whiteM, new Vector3(0f, 0f, 38f), false);
+            Box(root.transform, "SlashB", Vector3.zero, new Vector3(14f, 0.28f, 0.55f), redM, new Vector3(0f, 0f, -38f), false);
+            Box(root.transform, "SlashBCore", Vector3.zero, new Vector3(14f, 0.12f, 0.62f), whiteM, new Vector3(0f, 0f, -38f), false);
             root.SetActive(false);
             return root;
         }

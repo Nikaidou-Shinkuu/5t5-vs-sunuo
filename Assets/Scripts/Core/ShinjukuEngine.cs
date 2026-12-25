@@ -28,7 +28,13 @@ namespace WarGod.Core
         HigurumaPassSword = 17,
         YutaYujiIntro = 18,
         YutaYujiBattle = 19,
-        YutaWorldSlashFinisher = 20
+        YutaWorldSlashFinisher = 20,
+        MakiAmbush = 21,
+        MakiBattle = 22,
+        MakiBlackFlashFinisher = 23,
+        KusakabeIntro = 24,
+        KusakabeBattle = 25,
+        KusakabeXSlashFinisher = 26
     }
 
     public class ShinjukuInput
@@ -135,6 +141,19 @@ namespace WarGod.Core
         public const float JACOB_LADDER_OUTPUT_DROP = 0.20f;
         public const float R4_RESCUE_YUJI_PCT = 0.30f;
         public const float YUTA_FINISHER_PCT = 0.10f;
+        public const float MAKI_MAX_HP = 18500f;
+        public const float MAKI_FINISHER_PCT = 0.15f;
+        public const float MAKI_AMBUSH_DODGE_START = 0.65f;
+        public const float MAKI_AMBUSH_DODGE_END = 1.35f;
+        public const float MAKI_AMBUSH_HP_PCT = 0.20f;
+        public const float MAKI_PARRY_DIST = 6.0f;
+        public const int MAKI_PARRY_EVERY = 3;
+        public const float KUSAKABE_MAX_HP = 17000f;
+        public const float KUSAKABE_FINISHER_PCT = 0.12f;
+        public const float SIMPLE_DOMAIN_RADIUS = 10.5f;
+        public const float SIMPLE_DOMAIN_REDUCE = 0.40f;
+        public const float KUSAKABE_BROKEN_STUN = 3.5f;
+        public const float KUSAKABE_BROKEN_VULN = 1.30f;
         public const float DISMANTLE_DMG = 100f;
         public const float CLEAVE_DMG = 200f;       // 2x 解
         public const float FUGA_DMG = 500f;         // 5x 解
@@ -249,6 +268,38 @@ namespace WarGod.Core
         public float bloodBurstCd = 6.5f, bloodBurstT, bloodBurstX, bloodBurstZ;
         private float _r4CoopT;
         private float _yutaStrafeDir = -1f;
+
+        // Round 5: Maki Zenin — Zero Cursed Energy Ambush (Ch. 251-253)
+        public bool r5Active, makiAlive;
+        public float makiX, makiY, makiZ, makiYaw;
+        public float makiHp = MAKI_MAX_HP, makiMaxHp = MAKI_MAX_HP, makiHpLag = MAKI_MAX_HP;
+        public float makiAtkCd = 1.1f, makiBlitzCd = 4.6f, makiIaiCd = 6.8f;
+        public float makiIaiTeleT, makiIaiStartX, makiIaiStartZ, makiIaiTargetX, makiIaiTargetZ;
+        public float makiAnimT, makiHitFlashT, makiStealthT, makiAirHopT;
+        public bool makiAmbushDodged, makiAmbushResolved;
+        public int makiRangedDismantleHits;
+        public bool sukunaHeartWound;
+        public float soulTraumaT;
+        public float makiFinisherT;
+        public bool makiFinisherHitDone;
+        private float _makiStrafeDir = 1f;
+        private int _makiComboLeft;
+
+        // Round 6: Atsuya Kusakabe — Simple Domain Sword Duel (Ch. 253-254)
+        public bool r6Active, kusaAlive;
+        public float kusaX, kusaY, kusaZ, kusaYaw;
+        public float kusaHp = KUSAKABE_MAX_HP, kusaMaxHp = KUSAKABE_MAX_HP, kusaHpLag = KUSAKABE_MAX_HP;
+        public float kusaAtkCd = 1.4f, kusaAnimT, kusaHitFlashT;
+        public bool kusaSimpleDomainActive;
+        public float kusaSimpleDomainR = SIMPLE_DOMAIN_RADIUS, kusaSimpleDomainCd;
+        public float kusaInterceptCd, kusaInterceptRecoveryT, kusaDomainBrokenT;
+        public float kusaEveningMoonCd = 9.0f, kusaEveningMoonTeleT, kusaEveningMoonTickT;
+        public int kusaEveningMoonHitsLeft;
+        public bool kusaPhase2Blade;
+        public float kusaKickCd = 5.5f;
+        public float kusaFinisherT;
+        public bool kusaFinisherHitDone;
+        private float _kusaStrafeDir = -1f;
 
         // Sukuna state
         public float sukunaX, sukunaY, sukunaZ, sukunaYaw;
@@ -399,6 +450,7 @@ namespace WarGod.Core
             _lockWarnCd = 0f;
             ResetRound3State();
             ResetRound4State();
+            ResetRound5And6State();
 
             sukunaX = 0f; sukunaY = 0f; sukunaZ = 0f; sukunaYaw = GameMath.PI;
             sukunaVx = 0f; sukunaVz = 0f;
@@ -516,6 +568,7 @@ namespace WarGod.Core
             _lockWarnCd = 0f;
             ResetRound3State();
             ResetRound4State();
+            ResetRound5And6State();
             uvActive = false;
             uvClashActive = false;
             orbs.Clear();
@@ -597,6 +650,146 @@ namespace WarGod.Core
             return phase == ShinjukuPhase.YutaYujiIntro
                 || phase == ShinjukuPhase.YutaYujiBattle
                 || phase == ShinjukuPhase.YutaWorldSlashFinisher;
+        }
+
+        public bool IsRound5Phase()
+        {
+            return phase == ShinjukuPhase.MakiAmbush
+                || phase == ShinjukuPhase.MakiBattle
+                || phase == ShinjukuPhase.MakiBlackFlashFinisher;
+        }
+
+        public bool IsRound6Phase()
+        {
+            return phase == ShinjukuPhase.KusakabeIntro
+                || phase == ShinjukuPhase.KusakabeBattle
+                || phase == ShinjukuPhase.KusakabeXSlashFinisher;
+        }
+
+        private void ResetRound5And6State()
+        {
+            r5Active = false; makiAlive = false;
+            makiX = 0f; makiY = 0f; makiZ = 20f; makiYaw = GameMath.PI;
+            makiHp = MAKI_MAX_HP; makiMaxHp = MAKI_MAX_HP; makiHpLag = MAKI_MAX_HP;
+            makiAtkCd = 1.1f; makiBlitzCd = 4.6f; makiIaiCd = 6.8f;
+            makiIaiTeleT = 0f; makiIaiStartX = 0f; makiIaiStartZ = 0f; makiIaiTargetX = 0f; makiIaiTargetZ = 0f;
+            makiAnimT = 0f; makiHitFlashT = 0f; makiStealthT = 0f; makiAirHopT = 0f;
+            makiAmbushDodged = false; makiAmbushResolved = false;
+            makiRangedDismantleHits = 0;
+            sukunaHeartWound = false; soulTraumaT = 0f;
+            makiFinisherT = 0f; makiFinisherHitDone = false;
+            _makiStrafeDir = 1f; _makiComboLeft = 0;
+
+            r6Active = false; kusaAlive = false;
+            kusaX = 0f; kusaY = 0f; kusaZ = -9f; kusaYaw = 0f;
+            kusaHp = KUSAKABE_MAX_HP; kusaMaxHp = KUSAKABE_MAX_HP; kusaHpLag = KUSAKABE_MAX_HP;
+            kusaAtkCd = 1.4f; kusaAnimT = 0f; kusaHitFlashT = 0f;
+            kusaSimpleDomainActive = false; kusaSimpleDomainR = SIMPLE_DOMAIN_RADIUS; kusaSimpleDomainCd = 0f;
+            kusaInterceptCd = 0f; kusaInterceptRecoveryT = 0f; kusaDomainBrokenT = 0f;
+            kusaEveningMoonCd = 9.0f; kusaEveningMoonTeleT = 0f; kusaEveningMoonTickT = 0f; kusaEveningMoonHitsLeft = 0;
+            kusaPhase2Blade = false; kusaKickCd = 5.5f;
+            kusaFinisherT = 0f; kusaFinisherHitDone = false;
+            _kusaStrafeDir = -1f;
+        }
+
+        private void BeginMakiAmbush()
+        {
+            kashimoActive = false; mbaActive = false; shrineActive = false;
+            uvActive = false; uvClashActive = false; playerStunT = 0f;
+            r3Active = false; r4Active = false; yutaAlive = false; yujiAlive = false; rikaActive = false;
+            yutaDomainOpen = false; hwbActive = false; hwbT = 0f; jacobChargeT = 0f;
+            yutaStunSukunaT = 0f; sukunaGrabbedT = 0f;
+            orbs.Clear(); slashes.Clear();
+
+            heianForm = true; woundedMeguna = false; damageMult = 2.0f;
+            tenShadowsDestroyed = true; finaleLocked1Pct = false;
+            sukunaMaxHp = SUKUNA_MAX_HP * 2.0f;
+            sukunaHp = Math.Max(sukunaHp, sukunaMaxHp * 0.70f);
+            sukunaHpLag = sukunaHp;
+            paralyzeT = 0f; lightningStacks = 0; worldSlashChantT = 0f;
+
+            ResetRound5And6State();
+            r5Active = true;
+            makiAlive = true;
+            lockOn = true;
+            sukunaX = 0f; sukunaY = 0f; sukunaZ = 8f; sukunaYaw = GameMath.PI;
+            makiX = 0f; makiY = 0f; makiZ = 20f; makiYaw = GameMath.PI;
+            makiHp = MAKI_MAX_HP; makiHpLag = MAKI_MAX_HP;
+
+            phase = ShinjukuPhase.MakiAmbush;
+            phaseT = 0f;
+            SetSubtitle("彻底消除气息的“零咒力”——禅院真希，突袭贯穿宿傩心脏！", 2.8f, 4f);
+            Emit("maki_ambush_start", "禅院真希突袭", makiX, 1.3f, makiZ, 0f, 0f);
+            Emit("sfx", "dash", makiX, 1.2f, makiZ, 1.25f, 0f);
+        }
+
+        private void BeginKusakabeIntro()
+        {
+            kashimoActive = false; mbaActive = false; shrineActive = false;
+            uvActive = false; uvClashActive = false; playerStunT = 0f;
+            r3Active = false; r4Active = false; r5Active = false; makiAlive = false;
+            sukunaHeartWound = false; soulTraumaT = 0f;
+            orbs.Clear(); slashes.Clear();
+
+            heianForm = true; woundedMeguna = false; damageMult = 2.0f;
+            tenShadowsDestroyed = true; finaleLocked1Pct = false;
+            sukunaMaxHp = SUKUNA_MAX_HP * 2.0f;
+            sukunaHp = Math.Max(sukunaHp, sukunaMaxHp * 0.70f);
+            sukunaHpLag = sukunaHp;
+            paralyzeT = 0f; lightningStacks = 0; worldSlashChantT = 0f;
+
+            r6Active = true;
+            kusaAlive = true;
+            kusaX = 0f; kusaY = 0f; kusaZ = -9f; kusaYaw = 0f;
+            kusaHp = KUSAKABE_MAX_HP; kusaMaxHp = KUSAKABE_MAX_HP; kusaHpLag = KUSAKABE_MAX_HP;
+            kusaAtkCd = 1.4f; kusaAnimT = 0f; kusaHitFlashT = 0f;
+            kusaSimpleDomainActive = true; kusaSimpleDomainR = SIMPLE_DOMAIN_RADIUS; kusaSimpleDomainCd = 0f;
+            kusaInterceptCd = 0f; kusaInterceptRecoveryT = 0f; kusaDomainBrokenT = 0f;
+            kusaEveningMoonCd = 7.5f; kusaEveningMoonTeleT = 0f; kusaEveningMoonTickT = 0f; kusaEveningMoonHitsLeft = 0;
+            kusaPhase2Blade = false; kusaKickCd = 5.5f;
+            kusaFinisherT = 0f; kusaFinisherHitDone = false;
+            lockOn = true;
+
+            sukunaX = 0f; sukunaY = 0f; sukunaZ = 10f; sukunaYaw = GameMath.PI;
+            phase = ShinjukuPhase.KusakabeIntro;
+            phaseT = 0f;
+            SetSubtitle("除了御三家以外，最强的一级咒术师是谁？——“那还用说吗，当然是日下部啊。”", 3.4f, 1f);
+            Emit("kusa_intro_start", "日下部笃也 · 新阴流", kusaX, 1.3f, kusaZ, kusaSimpleDomainR, 0f);
+            Emit("sfx", "jjk_domain", kusaX, 1.2f, kusaZ, 0.90f, 0f);
+        }
+
+        public void StartMakiPreview()
+        {
+            Reset();
+            inRuins = true;
+            openingPurpleActive = false;
+            openingResolved = true;
+            gojoHp = 0f; gojoHpLag = 0f;
+            gojoBisected = true; gojoCorpseX = 0f; gojoCorpseZ = -2f; gojoCorpseYaw = 0f;
+            infinityActive = false; adaptProgress = 100f; adaptWheelStep = 8;
+            shrineDisabled = true; tenShadowsDestroyed = true;
+            sukunaMaxHp = SUKUNA_MAX_HP * 2.0f;
+            sukunaHp = sukunaMaxHp; sukunaHpLag = sukunaMaxHp;
+            Emit("enter_ruins", "", 0f, 0f, 0f, 0f, 0f);
+            Emit("gojo_bisected", "五条悟腰斩", gojoCorpseX, 0.2f, gojoCorpseZ, gojoCorpseYaw, 0f);
+            BeginMakiAmbush();
+        }
+
+        public void StartKusakabePreview()
+        {
+            Reset();
+            inRuins = true;
+            openingPurpleActive = false;
+            openingResolved = true;
+            gojoHp = 0f; gojoHpLag = 0f;
+            gojoBisected = true; gojoCorpseX = 0f; gojoCorpseZ = -2f; gojoCorpseYaw = 0f;
+            infinityActive = false; adaptProgress = 100f; adaptWheelStep = 8;
+            shrineDisabled = false; tenShadowsDestroyed = true;
+            sukunaMaxHp = SUKUNA_MAX_HP * 2.0f;
+            sukunaHp = sukunaMaxHp; sukunaHpLag = sukunaMaxHp;
+            Emit("enter_ruins", "", 0f, 0f, 0f, 0f, 0f);
+            Emit("gojo_bisected", "五条悟腰斩", gojoCorpseX, 0.2f, gojoCorpseZ, gojoCorpseYaw, 0f);
+            BeginKusakabeIntro();
         }
 
         private void ResetRound4State()
@@ -787,6 +980,8 @@ namespace WarGod.Core
                 if (yujiAlive) return yujiX;
                 if (yutaAlive) return yutaX;
             }
+            if (IsRound5Phase()) return makiX;
+            if (IsRound6Phase()) return kusaX;
             return gojoX;
         }
 
@@ -805,6 +1000,8 @@ namespace WarGod.Core
                 if (yujiAlive) return yujiZ;
                 if (yutaAlive) return yutaZ;
             }
+            if (IsRound5Phase()) return makiZ;
+            if (IsRound6Phase()) return kusaZ;
             return gojoZ;
         }
 
@@ -823,6 +1020,8 @@ namespace WarGod.Core
                 if (yujiAlive) return yujiMaxHp;
                 if (yutaAlive) return yutaMaxHp;
             }
+            if (IsRound5Phase()) return makiMaxHp;
+            if (IsRound6Phase()) return kusaMaxHp;
             return gojoMaxHp;
         }
 
@@ -857,6 +1056,10 @@ namespace WarGod.Core
             else higuHpLag = higuHp;
             if (yutaHpLag > yutaHp) yutaHpLag = Math.Max(yutaHp, yutaHpLag - YUTA_MAX_HP * 0.25f * dt);
             else yutaHpLag = yutaHp;
+            if (makiHpLag > makiHp) makiHpLag = Math.Max(makiHp, makiHpLag - MAKI_MAX_HP * 0.25f * dt);
+            else makiHpLag = makiHp;
+            if (kusaHpLag > kusaHp) kusaHpLag = Math.Max(kusaHp, kusaHpLag - KUSAKABE_MAX_HP * 0.25f * dt);
+            else kusaHpLag = kusaHp;
 
             if (phase == ShinjukuPhase.IntroBlack)
             {
@@ -1305,16 +1508,128 @@ namespace WarGod.Core
                     }
                     else
                     {
-                        if (shrineActive) { shrineActive = false; Emit("shrine_close", "", 0f, 0f, 0f, 0f, 0f); }
-                        phase = ShinjukuPhase.Victory;
-                        phaseT = 0f;
-                        Emit("victory", "新宿四连战 · 全面制霸！", yutaX, 0f, yutaZ, 0f, 0f);
+                        BeginMakiAmbush();
                     }
                 }
                 return;
             }
 
-            if (phase != ShinjukuPhase.Battle && phase != ShinjukuPhase.KashimoBattle && phase != ShinjukuPhase.YujiHigurumaBattle && phase != ShinjukuPhase.YutaYujiBattle) return;
+            if (phase == ShinjukuPhase.MakiAmbush)
+            {
+                float rushU = Math.Min(1f, phaseT / MAKI_AMBUSH_DODGE_END);
+                makiX = 0f;
+                makiZ = 20f - rushU * 10.6f;
+                makiYaw = GameMath.PI;
+
+                if (phaseT >= MAKI_AMBUSH_DODGE_START && phaseT <= MAKI_AMBUSH_DODGE_END && input.dash && !makiAmbushDodged)
+                {
+                    makiAmbushDodged = true;
+                    sukunaInvulnT = 0.65f;
+                    sukunaX = Math.Min(ARENA_RADIUS - 2f, sukunaX + 4.8f);
+                    Emit("opening_dodged", "神反应闪避！避开了真希的释魂刀偷袭！", sukunaX, 1.3f, sukunaZ, 0f, 0f);
+                    Emit("sfx", "perfect_dodge", sukunaX, 1.2f, sukunaZ, 1.15f, 0f);
+                    flashWhite = 0.50f;
+                }
+
+                if (!makiAmbushResolved && phaseT >= MAKI_AMBUSH_DODGE_END)
+                {
+                    makiAmbushResolved = true;
+                    sukunaYaw = (float)Math.Atan2(makiX - sukunaX, makiZ - sukunaZ);
+                    if (!makiAmbushDodged)
+                    {
+                        float dmg = sukunaMaxHp * MAKI_AMBUSH_HP_PCT;
+                        sukunaHp = Math.Max(1f, sukunaHp - dmg);
+                        sukunaHeartWound = true;
+                        flashRed = 0.90f;
+                        shake = 1.65f;
+                        SetSubtitle("释魂刀贯穿心脏！-20% 生命上限，[F] 反转术式降至 25%！（黑闪可修复）", 3.0f, 4f);
+                        Emit("maki_ambush_hit", "释魂刀刺心！-" + (int)dmg, sukunaX, 1.5f, sukunaZ, dmg, 0f);
+                        Emit("sfx", "heavyhit", sukunaX, 1.4f, sukunaZ, 0.95f, 0f);
+                    }
+                    else
+                    {
+                        SetSubtitle("真希：「反应真快啊！就让我看看咒术与肉体，哪边更有磨砺的价值！」", 2.6f, 0f);
+                        Emit("maki_ambush_dodged", "完美回避偷袭", makiX, 1.4f, makiZ, 0f, 0f);
+                    }
+                }
+                if (phaseT >= 2.60f)
+                {
+                    phase = ShinjukuPhase.MakiBattle;
+                    phaseT = 0f;
+                    Emit("feedback", "第 5 战开始！真希能看穿远程第 3 发「解」，快贴身用 [RMB] 捌！", sukunaX, sukunaY, sukunaZ, 0f, 0f);
+                }
+                return;
+            }
+
+            if (phase == ShinjukuPhase.MakiBlackFlashFinisher)
+            {
+                makiFinisherT += dt;
+                if (!makiFinisherHitDone && makiFinisherT >= 1.15f)
+                {
+                    makiFinisherHitDone = true;
+                    makiHp = 0f;
+                    makiAlive = false;
+                    sukunaHeartWound = false;
+                    soulTraumaT = 0f;
+                    sukunaOutput = 1.0f;
+                    shrineDisabled = false;
+                    cdDomain = 0f;
+                    sukunaHp = Math.Min(sukunaMaxHp, sukunaHp + sukunaMaxHp * 0.25f);
+                    flashRed = 0.92f;
+                    flashWhite = 0.85f;
+                    shake = 2.0f;
+                    SetSubtitle("「黑 闪 ！！」—— 宿傩全力黑闪轰飞禅院真希！（泵血解除 & 御厨子就绪）", 3.0f, 4f);
+                    Emit("maki_bf_finisher", "全力黑闪轰飞真希！", makiX, 1.5f, makiZ, 0f, 0f);
+                    Emit("black_flash", "宿傩·全力黑闪", makiX, 1.5f, makiZ, 3800f, 0f);
+                    Emit("sfx", "jjk_black_flash", makiX, 1.5f, makiZ, 1.1f, 0f);
+                }
+                if (makiFinisherT >= 3.20f)
+                {
+                    BeginKusakabeIntro();
+                }
+                return;
+            }
+
+            if (phase == ShinjukuPhase.KusakabeIntro)
+            {
+                if (phaseT >= 1.5f && phaseT - dt < 1.5f)
+                    SetSubtitle("「真是的……一个个全都不干活了吗。没办法，就由我来当你的对手吧。」", 2.0f, 0f);
+                if (phaseT >= 3.20f)
+                {
+                    phase = ShinjukuPhase.KusakabeBattle;
+                    phaseT = 0f;
+                    Emit("feedback", "第 6 战开始！闪避骗招后打 [RMB] 捌，或用 [E][Z][Q] 轰碎简易领域！", sukunaX, sukunaY, sukunaZ, 0f, 0f);
+                }
+                return;
+            }
+
+            if (phase == ShinjukuPhase.KusakabeXSlashFinisher)
+            {
+                kusaFinisherT += dt;
+                if (!kusaFinisherHitDone && kusaFinisherT >= 1.20f)
+                {
+                    kusaFinisherHitDone = true;
+                    kusaHp = 0f;
+                    kusaAlive = false;
+                    kusaSimpleDomainActive = false;
+                    flashWhite = 0.95f;
+                    flashRed = 0.78f;
+                    shake = 1.95f;
+                    SetSubtitle("零前置「解」· X 字斩杀！最强一级咒术师日下部笃也落败！", 3.0f, 4f);
+                    Emit("kusa_x_slash_kill", "X 字斩杀！日下部败北！", kusaX, 1.5f, kusaZ, 0f, 0f);
+                    Emit("sfx", "jjk_world_slash", kusaX, 1.4f, kusaZ, 1.05f, 0f);
+                }
+                if (kusaFinisherT >= 3.20f)
+                {
+                    if (shrineActive) { shrineActive = false; Emit("shrine_close", "", 0f, 0f, 0f, 0f, 0f); }
+                    phase = ShinjukuPhase.Victory;
+                    phaseT = 0f;
+                    Emit("victory", "六连战制霸 · 宿傩胜！", kusaX, 0f, kusaZ, 0f, 0f);
+                }
+                return;
+            }
+
+            if (phase != ShinjukuPhase.Battle && phase != ShinjukuPhase.KashimoBattle && phase != ShinjukuPhase.YujiHigurumaBattle && phase != ShinjukuPhase.YutaYujiBattle && phase != ShinjukuPhase.MakiBattle && phase != ShinjukuPhase.KusakabeBattle) return;
 
             // Active Battle Step
             if (worldSlashUnlockDelay > 0f)
@@ -1375,6 +1690,16 @@ namespace WarGod.Core
             {
                 UpdateYutaAndYuji(dt);
             }
+            else if (phase == ShinjukuPhase.MakiBattle)
+            {
+                UpdateMaki(dt);
+                SeparateBodies(ref sukunaX, ref sukunaZ, ref makiX, ref makiZ, 1.60f);
+            }
+            else if (phase == ShinjukuPhase.KusakabeBattle)
+            {
+                UpdateKusakabe(dt);
+                SeparateBodies(ref sukunaX, ref sukunaZ, ref kusaX, ref kusaZ, 1.65f);
+            }
             else if (phase == ShinjukuPhase.Battle)
             {
                 UpdateGojo(dt);
@@ -1408,6 +1733,14 @@ namespace WarGod.Core
             if (yutaStunSukunaT > 0f) yutaStunSukunaT = Math.Max(0f, yutaStunSukunaT - dt);
             if (sukunaGrabbedT > 0f) sukunaGrabbedT = Math.Max(0f, sukunaGrabbedT - dt);
             yutaHitFlashT = Math.Max(0f, yutaHitFlashT - dt);
+            makiHitFlashT = Math.Max(0f, makiHitFlashT - dt);
+            kusaHitFlashT = Math.Max(0f, kusaHitFlashT - dt);
+            if (makiStealthT > 0f) makiStealthT = Math.Max(0f, makiStealthT - dt);
+            if (soulTraumaT > 0f) soulTraumaT = Math.Max(0f, soulTraumaT - dt);
+            if (kusaInterceptCd > 0f) kusaInterceptCd = Math.Max(0f, kusaInterceptCd - dt);
+            if (kusaInterceptRecoveryT > 0f) kusaInterceptRecoveryT = Math.Max(0f, kusaInterceptRecoveryT - dt);
+            if (kusaDomainBrokenT > 0f) kusaDomainBrokenT = Math.Max(0f, kusaDomainBrokenT - dt);
+            if (kusaSimpleDomainCd > 0f) kusaSimpleDomainCd = Math.Max(0f, kusaSimpleDomainCd - dt);
             _cleaveWarnCd = Math.Max(0f, _cleaveWarnCd - dt);
             _shrineSealWarnCd = Math.Max(0f, _shrineSealWarnCd - dt);
             _lockWarnCd = Math.Max(0f, _lockWarnCd - dt);
@@ -1441,7 +1774,7 @@ namespace WarGod.Core
                 }
             }
 
-            if (r3Active || r4Active)
+            if (r3Active || r4Active || r5Active || r6Active)
             {
                 if (outputRecoverDelayT > 0f) outputRecoverDelayT = Math.Max(0f, outputRecoverDelayT - dt);
                 else if (sukunaOutput < 1.0f) sukunaOutput = Math.Min(1.0f, sukunaOutput + 0.04f * dt);
@@ -1489,7 +1822,7 @@ namespace WarGod.Core
         {
             float m = damageMult;
             if (paralyzeT > 0f) m *= 0.50f;
-            if (r3Active || r4Active) m *= sukunaOutput;
+            if (r3Active || r4Active || r5Active || r6Active) m *= sukunaOutput;
             if (trialDmgBuffT > 0f) m *= 1.25f;
             return m;
         }
@@ -1931,9 +2264,11 @@ namespace WarGod.Core
                 else
                 {
                     cdRct = 12.0f;
-                    float heal = sukunaMaxHp * 0.50f;
+                    float pct = sukunaHeartWound ? 0.25f : 0.50f;
+                    float heal = sukunaMaxHp * pct;
                     sukunaHp = Math.Min(sukunaMaxHp, sukunaHp + heal);
-                    Emit("rct_heal", "反转术式 +" + ((int)heal), sukunaX, sukunaY + 1.4f, sukunaZ, heal, 0f);
+                    string rctLbl = sukunaHeartWound ? ("反转术式(失心泵血) +" + ((int)heal)) : ("反转术式 +" + ((int)heal));
+                    Emit("rct_heal", rctLbl, sukunaX, sukunaY + 1.4f, sukunaZ, heal, 0f);
                     Emit("sfx", "heal", sukunaX, sukunaY, sukunaZ, 1.05f, 0f);
                 }
             }
@@ -2108,6 +2443,8 @@ namespace WarGod.Core
                 else if (yujiAlive) DamageYuji(amount, source);
                 else if (yutaAlive) DamageYuta(amount, source);
             }
+            else if (phase == ShinjukuPhase.MakiBattle) DamageMaki(amount, source);
+            else if (phase == ShinjukuPhase.KusakabeBattle) DamageKusakabe(amount, source);
             else DamageGojo(amount, source);
         }
 
@@ -2117,10 +2454,15 @@ namespace WarGod.Core
             if (!woundedMeguna && !finaleLocked1Pct)
                 sukunaHp = Math.Min(sukunaMaxHp, sukunaHp + sukunaMaxHp * 0.20f);
             bool restoredOut = false;
-            if ((r3Active || r4Active) && sukunaOutput < 1.0f)
+            if ((r3Active || r4Active || r5Active || r6Active) && sukunaOutput < 1.0f)
             {
                 sukunaOutput = 1.0f;
                 restoredOut = true;
+            }
+            if (sukunaHeartWound)
+            {
+                sukunaHeartWound = false;
+                Emit("feedback", "黑闪修复心跳节奏！[F] 反转术式恢复至 50%！", sukunaX, sukunaY + 1.8f, sukunaZ, 0f, 0f);
             }
             bool unlockedShrine = false;
             if (shrineDisabled)
@@ -2180,10 +2522,7 @@ namespace WarGod.Core
                     }
                     else
                     {
-                        if (shrineActive) { shrineActive = false; Emit("shrine_close", "", 0f, 0f, 0f, 0f, 0f); }
-                        phase = ShinjukuPhase.Victory;
-                        phaseT = 0f;
-                        Emit("victory", "新宿四连战 · 全面制霸！", yujiX, 0f, yujiZ, 0f, 0f);
+                        BeginMakiAmbush();
                     }
                 }
                 else if (higurumaAlive)
@@ -2937,6 +3276,315 @@ namespace WarGod.Core
             }
         }
 
+        public void DamageMaki(float amount, string source)
+        {
+            if (phase != ShinjukuPhase.MakiBattle || !makiAlive || amount <= 0f) return;
+            if (RollBlackFlash()) ApplySukunaBlackFlashBonus(ref amount, ref source, makiX, makiY, makiZ);
+            makiHp = Math.Max(0f, makiHp - amount);
+            makiHitFlashT = 0.14f;
+            Emit("maki_dmg", source, makiX, makiY + 2.1f, makiZ, amount, 0f);
+
+            float trig = MAKI_MAX_HP * MAKI_FINISHER_PCT;
+            if (makiHp <= trig)
+            {
+                makiHp = trig;
+                makiIaiTeleT = 0f;
+                makiStealthT = 0f;
+                orbs.Clear();
+                slashes.Clear();
+                phase = ShinjukuPhase.MakiBlackFlashFinisher;
+                phaseT = 0f;
+                makiFinisherT = 0f;
+                makiFinisherHitDone = false;
+                SetSubtitle("「你强加给我的角色——让我首次产生了想要证明的欲望！」", 3.0f, 4f);
+                Emit("maki_finisher_start", "极度亢奋 · 全力黑闪", sukunaX, 1.5f, sukunaZ, 0f, 0f);
+                Emit("sfx", "heavyhit", makiX, 1.4f, makiZ, 1.15f, 0f);
+            }
+        }
+
+        private void UpdateMaki(float dt)
+        {
+            if (!makiAlive) return;
+            makiAnimT = Math.Max(0f, makiAnimT - dt);
+            float dx = sukunaX - makiX, dz = sukunaZ - makiZ;
+            float dist = GameMath.Hypot(dx, dz);
+            if (dist > 0.05f) makiYaw = (float)Math.Atan2(dx, dz);
+
+            // Air-hop vertical arc during zero-CE stealth blitz
+            if (makiAirHopT > 0f)
+            {
+                makiAirHopT = Math.Max(0f, makiAirHopT - dt);
+                float u = 1f - makiAirHopT / 0.60f;
+                makiY = (float)Math.Sin(u * GameMath.PI) * 3.8f;
+            }
+            else makiY = 0f;
+
+            // Iai linear flash thrust (0.65s telegraph -> 14m dash)
+            if (makiIaiTeleT > 0f)
+            {
+                makiIaiTeleT -= dt;
+                if (makiIaiTeleT <= 0f)
+                {
+                    makiIaiTeleT = 0f;
+                    makiIaiCd = 6.8f;
+                    makiAnimT = 0.44f;
+                    float tx = makiIaiTargetX, tz = makiIaiTargetZ;
+                    ClampToArena(ref tx, ref tz, 1.0f);
+                    makiX = tx; makiZ = tz;
+                    EmitLine("maki_iai_dash", makiIaiStartX, 1.3f, makiIaiStartZ, makiX, 1.3f, makiZ, 125f);
+                    Emit("sfx", "jjk_slash", makiX, 1.3f, makiZ, 1.25f, 0f);
+                    float dSeg = DistPointToSegment(sukunaX, sukunaZ, makiIaiStartX, makiIaiStartZ, makiX, makiZ);
+                    if (dSeg <= 2.3f) DamageSukunaFromR56(125f, "释魂刀·拔刀突刺", true);
+                }
+                return;
+            }
+
+            // Aggressive zero-CE flanking chase
+            float spd = 14.4f;
+            if (dist > 3.1f)
+            {
+                float nx = dx / dist, nz = dz / dist;
+                float lx = -nz * _makiStrafeDir, lz = nx * _makiStrafeDir;
+                makiX += (nx * 0.86f + lx * 0.48f) * spd * dt;
+                makiZ += (nz * 0.86f + lz * 0.48f) * spd * dt;
+                ClampToArena(ref makiX, ref makiZ, 0.9f);
+            }
+
+            // Air-Hop Stealth Blitz
+            makiBlitzCd -= dt;
+            if (makiBlitzCd <= 0f && dist >= 4.2f)
+            {
+                makiBlitzCd = 4.6f;
+                makiStealthT = 0.60f;
+                makiAirHopT = 0.60f;
+                _makiStrafeDir = -_makiStrafeDir;
+                float ang = (float)Math.Atan2(-dz, -dx) + _makiStrafeDir * 1.15f;
+                makiX = sukunaX + (float)Math.Cos(ang) * 4.8f;
+                makiZ = sukunaZ + (float)Math.Sin(ang) * 4.8f;
+                ClampToArena(ref makiX, ref makiZ, 1.2f);
+                Emit("maki_air_hop", "零咒力 · 踏空隐匿", makiX, 1.2f, makiZ, 0f, 3.2f);
+                Emit("sfx", "dash", makiX, 1.2f, makiZ, 1.32f, 0f);
+            }
+
+            // SSK 3-hit melee combo
+            makiAtkCd -= dt;
+            if (dist <= 3.9f && makiAtkCd <= 0f)
+            {
+                if (_makiComboLeft <= 0) _makiComboLeft = 3;
+                _makiComboLeft--;
+                makiAtkCd = _makiComboLeft > 0 ? 0.48f : 1.55f;
+                makiAnimT = 0.34f;
+                soulTraumaT = 3.5f;
+                Emit("maki_ssk_slash", "", sukunaX, 1.35f, sukunaZ, makiYaw, 0f);
+                Emit("sfx", "jjk_slash", makiX, 1.3f, makiZ, 1.15f, 0f);
+                DamageSukunaFromR56(72f, "释魂刀·裂魂斩", true);
+            }
+
+            // Iai thrust trigger
+            makiIaiCd -= dt;
+            if (makiIaiCd <= 0f && dist >= 4.5f && dist <= 15.5f)
+            {
+                makiIaiTeleT = 0.65f;
+                makiIaiStartX = makiX; makiIaiStartZ = makiZ;
+                float nx = dist > 0.05f ? dx / dist : 0f;
+                float nz = dist > 0.05f ? dz / dist : 1f;
+                makiIaiTargetX = makiX + nx * 14f;
+                makiIaiTargetZ = makiZ + nz * 14f;
+                EmitLine("maki_iai_tele", makiX, 1.3f, makiZ, makiIaiTargetX, 1.3f, makiIaiTargetZ, 0.65f);
+                Emit("sfx", "blip", makiX, 1.4f, makiZ, 1.45f, 0f);
+            }
+        }
+
+        public void DamageKusakabe(float amount, string source)
+        {
+            if (phase != ShinjukuPhase.KusakabeBattle || !kusaAlive || amount <= 0f) return;
+
+            if (kusaSimpleDomainActive && kusaDomainBrokenT <= 0f)
+            {
+                if (source == "灶「开」" || source == "世界斩" || source == "御厨子·解" || source == "御厨子·捌")
+                {
+                    kusaSimpleDomainActive = false;
+                    kusaDomainBrokenT = KUSAKABE_BROKEN_STUN;
+                    kusaSimpleDomainCd = 7.5f;
+                    kusaEveningMoonTeleT = 0f;
+                    kusaEveningMoonHitsLeft = 0;
+                    SetSubtitle("简易领域轰碎！日下部笃也陷入 3.5 秒崩解易伤（+30%）！", 2.6f, 0f);
+                    Emit("kusa_domain_shatter", "简易领域崩解！", kusaX, 0.5f, kusaZ, 0f, kusaSimpleDomainR);
+                    Emit("sfx", "explode", kusaX, 1.2f, kusaZ, 0.85f, 0f);
+                }
+                else if (source == "解")
+                {
+                    amount *= (1.0f - SIMPLE_DOMAIN_REDUCE);
+                    Emit("kusa_domain_reduce", "简易领域 -40%", kusaX, kusaY + 1.6f, kusaZ, amount, 0f);
+                }
+            }
+
+            if (kusaDomainBrokenT > 0f) amount *= KUSAKABE_BROKEN_VULN;
+            if (RollBlackFlash()) ApplySukunaBlackFlashBonus(ref amount, ref source, kusaX, kusaY, kusaZ);
+
+            kusaHp = Math.Max(0f, kusaHp - amount);
+            kusaHitFlashT = 0.14f;
+            Emit("kusa_dmg", source, kusaX, kusaY + 2.1f, kusaZ, amount, 0f);
+
+            if (!kusaPhase2Blade && kusaHp > 0f && kusaHp <= KUSAKABE_MAX_HP * 0.40f)
+            {
+                kusaPhase2Blade = true;
+                SetSubtitle("「断了又如何——用咒力接上就是了！」（咒力刀刃二阶段！）", 3.0f, 1f);
+                Emit("kusa_energy_blade", "断刀续接咒力刃！", kusaX, 1.4f, kusaZ, 0f, 0f);
+                Emit("sfx", "formup", kusaX, 1.3f, kusaZ, 1.1f, 0f);
+            }
+
+            float trig = KUSAKABE_MAX_HP * KUSAKABE_FINISHER_PCT;
+            if (kusaHp <= trig)
+            {
+                kusaHp = trig;
+                kusaSimpleDomainActive = false;
+                kusaEveningMoonTeleT = 0f;
+                kusaEveningMoonHitsLeft = 0;
+                orbs.Clear();
+                slashes.Clear();
+                phase = ShinjukuPhase.KusakabeXSlashFinisher;
+                phaseT = 0f;
+                kusaFinisherT = 0f;
+                kusaFinisherHitDone = false;
+                SetSubtitle("宿傩单手捏住咒力刀刃——「看好了，接下来就是这一招。」", 3.0f, 4f);
+                Emit("kusa_finisher_start", "不动零前置「解」", sukunaX, 1.5f, sukunaZ, 0f, 0f);
+                Emit("sfx", "heavyhit", kusaX, 1.4f, kusaZ, 1.1f, 0f);
+            }
+        }
+
+        private void UpdateKusakabe(float dt)
+        {
+            if (!kusaAlive) return;
+            kusaAnimT = Math.Max(0f, kusaAnimT - dt);
+            float dx = sukunaX - kusaX, dz = sukunaZ - kusaZ;
+            float dist = GameMath.Hypot(dx, dz);
+            if (dist > 0.05f) kusaYaw = (float)Math.Atan2(dx, dz);
+
+            // Re-open Simple Domain after shatter cooldown
+            if (!kusaSimpleDomainActive && kusaDomainBrokenT <= 0f && kusaSimpleDomainCd <= 0f)
+            {
+                kusaSimpleDomainActive = true;
+                kusaSimpleDomainR = SIMPLE_DOMAIN_RADIUS;
+                SetSubtitle("日下部笃也重新展开「新阴流 · 简易领域」！", 2.2f, 1f);
+                Emit("kusa_domain_reopen", "新阴流 · 简易领域", kusaX, 0.3f, kusaZ, kusaSimpleDomainR, 0f);
+                Emit("sfx", "jjk_domain", kusaX, 1.1f, kusaZ, 0.85f, 0f);
+            }
+
+            // Broken / Parry recovery opening window (perfect for [RMB] 捌!)
+            if (kusaDomainBrokenT > 0f || kusaInterceptRecoveryT > 0f) return;
+
+            // Evening Moon (夕月) 5-hit iai barrage
+            if (kusaEveningMoonTeleT > 0f)
+            {
+                kusaEveningMoonTeleT -= dt;
+                if (kusaEveningMoonTeleT <= 0f)
+                {
+                    kusaEveningMoonTeleT = 0f;
+                    kusaEveningMoonHitsLeft = 5;
+                    kusaEveningMoonTickT = 0.02f;
+                    kusaEveningMoonCd = kusaPhase2Blade ? 7.2f : 9.0f;
+                    SetSubtitle("「新阴流 · 夕月」—— 超高速五连居合！", 2.0f, 1f);
+                }
+                return;
+            }
+            if (kusaEveningMoonHitsLeft > 0)
+            {
+                kusaEveningMoonTickT -= dt;
+                if (kusaEveningMoonTickT <= 0f)
+                {
+                    kusaEveningMoonHitsLeft--;
+                    kusaEveningMoonTickT = 0.22f;
+                    kusaAnimT = 0.26f;
+                    Emit("kusa_evening_moon_slash", "夕月", sukunaX, 1.35f, sukunaZ, kusaYaw + kusaEveningMoonHitsLeft * 0.7f, 0f);
+                    Emit("sfx", "jjk_slash", sukunaX, 1.3f, sukunaZ, 1.18f, 0f);
+                    if (dist <= kusaSimpleDomainR + 1.5f)
+                        DamageSukunaFromR56(48f, "夕月·居合斩", false);
+                }
+                return;
+            }
+
+            // Disciplined swordsman spacing
+            float spd = kusaPhase2Blade ? 10.6f : 8.6f;
+            if (dist > 0.1f)
+            {
+                float nx = dx / dist, nz = dz / dist;
+                float lx = -nz * _kusaStrafeDir, lz = nx * _kusaStrafeDir;
+                float fwd = dist > 6.8f ? 0.72f : (dist < 3.6f ? -0.32f : 0.05f);
+                kusaX += (nx * fwd + lx * 0.65f) * spd * dt;
+                kusaZ += (nz * fwd + lz * 0.65f) * spd * dt;
+                ClampToArena(ref kusaX, ref kusaZ, 0.9f);
+            }
+
+            // Simple Domain Melee Auto-Intercept!
+            if (kusaSimpleDomainActive && dist <= 4.2f && kusaInterceptCd <= 0f)
+            {
+                kusaInterceptCd = 2.6f;
+                kusaInterceptRecoveryT = 0.80f;
+                kusaAnimT = 0.38f;
+                Emit("kusa_melee_intercept", "自动迎击！", sukunaX, 1.35f, sukunaZ, kusaYaw, 0f);
+                Emit("sfx", "block", kusaX, 1.3f, kusaZ, 1.18f, 0f);
+                DamageSukunaFromR56(68f, "简易领域·自动迎击", false);
+                return;
+            }
+
+            // Phase 2 knockback flying kick
+            kusaKickCd -= dt;
+            if (kusaPhase2Blade && dist <= 4.8f && kusaKickCd <= 0f)
+            {
+                kusaKickCd = 5.5f;
+                kusaAnimT = 0.36f;
+                if (dist > 0.1f)
+                {
+                    sukunaX += (dx / dist) * 4.5f;
+                    sukunaZ += (dz / dist) * 4.5f;
+                    ClampToArena(ref sukunaX, ref sukunaZ, 0.7f);
+                }
+                Emit("kusa_kick", "飞踢击退！", sukunaX, 1.2f, sukunaZ, kusaYaw, 3.6f);
+                Emit("sfx", "heavyhit", sukunaX, 1.2f, sukunaZ, 0.95f, 0f);
+                DamageSukunaFromR56(65f, "日下部·飞踢", false);
+                return;
+            }
+
+            // Standard katana slash
+            kusaAtkCd -= dt;
+            if (dist <= 4.0f && kusaAtkCd <= 0f)
+            {
+                kusaAtkCd = kusaPhase2Blade ? 1.15f : 1.55f;
+                kusaAnimT = 0.32f;
+                Emit("kusa_katana_slash", "", sukunaX, 1.35f, sukunaZ, kusaYaw, 0f);
+                Emit("sfx", "jjk_slash", kusaX, 1.3f, kusaZ, 1.0f, 0f);
+                DamageSukunaFromR56(kusaPhase2Blade ? 72f : 58f, kusaPhase2Blade ? "咒力刀刃" : "拔刀斩", false);
+            }
+
+            // Evening Moon telegraph
+            kusaEveningMoonCd -= dt;
+            if (kusaEveningMoonCd <= 0f && kusaSimpleDomainActive && dist <= kusaSimpleDomainR + 1.5f)
+            {
+                kusaEveningMoonTeleT = 0.75f;
+                Emit("kusa_evening_moon_tele", "夕月蓄力！准备 [Shift] 闪避！", kusaX, 0.3f, kusaZ, 0.75f, kusaSimpleDomainR);
+                Emit("sfx", "blip", kusaX, 1.3f, kusaZ, 1.4f, 0f);
+            }
+        }
+
+        public void DamageSukunaFromR56(float amount, string source, bool isMaki)
+        {
+            if ((phase != ShinjukuPhase.MakiBattle && phase != ShinjukuPhase.KusakabeBattle) || amount <= 0f) return;
+            if (sukunaInvulnT > 0f) return;
+            sukunaHp = Math.Max(0f, sukunaHp - amount);
+            sukunaHitFlashT = 0.18f;
+            flashRed = Math.Max(flashRed, 0.42f);
+            shake = Math.Max(shake, 0.50f);
+            Emit("sukuna_dmg", source, sukunaX, sukunaY + 2.0f, sukunaZ, amount, 0f);
+            Emit("sfx", "hurt", sukunaX, sukunaY, sukunaZ, 0.95f, 0f);
+            if (sukunaHp <= 0f)
+            {
+                phase = ShinjukuPhase.Defeat;
+                phaseT = 0f;
+                Emit("defeat", isMaki ? "宿傩败于零咒力天与咒缚・禅院真希……" : "宿傩败于最强一级咒术师・日下部笃也……", sukunaX, sukunaY, sukunaZ, 0f, 0f);
+            }
+        }
+
         public void DamageSukunaFromR3(float amount, string source, bool isYujiMelee, float customBfChance)
         {
             if (phase != ShinjukuPhase.YujiHigurumaBattle || amount <= 0f) return;
@@ -3541,6 +4189,55 @@ namespace WarGod.Core
                     {
                         if (sl.type == "fuga_arrow") DetonateFuga(sl.x, sl.y, sl.z);
                         else DamageYuta(sl.dmg, "解");
+                        slashes.RemoveAt(i);
+                        continue;
+                    }
+                }
+                else if (phase == ShinjukuPhase.MakiBattle)
+                {
+                    if (makiAlive && GameMath.Hypot(sl.x - makiX, sl.z - makiZ) <= sl.r + 1.15f)
+                    {
+                        if (sl.type == "fuga_arrow") DetonateFuga(sl.x, sl.y, sl.z);
+                        else
+                        {
+                            float castDist = GameMath.Hypot(sukunaX - makiX, sukunaZ - makiZ);
+                            if (sl.type == "dismantle" && castDist > MAKI_PARRY_DIST)
+                            {
+                                makiRangedDismantleHits++;
+                                if (makiRangedDismantleHits % MAKI_PARRY_EVERY == 0)
+                                {
+                                    makiX += 3.2f * _makiStrafeDir;
+                                    ClampToArena(ref makiX, ref makiZ, 0.9f);
+                                    Emit("maki_parry_dismantle", "看穿斩击！", makiX, 1.5f, makiZ, makiYaw, 0f);
+                                    Emit("sfx", "block", makiX, 1.4f, makiZ, 1.25f, 0f);
+                                    slashes.RemoveAt(i);
+                                    continue;
+                                }
+                            }
+                            DamageMaki(sl.dmg, "解");
+                        }
+                        slashes.RemoveAt(i);
+                        continue;
+                    }
+                }
+                else if (phase == ShinjukuPhase.KusakabeBattle)
+                {
+                    if (sl.type == "dismantle" && kusaSimpleDomainActive && kusaDomainBrokenT <= 0f
+                        && kusaInterceptCd <= 0f && kusaInterceptRecoveryT <= 0f
+                        && GameMath.Hypot(sl.x - kusaX, sl.z - kusaZ) <= kusaSimpleDomainR)
+                    {
+                        kusaInterceptCd = 2.2f;
+                        kusaInterceptRecoveryT = 0.80f;
+                        kusaAnimT = 0.32f;
+                        Emit("kusa_auto_intercept", "简易领域·迎击弹开！", kusaX, 1.5f, kusaZ, kusaYaw, 0f);
+                        Emit("sfx", "block", kusaX, 1.4f, kusaZ, 1.3f, 0f);
+                        slashes.RemoveAt(i);
+                        continue;
+                    }
+                    if (kusaAlive && GameMath.Hypot(sl.x - kusaX, sl.z - kusaZ) <= sl.r + 1.15f)
+                    {
+                        if (sl.type == "fuga_arrow") DetonateFuga(sl.x, sl.y, sl.z);
+                        else DamageKusakabe(sl.dmg, "解");
                         slashes.RemoveAt(i);
                         continue;
                     }

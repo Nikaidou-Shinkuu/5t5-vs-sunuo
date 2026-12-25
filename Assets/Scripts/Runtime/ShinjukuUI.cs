@@ -97,6 +97,8 @@ namespace WarGod.Runtime
         public Action onPreviewKashimo;
         public Action onPreviewYujiHiguruma;
         public Action onPreviewYutaYuji;
+        public Action onPreviewMaki;
+        public Action onPreviewKusakabe;
         public Action<int> onTrialChoice;
         public Action<float, float, float> onVolumesChanged;
 
@@ -433,12 +435,14 @@ namespace WarGod.Runtime
             _slMaster = MakeSlider(pc.transform, "主音量", 0.66f, audio.volMaster);
             _slBgm = MakeSlider(pc.transform, "BGM", 0.54f, audio.volBgm);
             _slSfx = MakeSlider(pc.transform, "音效", 0.42f, audio.volSfx);
-            MakeBtn(pc.transform, "预览：鹿紫云一", new Color(0.16f, 0.44f, 0.62f), new Vector2(0.06f, 0.28f), new Vector2(0.34f, 0.39f), Vector2.zero, Vector2.zero, () => onPreviewKashimo?.Invoke(), 13);
-            MakeBtn(pc.transform, "预览：虎杖 & 日车", new Color(0.56f, 0.18f, 0.24f), new Vector2(0.36f, 0.28f), new Vector2(0.64f, 0.39f), Vector2.zero, Vector2.zero, () => onPreviewYujiHiguruma?.Invoke(), 13);
-            MakeBtn(pc.transform, "预览：虎杖 & 乙骨", new Color(0.58f, 0.22f, 0.46f), new Vector2(0.66f, 0.28f), new Vector2(0.94f, 0.39f), Vector2.zero, Vector2.zero, () => onPreviewYutaYuji?.Invoke(), 13);
-            MakeBtn(pc.transform, "继续战斗 [Esc]", new Color(0.84f, 0.36f, 0.12f), new Vector2(0.06f, 0.08f), new Vector2(0.36f, 0.22f), Vector2.zero, Vector2.zero, () => onTogglePause?.Invoke(), 15);
-            MakeBtn(pc.transform, "重新决战", new Color(0.34f, 0.22f, 0.52f), new Vector2(0.38f, 0.08f), new Vector2(0.64f, 0.22f), Vector2.zero, Vector2.zero, () => onRestart?.Invoke(), 15);
-            MakeBtn(pc.transform, "返回标题", new Color(0.56f, 0.16f, 0.22f), new Vector2(0.66f, 0.08f), new Vector2(0.94f, 0.22f), Vector2.zero, Vector2.zero, () => onExitTitle?.Invoke(), 15);
+            MakeBtn(pc.transform, "鹿紫云一", new Color(0.16f, 0.44f, 0.62f), new Vector2(0.06f, 0.315f), new Vector2(0.34f, 0.395f), Vector2.zero, Vector2.zero, () => onPreviewKashimo?.Invoke(), 13);
+            MakeBtn(pc.transform, "虎杖 & 日车", new Color(0.56f, 0.18f, 0.24f), new Vector2(0.36f, 0.315f), new Vector2(0.64f, 0.395f), Vector2.zero, Vector2.zero, () => onPreviewYujiHiguruma?.Invoke(), 13);
+            MakeBtn(pc.transform, "虎杖 & 乙骨", new Color(0.58f, 0.22f, 0.46f), new Vector2(0.66f, 0.315f), new Vector2(0.94f, 0.395f), Vector2.zero, Vector2.zero, () => onPreviewYutaYuji?.Invoke(), 13);
+            MakeBtn(pc.transform, "禅院真希（第 5 战）", new Color(0.16f, 0.40f, 0.34f), new Vector2(0.06f, 0.225f), new Vector2(0.49f, 0.305f), Vector2.zero, Vector2.zero, () => onPreviewMaki?.Invoke(), 13);
+            MakeBtn(pc.transform, "日下部笃也（第 6 战）", new Color(0.20f, 0.34f, 0.52f), new Vector2(0.51f, 0.225f), new Vector2(0.94f, 0.305f), Vector2.zero, Vector2.zero, () => onPreviewKusakabe?.Invoke(), 13);
+            MakeBtn(pc.transform, "继续战斗 [Esc]", new Color(0.84f, 0.36f, 0.12f), new Vector2(0.06f, 0.06f), new Vector2(0.36f, 0.19f), Vector2.zero, Vector2.zero, () => onTogglePause?.Invoke(), 15);
+            MakeBtn(pc.transform, "重新决战", new Color(0.34f, 0.22f, 0.52f), new Vector2(0.38f, 0.06f), new Vector2(0.64f, 0.19f), Vector2.zero, Vector2.zero, () => onRestart?.Invoke(), 15);
+            MakeBtn(pc.transform, "返回标题", new Color(0.56f, 0.16f, 0.22f), new Vector2(0.66f, 0.06f), new Vector2(0.94f, 0.19f), Vector2.zero, Vector2.zero, () => onExitTitle?.Invoke(), 15);
             _pauseModal.SetActive(false);
 
             // Victory / Defeat Modal
@@ -581,14 +585,15 @@ namespace WarGod.Runtime
             _flashRedImg.color = new Color(0.95f, 0.08f, 0.14f, Mathf.Clamp01(e.flashRed) * 0.45f);
             _flashWhiteImg.color = new Color(1f, 0.98f, 1f, Mathf.Clamp01(e.flashWhite) * 0.72f);
 
-            // World-slash spatial cut line (Gojo climax + Ch. 251 Yuta finisher)
+            // World-slash spatial cut line (Gojo climax + Yuta finisher + Kusakabe X-slash)
             bool showGojoSlash = e.phase == ShinjukuPhase.WorldSlash && e.worldSlashT >= 0.72f && e.worldSlashT <= 1.35f;
             bool showYutaSlash = e.phase == ShinjukuPhase.YutaWorldSlashFinisher && e.yutaSlashFinisherT >= 1.10f && e.yutaSlashFinisherT <= 1.78f;
-            if (showGojoSlash || showYutaSlash)
+            bool showKusaSlash = e.phase == ShinjukuPhase.KusakabeXSlashFinisher && e.kusaFinisherT >= 1.10f && e.kusaFinisherT <= 1.85f;
+            if (showGojoSlash || showYutaSlash || showKusaSlash)
             {
-                float t0 = showGojoSlash ? (e.worldSlashT - 0.72f) / 0.63f : (e.yutaSlashFinisherT - 1.10f) / 0.68f;
+                float t0 = showGojoSlash ? (e.worldSlashT - 0.72f) / 0.63f : (showYutaSlash ? (e.yutaSlashFinisherT - 1.10f) / 0.68f : (e.kusaFinisherT - 1.10f) / 0.75f);
                 float u = 1f - Mathf.Clamp01(t0);
-                _worldSlashLineImg.color = new Color(1f, 1f, 1f, u);
+                _worldSlashLineImg.color = new Color(1f, showKusaSlash ? 0.35f : 1f, showKusaSlash ? 0.38f : 1f, u);
                 _worldSlashLineImg.rectTransform.sizeDelta = new Vector2(2600f, 6f + u * 34f);
             }
             else _worldSlashLineImg.color = new Color(1f, 1f, 1f, 0f);
@@ -602,21 +607,30 @@ namespace WarGod.Runtime
                 _introBlackLbl.color = new Color(0.98f, 0.93f, 0.80f, Mathf.Clamp01(alpha));
             }
 
-            // Opening 1s Purple Dodge alert
-            bool showOpenAlert = e.phase == ShinjukuPhase.OpeningDodge && !e.openingDodged;
-            _openingAlertBox.SetActive(showOpenAlert);
-            if (showOpenAlert)
+            // Opening 1s Purple Dodge alert OR Maki 0.7s Heart-Stab Ambush alert!
+            bool showOpenPurple = e.phase == ShinjukuPhase.OpeningDodge && !e.openingDodged;
+            bool showMakiAmbush = e.phase == ShinjukuPhase.MakiAmbush && e.phaseT >= ShinjukuEngine.MAKI_AMBUSH_DODGE_START && e.phaseT <= ShinjukuEngine.MAKI_AMBUSH_DODGE_END && !e.makiAmbushDodged;
+            _openingAlertBox.SetActive(showOpenPurple || showMakiAmbush);
+            if (showOpenPurple)
             {
                 float left = Mathf.Max(0f, 1.0f - e.phaseT);
                 _openingAlertLbl.text = $"危险！200% 虚式·「茈」来袭！立即按 [Shift] 闪避！ ({left:F2}s)";
                 _openingAlertFill.anchorMax = new Vector2(Mathf.Clamp01(left), 1f);
             }
+            else if (showMakiAmbush)
+            {
+                float left = Mathf.Max(0f, ShinjukuEngine.MAKI_AMBUSH_DODGE_END - e.phaseT);
+                _openingAlertLbl.text = $"危险！释魂刀偷袭后心！立即按 [Shift] 闪避！ ({left:F2}s)";
+                _openingAlertFill.anchorMax = new Vector2(Mathf.Clamp01(left / 0.70f), 1f);
+            }
 
-            // Show HUD during Battle / WorldSlash / Kashimo / Round 3 / Round 4
+            // Show HUD during all battle phases (Rounds 1-6)
             bool isKashimo = e.phase == ShinjukuPhase.KashimoBattle || e.phase == ShinjukuPhase.HeianTransform || e.phase == ShinjukuPhase.KashimoWaffleFinisher;
             bool isR3 = e.IsRound3Phase();
             bool isR4 = e.IsRound4Phase();
-            bool showHud = e.phase == ShinjukuPhase.Battle || e.phase == ShinjukuPhase.WorldSlash || isKashimo || isR3 || isR4;
+            bool isR5 = e.IsRound5Phase();
+            bool isR6 = e.IsRound6Phase();
+            bool showHud = e.phase == ShinjukuPhase.Battle || e.phase == ShinjukuPhase.WorldSlash || isKashimo || isR3 || isR4 || isR5 || isR6;
             _hudRoot.SetActive(showHud);
             if (_heianBannerBox != null) _heianBannerBox.SetActive(e.phase == ShinjukuPhase.HeianTransform);
             if (_kashimoPlaqueRight != null) _kashimoPlaqueRight.SetActive(e.phase == ShinjukuPhase.KashimoIntro);
@@ -667,8 +681,29 @@ namespace WarGod.Runtime
 
                 if (_lightningBox != null)
                 {
-                    _lightningBox.SetActive(isKashimo || isR3 || isR4);
-                    if (isR4)
+                    _lightningBox.SetActive(isKashimo || isR3 || isR4 || isR5 || isR6);
+                    if (isR5)
+                    {
+                        if (e.sukunaHeartWound)
+                        {
+                            _lightningBox.GetComponent<Image>().color = new Color(0.32f, 0.06f, 0.10f, 0.92f);
+                            _lightningLbl.text = "❤ 失心泵血：[F] 反转术式降为 25%（黑闪修复）";
+                            _lightningLbl.color = new Color(1f, 0.56f, 0.60f);
+                        }
+                        else
+                        {
+                            _lightningBox.GetComponent<Image>().color = new Color(0.08f, 0.18f, 0.16f, 0.88f);
+                            _lightningLbl.text = $"⚡ 咒力出力 {Mathf.RoundToInt(e.sukunaOutput * 100f)}%  |  贴身 [RMB] 捌 破除看穿！";
+                            _lightningLbl.color = new Color(0.68f, 1f, 0.88f);
+                        }
+                    }
+                    else if (isR6)
+                    {
+                        _lightningBox.GetComponent<Image>().color = e.kusaDomainBrokenT > 0f ? new Color(0.28f, 0.20f, 0.06f, 0.92f) : new Color(0.08f, 0.16f, 0.24f, 0.90f);
+                        _lightningLbl.text = e.kusaDomainBrokenT > 0f ? $"★ 简易领域已崩解 ({e.kusaDomainBrokenT:F1}s) — 易伤 +30%！" : "⚔ 闪避骗招打 [RMB] 捌，或 [E][Z][Q] 轰碎简易领域";
+                        _lightningLbl.color = e.kusaDomainBrokenT > 0f ? new Color(1f, 0.88f, 0.34f) : new Color(0.60f, 0.94f, 1f);
+                    }
+                    else if (isR4)
                     {
                         int outPct = Mathf.RoundToInt(e.sukunaOutput * 100f);
                         bool lowOut = outPct < 100;
@@ -733,8 +768,8 @@ namespace WarGod.Runtime
                 }
 
                 // Adaptation bar (only relevant against Gojo's Infinity!)
-                _adaptHintBox.SetActive(!isKashimo && !isR3 && !isR4 && !e.adaptBarVisible && e.infinityActive);
-                _adaptBox.SetActive(!isKashimo && !isR3 && !isR4 && e.adaptBarVisible);
+                _adaptHintBox.SetActive(!isKashimo && !isR3 && !isR4 && !isR5 && !isR6 && !e.adaptBarVisible && e.infinityActive);
+                _adaptBox.SetActive(!isKashimo && !isR3 && !isR4 && !isR5 && !isR6 && e.adaptBarVisible);
                 if (e.adaptBarVisible)
                 {
                     _adaptFill.anchorMax = new Vector2(Mathf.Clamp01(e.adaptProgress / 100f), 1f);
@@ -746,7 +781,31 @@ namespace WarGod.Runtime
 
                 // Boss bar(s): Gojo / Kashimo / Dual-Boss Round 3 & Round 4
                 if (_r3SecondBarBox != null) _r3SecondBarBox.SetActive(isR3 || isR4);
-                if (isR4)
+                if (isR5)
+                {
+                    _gojoBarBox.SetActive(e.makiAlive);
+                    _gojoBarBgImg.color = new Color(0.06f, 0.14f, 0.13f, 0.92f);
+                    _gojoNameLbl.text = "禅院真希 · 零咒力天与咒缚";
+                    _gojoHpFill.anchorMax = new Vector2(Mathf.Clamp01(e.makiHp / e.makiMaxHp), 1f);
+                    _gojoHpFill.GetComponent<Image>().color = new Color(0.32f, 0.92f, 0.78f);
+                    _gojoHpLag.anchorMax = new Vector2(Mathf.Clamp01(e.makiHpLag / e.makiMaxHp), 1f);
+                    _gojoHpLbl.text = $"{Mathf.CeilToInt(e.makiHp)} / {(int)e.makiMaxHp} ({Mathf.RoundToInt(e.makiHp / e.makiMaxHp * 100f)}%)";
+                    _gojoStateBadge.text = e.makiStealthT > 0f ? "[零咒力隐匿]" : "[看穿第3发远程解]";
+                    _gojoStateBadge.color = e.makiStealthT > 0f ? new Color(1f, 0.92f, 0.50f) : new Color(0.65f, 1f, 0.88f);
+                }
+                else if (isR6)
+                {
+                    _gojoBarBox.SetActive(e.kusaAlive);
+                    _gojoBarBgImg.color = new Color(0.06f, 0.10f, 0.18f, 0.92f);
+                    _gojoNameLbl.text = "日下部笃也 · 最强一级咒术师";
+                    _gojoHpFill.anchorMax = new Vector2(Mathf.Clamp01(e.kusaHp / e.kusaMaxHp), 1f);
+                    _gojoHpFill.GetComponent<Image>().color = e.kusaPhase2Blade ? new Color(0.45f, 0.95f, 1.0f) : new Color(0.76f, 0.68f, 0.48f);
+                    _gojoHpLag.anchorMax = new Vector2(Mathf.Clamp01(e.kusaHpLag / e.kusaMaxHp), 1f);
+                    _gojoHpLbl.text = $"{Mathf.CeilToInt(e.kusaHp)} / {(int)e.kusaMaxHp} ({Mathf.RoundToInt(e.kusaHp / e.kusaMaxHp * 100f)}%)";
+                    _gojoStateBadge.text = e.kusaDomainBrokenT > 0f ? $"[领域崩解 {e.kusaDomainBrokenT:F1}s]" : (e.kusaPhase2Blade ? "[咒力刀刃 · 二阶段]" : (e.kusaSimpleDomainActive ? "[新阴流·简易领域]" : "[重整中]"));
+                    _gojoStateBadge.color = e.kusaDomainBrokenT > 0f ? new Color(1f, 0.86f, 0.34f) : new Color(0.62f, 0.96f, 1f);
+                }
+                else if (isR4)
                 {
                     bool lockYuta = e.yutaAlive && (e.r4LockTarget == 1 || !e.yujiAlive);
                     bool lockYuji = e.yujiAlive && !lockYuta;
@@ -866,10 +925,10 @@ namespace WarGod.Runtime
                 SyncSkill(0, e.cdDismantle, 0.28f, e.shrineActive ? "结印中" : "远程斩击", false);
                 SyncSkill(1, e.cdCleave, 0.55f, e.shrineActive ? "结印中" : (dist <= ShinjukuEngine.CLEAVE_RANGE ? "可发动!" : "需近身"), !e.shrineActive && dist <= ShinjukuEngine.CLEAVE_RANGE && e.cdCleave <= 0.02f);
                 SyncSkill(2, e.cdFuga, 9.0f, e.hwbActive ? "结印中" : ((e.confiscatedSkill == 1 && e.confiscatedT > 0f) ? $"没收{Mathf.CeilToInt(e.confiscatedT)}s" : "5倍炎箭"), false);
-                SyncSkill(3, e.cdDomain, 22.0f, e.shrineDisabled ? "黑闪解锁" : (e.uvClashActive ? "领域对抗!" : (e.shrineActive ? "展开中" : "全场斩击")), e.uvClashActive || (!e.shrineDisabled && (e.phase == ShinjukuPhase.KashimoBattle || e.phase == ShinjukuPhase.YujiHigurumaBattle || e.phase == ShinjukuPhase.YutaYujiBattle) && e.cdDomain <= 0.02f));
+                SyncSkill(3, e.cdDomain, 22.0f, e.shrineDisabled ? "黑闪解锁" : (e.uvClashActive ? "领域对抗!" : (e.shrineActive ? "展开中" : "全场斩击")), e.uvClashActive || (!e.shrineDisabled && (e.phase == ShinjukuPhase.KashimoBattle || e.phase == ShinjukuPhase.YujiHigurumaBattle || e.phase == ShinjukuPhase.YutaYujiBattle || e.phase == ShinjukuPhase.MakiBattle || e.phase == ShinjukuPhase.KusakabeBattle) && e.cdDomain <= 0.02f));
                 if (!e.heianForm)
                     SyncSkill(4, e.cdTenShadows, 14.0f, e.tenShadowsDestroyed ? "已阵亡" : ((e.mahoAlive && e.agitoAlive) ? "已在场" : "双式神"), false);
-                SyncSkill(5, e.cdRct, 12.0f, e.woundedMeguna ? "无法回血" : "回50%血", false);
+                SyncSkill(5, e.cdRct, 12.0f, e.woundedMeguna ? "无法回血" : (e.sukunaHeartWound ? "泵血25%" : "回50%血"), false);
                 SyncSkill(6, e.cdDash, 0.65f, e.sukunaGrabbedT > 0f ? "快挣脱!" : "闪避", e.sukunaGrabbedT > 0f);
                 SyncSkill(7, e.cdWorldSlashZ, ShinjukuEngine.WORLD_SLASH_Z_CD, e.hwbActive ? "结印中" : ((e.confiscatedSkill == 2 && e.confiscatedT > 0f) ? $"没收{Mathf.CeilToInt(e.confiscatedT)}s" : (!e.heianForm ? "原身解锁" : (e.worldSlashChantT > 0f ? "吟唱中" : "10%生命上限"))), e.heianForm && !e.hwbActive && e.cdWorldSlashZ <= 0.02f && !(e.confiscatedSkill == 2 && e.confiscatedT > 0f));
                 if (isR4)
@@ -929,7 +988,12 @@ namespace WarGod.Runtime
             {
                 if (e.phase == ShinjukuPhase.Victory)
                 {
-                    if (e.r4Active)
+                    if (e.r6Active)
+                    {
+                        _endTitleLbl.text = "六连战制霸 · 宿傩胜";
+                        _endSubLbl.text = "五条悟、鹿紫云一、日车宽见、乙骨忧太、虎杖悠仁、禅院真希与日下部笃也尽数败北！";
+                    }
+                    else if (e.r4Active)
                     {
                         _endTitleLbl.text = "四连战制霸 · 宿傩胜";
                         _endSubLbl.text = "五条悟、鹿紫云一、日车宽见、乙骨忧太与虎杖悠仁尽数败北！";
@@ -953,7 +1017,17 @@ namespace WarGod.Runtime
                 }
                 else
                 {
-                    if (e.r4Active)
+                    if (e.r6Active)
+                    {
+                        _endTitleLbl.text = "败 北 · 败于最强一级之手";
+                        _endSubLbl.text = "日下部笃也的新阴流居合终结了两面宿傩……点击再战新宿重试！";
+                    }
+                    else if (e.r5Active)
+                    {
+                        _endTitleLbl.text = "败 北 · 陨落于释魂刀下";
+                        _endSubLbl.text = "零咒力天与咒缚・禅院真希斩落了宿傩……点击再战新宿重试！";
+                    }
+                    else if (e.r4Active)
                     {
                         _endTitleLbl.text = "败 北 · 败于真赝相爱围剿";
                         _endSubLbl.text = "邪去侮之梯子与乙骨、虎杖、里香的连携攻势终结了两面宿傩……点击再战新宿重试！";
