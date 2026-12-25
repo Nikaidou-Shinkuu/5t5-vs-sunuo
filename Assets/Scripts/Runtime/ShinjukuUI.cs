@@ -26,8 +26,9 @@ namespace WarGod.Runtime
         private RectTransform _openingAlertFill;
 
         private GameObject _hudRoot;
-        private Text _sukunaNameLbl, _sukunaHpLbl, _mahoHpLbl, _agitoHpLbl;
-        private RectTransform _sukunaHpFill, _sukunaHpLag, _mahoHpFill, _agitoHpFill;
+        private Text _sukunaNameLbl, _sukunaHpLbl, _sukunaCeLbl, _mahoHpLbl, _agitoHpLbl;
+        private RectTransform _sukunaHpFill, _sukunaHpLag, _sukunaCeFill, _sukunaCeLag, _mahoHpFill, _agitoHpFill;
+        private Image _sukunaCeFillImg;
         private GameObject _mahoMiniBox, _agitoMiniBox, _lightningBox, _chantBox, _heianBannerBox;
         private Text _lightningLbl, _chantLbl;
         private RectTransform _chantFill;
@@ -175,14 +176,14 @@ namespace WarGod.Runtime
             RectTransform hrRt = _hudRoot.AddComponent<RectTransform>();
             hrRt.anchorMin = Vector2.zero; hrRt.anchorMax = Vector2.one; hrRt.offsetMin = Vector2.zero; hrRt.offsetMax = Vector2.zero;
 
-            // Top-Left: Sukuna HP + Mahoraga & Agito mini bars
-            GameObject skCard = MakePanel(_hudRoot.transform, "SukunaCard", new Color(0.08f, 0.03f, 0.06f, 0.82f),
-                new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(18f, -104f), new Vector2(342f, -16f));
+            // Top-Left: Sukuna HP + Cursed Energy Bar + Mahoraga & Agito mini bars
+            GameObject skCard = MakePanel(_hudRoot.transform, "SukunaCard", new Color(0.08f, 0.03f, 0.06f, 0.84f),
+                new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(18f, -134f), new Vector2(356f, -16f));
             skCard.GetComponent<Image>().raycastTarget = false;
             _sukunaNameLbl = MakeLabel(skCard.transform, "两面宿傩 · 十影受肉", 14, new Color(1f, 0.84f, 0.56f), TextAnchor.MiddleLeft,
-                new Vector2(0.04f, 0.60f), new Vector2(0.96f, 0.96f));
+                new Vector2(0.04f, 0.70f), new Vector2(0.96f, 0.96f));
             GameObject sTrack = MakePanel(skCard.transform, "Track", new Color(0.14f, 0.04f, 0.06f),
-                new Vector2(0.04f, 0.22f), new Vector2(0.96f, 0.54f), Vector2.zero, Vector2.zero);
+                new Vector2(0.04f, 0.39f), new Vector2(0.96f, 0.67f), Vector2.zero, Vector2.zero);
             sTrack.GetComponent<Image>().raycastTarget = false;
             _sukunaHpLag = MakePanel(sTrack.transform, "Lag", new Color(1f, 0.92f, 0.72f, 0.45f), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero).GetComponent<RectTransform>();
             _sukunaHpLag.GetComponent<Image>().raycastTarget = false;
@@ -190,8 +191,25 @@ namespace WarGod.Runtime
             _sukunaHpFill.GetComponent<Image>().raycastTarget = false;
             _sukunaHpLbl = MakeLabel(sTrack.transform, "1000 / 1000", 13, Color.white, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one);
 
+            // Cursed Energy (咒力) bar with golden 500-threshold notch for Malevolent Shrine
+            GameObject ceTrack = MakePanel(skCard.transform, "CeTrack", new Color(0.06f, 0.05f, 0.14f),
+                new Vector2(0.04f, 0.08f), new Vector2(0.96f, 0.33f), Vector2.zero, Vector2.zero);
+            ceTrack.GetComponent<Image>().raycastTarget = false;
+            _sukunaCeLag = MakePanel(ceTrack.transform, "CeLag", new Color(0.78f, 0.90f, 1f, 0.42f), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero).GetComponent<RectTransform>();
+            _sukunaCeLag.GetComponent<Image>().raycastTarget = false;
+            GameObject ceFillGo = MakePanel(ceTrack.transform, "CeFill", new Color(0.30f, 0.62f, 1.0f), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            _sukunaCeFill = ceFillGo.GetComponent<RectTransform>();
+            _sukunaCeFillImg = ceFillGo.GetComponent<Image>();
+            _sukunaCeFillImg.raycastTarget = false;
+            // Clean top & bottom golden 500-threshold tick marks (never crosses center text!)
+            MakePanel(ceTrack.transform, "CeNotch500Bot", new Color(1f, 0.86f, 0.30f, 0.96f),
+                new Vector2(0.495f, 0f), new Vector2(0.505f, 0.24f), Vector2.zero, Vector2.zero).GetComponent<Image>().raycastTarget = false;
+            MakePanel(ceTrack.transform, "CeNotch500Top", new Color(1f, 0.86f, 0.30f, 0.96f),
+                new Vector2(0.495f, 0.76f), new Vector2(0.505f, 1f), Vector2.zero, Vector2.zero).GetComponent<Image>().raycastTarget = false;
+            _sukunaCeLbl = MakeLabel(ceTrack.transform, "咒力 1000 / 1000（可开御厨子）", 11, Color.white, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one);
+
             _mahoMiniBox = MakePanel(_hudRoot.transform, "MahoMini", new Color(0.08f, 0.08f, 0.10f, 0.78f),
-                new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(18f, -142f), new Vector2(280f, -110f));
+                new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(18f, -172f), new Vector2(280f, -140f));
             _mahoMiniBox.GetComponent<Image>().raycastTarget = false;
             GameObject mt = MakePanel(_mahoMiniBox.transform, "T", new Color(0.12f, 0.12f, 0.14f), new Vector2(0.04f, 0.14f), new Vector2(0.96f, 0.42f), Vector2.zero, Vector2.zero);
             mt.GetComponent<Image>().raycastTarget = false;
@@ -201,7 +219,7 @@ namespace WarGod.Runtime
             _mahoMiniBox.SetActive(false);
 
             _agitoMiniBox = MakePanel(_hudRoot.transform, "AgitoMini", new Color(0.06f, 0.10f, 0.10f, 0.78f),
-                new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(18f, -178f), new Vector2(280f, -146f));
+                new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(18f, -208f), new Vector2(280f, -176f));
             _agitoMiniBox.GetComponent<Image>().raycastTarget = false;
             GameObject at = MakePanel(_agitoMiniBox.transform, "T", new Color(0.10f, 0.14f, 0.14f), new Vector2(0.04f, 0.14f), new Vector2(0.96f, 0.42f), Vector2.zero, Vector2.zero);
             at.GetComponent<Image>().raycastTarget = false;
@@ -212,16 +230,16 @@ namespace WarGod.Runtime
 
             // Lightning Stacks / Paralysis / Output / HWB Pill (widened for Round 4)
             _lightningBox = MakePanel(_hudRoot.transform, "LightningStatus", new Color(0.08f, 0.14f, 0.22f, 0.86f),
-                new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(18f, -142f), new Vector2(396f, -110f));
+                new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(18f, -172f), new Vector2(396f, -140f));
             _lightningBox.GetComponent<Image>().raycastTarget = false;
             _lightningLbl = MakeLabel(_lightningBox.transform, "⚡ 雷电印记 0 / 5", 12, new Color(0.55f, 0.95f, 1f), TextAnchor.MiddleCenter, Vector2.zero, Vector2.one);
             _lightningBox.SetActive(false);
 
-            // [Z] World Slash 3-second Chant Bar
+            // [Z] World Slash 2-second Chant Bar
             _chantBox = MakePanel(_hudRoot.transform, "WorldSlashChant", new Color(0.18f, 0.03f, 0.06f, 0.92f),
                 new Vector2(0.5f, 0.26f), new Vector2(0.5f, 0.26f), new Vector2(-260f, -26f), new Vector2(260f, 26f));
             _chantBox.GetComponent<Image>().raycastTarget = false;
-            _chantLbl = MakeLabel(_chantBox.transform, "世界斩吟唱中 (3.0s) — 无法操控且可受击！", 15, new Color(1f, 0.88f, 0.45f), TextAnchor.MiddleCenter, new Vector2(0.02f, 0.36f), new Vector2(0.98f, 0.96f));
+            _chantLbl = MakeLabel(_chantBox.transform, "世界斩吟唱中 (2.0s) — 无法操控且可受击！", 15, new Color(1f, 0.88f, 0.45f), TextAnchor.MiddleCenter, new Vector2(0.02f, 0.36f), new Vector2(0.98f, 0.96f));
             GameObject chTr = MakePanel(_chantBox.transform, "Tr", new Color(0.08f, 0.02f, 0.03f), new Vector2(0.04f, 0.12f), new Vector2(0.96f, 0.32f), Vector2.zero, Vector2.zero);
             chTr.GetComponent<Image>().raycastTarget = false;
             _chantFill = MakePanel(chTr.transform, "F", new Color(1f, 0.26f, 0.32f), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero).GetComponent<RectTransform>();
@@ -721,6 +739,17 @@ namespace WarGod.Runtime
                 int sPct = Mathf.RoundToInt(e.sukunaHp / e.sukunaMaxHp * 100f);
                 _sukunaHpLbl.text = e.finaleLocked1Pct ? $"濒危锁定 {Mathf.CeilToInt(e.sukunaHp)} (1%)" : $"{Mathf.CeilToInt(e.sukunaHp)} / {(int)e.sukunaMaxHp} ({sPct}%)";
 
+                if (_sukunaCeFill != null)
+                {
+                    bool canShrine = e.sukunaCe >= ShinjukuEngine.SHRINE_OPEN_MIN_CE;
+                    _sukunaCeFill.anchorMax = new Vector2(Mathf.Clamp01(e.sukunaCe / e.sukunaMaxCe), 1f);
+                    _sukunaCeLag.anchorMax = new Vector2(Mathf.Clamp01(e.sukunaCeLag / e.sukunaMaxCe), 1f);
+                    _sukunaCeFillImg.color = canShrine ? new Color(0.30f, 0.62f, 1.0f) : new Color(0.48f, 0.24f, 0.66f);
+                    _sukunaCeLbl.text = canShrine
+                        ? $"咒力 {Mathf.FloorToInt(e.sukunaCe)} / {(int)e.sukunaMaxCe}（可开御厨子）"
+                        : $"咒力 {Mathf.FloorToInt(e.sukunaCe)} / {(int)e.sukunaMaxCe}（需500开御厨子）";
+                }
+
                 if (_lightningBox != null)
                 {
                     _lightningBox.SetActive(isKashimo || isR3 || isR4 || isR5 || isR6 || isR7 || isR8 || isR9);
@@ -1096,15 +1125,15 @@ namespace WarGod.Runtime
                 int wantLayout = isR4 ? 2 : (e.heianForm ? 1 : 0);
                 if (_skBarLayoutMode != wantLayout) ApplySkillBarLayout(wantLayout);
                 float dist = e.DistSukunaGojo();
-                SyncSkill(0, e.cdDismantle, 0.28f, e.shrineActive ? "结印中" : "远程斩击", false);
-                SyncSkill(1, e.cdCleave, 0.55f, e.shrineActive ? "结印中" : (dist <= ShinjukuEngine.CLEAVE_RANGE ? "可发动!" : "需近身"), !e.shrineActive && dist <= ShinjukuEngine.CLEAVE_RANGE && e.cdCleave <= 0.02f);
-                SyncSkill(2, e.cdFuga, 9.0f, e.hwbActive ? "结印中" : ((e.confiscatedSkill == 1 && e.confiscatedT > 0f) ? $"没收{Mathf.CeilToInt(e.confiscatedT)}s" : "5倍炎箭"), false);
-                SyncSkill(3, e.cdDomain, 22.0f, e.shrineDisabled ? "黑闪解锁" : (e.uvClashActive ? "领域对抗!" : (e.shrineActive ? "展开中" : "全场斩击")), e.uvClashActive || (!e.shrineDisabled && (e.phase == ShinjukuPhase.KashimoBattle || e.phase == ShinjukuPhase.YujiHigurumaBattle || e.phase == ShinjukuPhase.YutaYujiBattle || e.phase == ShinjukuPhase.MakiBattle || e.phase == ShinjukuPhase.KusakabeBattle || e.phase == ShinjukuPhase.MiguelLarueBattle || e.phase == ShinjukuPhase.AwakenedYujiBattle || e.phase == ShinjukuPhase.TodoYujiBattle) && e.cdDomain <= 0.02f));
+                SyncSkill(0, e.cdDismantle, 0.28f, e.shrineActive ? "结印中" : "+50咒力", false);
+                SyncSkill(1, e.cdCleave, 0.55f, e.shrineActive ? "结印中" : (dist <= ShinjukuEngine.CLEAVE_RANGE ? "可发动+50!" : "需近身"), !e.shrineActive && dist <= ShinjukuEngine.CLEAVE_RANGE && e.cdCleave <= 0.02f);
+                SyncSkill(2, e.cdFuga, 9.0f, e.hwbActive ? "结印中" : ((e.confiscatedSkill == 1 && e.confiscatedT > 0f) ? $"没收{Mathf.CeilToInt(e.confiscatedT)}s" : (e.sukunaCe < ShinjukuEngine.FUGA_CE_COST ? "需100咒力" : "5倍/-100")), false);
+                SyncSkill(3, e.cdDomain, 22.0f, e.shrineDisabled ? "黑闪解锁" : (e.uvClashActive ? "领域对抗!" : (e.shrineActive ? "-90咒力/s" : (e.sukunaCe < ShinjukuEngine.SHRINE_OPEN_MIN_CE ? "需500咒力" : "≥500可开"))), e.uvClashActive || (!e.shrineDisabled && e.sukunaCe >= ShinjukuEngine.SHRINE_OPEN_MIN_CE && (e.phase == ShinjukuPhase.KashimoBattle || e.phase == ShinjukuPhase.YujiHigurumaBattle || e.phase == ShinjukuPhase.YutaYujiBattle || e.phase == ShinjukuPhase.MakiBattle || e.phase == ShinjukuPhase.KusakabeBattle || e.phase == ShinjukuPhase.MiguelLarueBattle || e.phase == ShinjukuPhase.AwakenedYujiBattle || e.phase == ShinjukuPhase.TodoYujiBattle) && e.cdDomain <= 0.02f));
                 if (!e.heianForm)
                     SyncSkill(4, e.cdTenShadows, 14.0f, e.tenShadowsDestroyed ? "已阵亡" : ((e.mahoAlive && e.agitoAlive) ? "已在场" : "双式神"), false);
                 SyncSkill(5, e.cdRct, 12.0f, e.woundedMeguna ? "无法回血" : (e.sukunaHeartWound ? "泵血25%" : "回50%血"), false);
                 SyncSkill(6, e.cdDash, 0.65f, e.sukunaGrabbedT > 0f ? "快挣脱!" : "闪避", e.sukunaGrabbedT > 0f);
-                SyncSkill(7, e.cdWorldSlashZ, ShinjukuEngine.WORLD_SLASH_Z_CD, e.hwbActive ? "结印中" : ((e.confiscatedSkill == 2 && e.confiscatedT > 0f) ? $"没收{Mathf.CeilToInt(e.confiscatedT)}s" : (!e.heianForm ? "原身解锁" : (e.worldSlashChantT > 0f ? "吟唱中" : "10%生命上限"))), e.heianForm && !e.hwbActive && e.cdWorldSlashZ <= 0.02f && !(e.confiscatedSkill == 2 && e.confiscatedT > 0f));
+                SyncSkill(7, e.cdWorldSlashZ, ShinjukuEngine.WORLD_SLASH_Z_CD, e.hwbActive ? "结印中" : ((e.confiscatedSkill == 2 && e.confiscatedT > 0f) ? $"没收{Mathf.CeilToInt(e.confiscatedT)}s" : (!e.heianForm ? "原身解锁" : (e.worldSlashChantT > 0f ? "吟唱中" : (e.sukunaCe < ShinjukuEngine.WORLD_SLASH_Z_CE_COST ? "需200咒力" : "2s/-200")))), e.heianForm && !e.hwbActive && e.cdWorldSlashZ <= 0.02f && e.sukunaCe >= ShinjukuEngine.WORLD_SLASH_Z_CE_COST && !(e.confiscatedSkill == 2 && e.confiscatedT > 0f));
                 if (isR4)
                     SyncSkill(8, e.cdHwb, ShinjukuEngine.HWB_CD, e.hwbActive ? $"维持{e.hwbT:F1}s" : "防必中", e.jacobChargeT > 0f && !e.hwbActive && e.cdHwb <= 0.02f);
 

@@ -118,8 +118,14 @@ namespace WarGod.Core
         public const float MBA_DURATION = 180.0f;
         public const float PARALYZE_DURATION = 10.0f;
         public const int LIGHTNING_STACKS_MAX = 5;
-        public const float WORLD_SLASH_Z_CHANT = 3.0f;
+        public const float WORLD_SLASH_Z_CHANT = 2.0f;
         public const float WORLD_SLASH_Z_CD = 10.0f;
+        public const float SUKUNA_MAX_CE = 1000f;
+        public const float SHRINE_OPEN_MIN_CE = 500f;
+        public const float SHRINE_CE_DRAIN_PER_SEC = 90f;
+        public const float FUGA_CE_COST = 100f;
+        public const float CE_GAIN_SLASH = 50f;
+        public const float WORLD_SLASH_Z_CE_COST = 200f;
         public const float KASHIMO_STAFF_AOE_RANGE = 4.8f;
         public const float KASHIMO_LIGHTNING_ORB_DMG = 78f;
         public const float KASHIMO_LIGHTNING_ORB_SPEED = 24.5f;
@@ -408,6 +414,9 @@ namespace WarGod.Core
         public float sukunaHp = SUKUNA_MAX_HP;
         public float sukunaMaxHp = SUKUNA_MAX_HP;
         public float sukunaHpLag = SUKUNA_MAX_HP;
+        public float sukunaCe = SUKUNA_MAX_CE;
+        public float sukunaMaxCe = SUKUNA_MAX_CE;
+        public float sukunaCeLag = SUKUNA_MAX_CE;
         public float sukunaInvulnT;
         public float sukunaDashT;
         public float sukunaDashYaw;
@@ -545,6 +554,7 @@ namespace WarGod.Core
             woundedMeguna = false; tenShadowsDestroyed = false; shrineDisabled = false;
             heianForm = false; damageMult = 1.0f;
             sukunaMaxHp = SUKUNA_MAX_HP;
+            sukunaMaxCe = SUKUNA_MAX_CE; sukunaCe = SUKUNA_MAX_CE; sukunaCeLag = SUKUNA_MAX_CE;
             cdWorldSlashZ = 0f; worldSlashChantT = 0f;
             waffleHitDone = false; waffleSlashT = 0f;
             _kashimoDiveBoltT = 0.25f;
@@ -559,6 +569,7 @@ namespace WarGod.Core
             sukunaX = 0f; sukunaY = 0f; sukunaZ = 0f; sukunaYaw = GameMath.PI;
             sukunaVx = 0f; sukunaVz = 0f;
             sukunaHp = SUKUNA_MAX_HP; sukunaHpLag = SUKUNA_MAX_HP;
+            sukunaMaxCe = SUKUNA_MAX_CE; sukunaCe = SUKUNA_MAX_CE; sukunaCeLag = SUKUNA_MAX_CE;
             sukunaInvulnT = 0f; sukunaDashT = 0f; sukunaHasDashYaw = false;
             sukunaHitFlashT = 0f; sukunaAtkAnimT = 0f; sukunaAtkKind = "";
             playerStunT = 0f;
@@ -666,6 +677,7 @@ namespace WarGod.Core
             woundedMeguna = false; tenShadowsDestroyed = false; shrineDisabled = false;
             heianForm = false; damageMult = 1.0f;
             sukunaMaxHp = SUKUNA_MAX_HP;
+            sukunaMaxCe = SUKUNA_MAX_CE; sukunaCe = SUKUNA_MAX_CE; sukunaCeLag = SUKUNA_MAX_CE;
             cdWorldSlashZ = 0f; worldSlashChantT = 0f;
             waffleHitDone = false; waffleSlashT = 0f;
             _kashimoDiveBoltT = 0.25f;
@@ -1463,6 +1475,8 @@ namespace WarGod.Core
             }
             if (sukunaHpLag > sukunaHp) sukunaHpLag = Math.Max(sukunaHp, sukunaHpLag - SUKUNA_MAX_HP * 0.45f * dt);
             else sukunaHpLag = sukunaHp;
+            if (sukunaCeLag > sukunaCe) sukunaCeLag = Math.Max(sukunaCe, sukunaCeLag - SUKUNA_MAX_CE * 0.45f * dt);
+            else sukunaCeLag = sukunaCe;
             if (gojoHpLag > gojoHp) gojoHpLag = Math.Max(gojoHp, gojoHpLag - GOJO_MAX_HP * 0.25f * dt);
             else gojoHpLag = gojoHp;
             if (kashimoHpLag > kashimoHp) kashimoHpLag = Math.Max(kashimoHp, kashimoHpLag - KASHIMO_MAX_HP * 0.25f * dt);
@@ -2414,6 +2428,11 @@ namespace WarGod.Core
             az = -(float)Math.Cos(camYaw);
         }
 
+        private void GainSukunaCe(float amount)
+        {
+            sukunaCe = Math.Min(sukunaMaxCe, sukunaCe + amount);
+        }
+
         private float SukunaOutgoingMult()
         {
             float m = damageMult;
@@ -2579,13 +2598,26 @@ namespace WarGod.Core
                 }
                 else if (cdWorldSlashZ <= 0f)
                 {
-                    worldSlashChantT = WORLD_SLASH_Z_CHANT;
-                    cdWorldSlashZ = WORLD_SLASH_Z_CD;
-                    sukunaVx = 0f; sukunaVz = 0f;
-                    SetSubtitle("「龙鳞、反发、成双之流星……」（世界斩吟唱 3 秒！）", 3.0f, 4f);
-                    Emit("world_slash_z_chant", "", sukunaX, sukunaY + 1.5f, sukunaZ, WORLD_SLASH_Z_CHANT, 0f);
-                    Emit("sfx", "jjk_domain", sukunaX, sukunaY, sukunaZ, 1.3f, 0f);
-                    return;
+                    if (sukunaCe < WORLD_SLASH_Z_CE_COST)
+                    {
+                        if (_lockWarnCd <= 0f)
+                        {
+                            _lockWarnCd = 0.75f;
+                            Emit("feedback", "咒力不足！发动 [Z] 世界斩需消耗 200 点咒力", sukunaX, sukunaY, sukunaZ, 0f, 0f);
+                            Emit("sfx", "blip", sukunaX, sukunaY, sukunaZ, 0.8f, 0f);
+                        }
+                    }
+                    else
+                    {
+                        sukunaCe = Math.Max(0f, sukunaCe - WORLD_SLASH_Z_CE_COST);
+                        worldSlashChantT = WORLD_SLASH_Z_CHANT;
+                        cdWorldSlashZ = WORLD_SLASH_Z_CD;
+                        sukunaVx = 0f; sukunaVz = 0f;
+                        SetSubtitle("「龙鳞、反发、成双之流星……」（世界斩吟唱 2 秒！）", 2.0f, 4f);
+                        Emit("world_slash_z_chant", "", sukunaX, sukunaY + 1.5f, sukunaZ, WORLD_SLASH_Z_CHANT, 0f);
+                        Emit("sfx", "jjk_domain", sukunaX, sukunaY, sukunaZ, 1.3f, 0f);
+                        return;
+                    }
                 }
             }
 
@@ -2634,6 +2666,7 @@ namespace WarGod.Core
                 else
                 {
                     cdDismantle = 0.28f;
+                    GainSukunaCe(CE_GAIN_SLASH);
                     float ax, az;
                     ComputeAimDir(camYaw, out ax, out az);
                     float yaw = (float)Math.Atan2(ax, az);
@@ -2726,6 +2759,7 @@ namespace WarGod.Core
                     else
                     {
                         cdCleave = 0.55f;
+                        GainSukunaCe(CE_GAIN_SLASH);
                         sukunaAtkAnimT = 0.34f;
                         sukunaAtkKind = "cleave";
                         float ex = cleaveTarget == 0 ? yujiX : (cleaveTarget == 1 ? higuX : (cleaveTarget == 2 ? yutaX : (cleaveTarget == 3 ? miguelX : (cleaveTarget == 4 ? larueX : (cleaveTarget == 5 ? chosoX : (cleaveTarget == 6 ? todoX : ActiveEnemyX()))))));
@@ -2766,8 +2800,18 @@ namespace WarGod.Core
                         Emit("sfx", "blip", sukunaX, sukunaY, sukunaZ, 0.8f, 0f);
                     }
                 }
+                else if (sukunaCe < FUGA_CE_COST)
+                {
+                    if (_lockWarnCd <= 0f)
+                    {
+                        _lockWarnCd = 0.75f;
+                        Emit("feedback", "咒力不足！发动灶「开」需消耗 100 点咒力", sukunaX, sukunaY, sukunaZ, 0f, 0f);
+                        Emit("sfx", "blip", sukunaX, sukunaY, sukunaZ, 0.8f, 0f);
+                    }
+                }
                 else
                 {
+                sukunaCe = Math.Max(0f, sukunaCe - FUGA_CE_COST);
                 cdFuga = 9.0f;
                 fugaChargeT = 0.55f;
                 ComputeAimDir(camYaw, out fugaAimX, out fugaAimZ);
@@ -2789,6 +2833,15 @@ namespace WarGod.Core
                     {
                         _lockWarnCd = 0.75f;
                         Emit("feedback", "脑部受损，打出「黑闪」后可解锁「伏魔御厨子」", sukunaX, sukunaY, sukunaZ, 0f, 0f);
+                        Emit("sfx", "blip", sukunaX, sukunaY, sukunaZ, 0.8f, 0f);
+                    }
+                }
+                else if (sukunaCe < SHRINE_OPEN_MIN_CE)
+                {
+                    if (_lockWarnCd <= 0f)
+                    {
+                        _lockWarnCd = 0.75f;
+                        Emit("feedback", "咒力不足！需 ≥ 500 点才能展开「伏魔御厨子」（当前 " + (int)Math.Floor(sukunaCe) + "）", sukunaX, sukunaY, sukunaZ, 0f, 0f);
                         Emit("sfx", "blip", sukunaX, sukunaY, sukunaZ, 0.8f, 0f);
                     }
                 }
@@ -2921,6 +2974,15 @@ namespace WarGod.Core
         private void UpdateShrine(float dt)
         {
             if (!shrineActive) return;
+            sukunaCe = Math.Max(0f, sukunaCe - SHRINE_CE_DRAIN_PER_SEC * dt);
+            if (sukunaCe <= 0f)
+            {
+                shrineActive = false;
+                gojoFallingBlossom = false;
+                Emit("shrine_close", "", 0f, 0f, 0f, 0f, 0f);
+                Emit("feedback", "咒力耗尽，「伏魔御厨子」强制解除！", sukunaX, sukunaY + 1.5f, sukunaZ, 0f, 0f);
+                return;
+            }
             shrineElapsed += dt;
             shrineTickAcc += dt;
 
@@ -3129,6 +3191,7 @@ namespace WarGod.Core
         private void ApplySukunaBlackFlashBonus(ref float amount, ref string source, float fxX, float fxY, float fxZ)
         {
             amount *= 2.0f;
+            sukunaCe = sukunaMaxCe;
             if (!woundedMeguna && !finaleLocked1Pct)
                 sukunaHp = Math.Min(sukunaMaxHp, sukunaHp + sukunaMaxHp * 0.20f);
             bool restoredOut = false;
@@ -5023,6 +5086,7 @@ namespace WarGod.Core
             if (RollBlackFlash())
             {
                 amount *= 2.0f;
+                sukunaCe = sukunaMaxCe;
                 if (!woundedMeguna)
                 {
                     sukunaHp = Math.Min(sukunaMaxHp, sukunaHp + sukunaMaxHp * 0.20f);
@@ -5266,6 +5330,7 @@ namespace WarGod.Core
             if (RollBlackFlash())
             {
                 amount *= 2.0f;
+                sukunaCe = sukunaMaxCe;
                 if (!finaleLocked1Pct && !woundedMeguna)
                 {
                     sukunaHp = Math.Min(sukunaMaxHp, sukunaHp + sukunaMaxHp * 0.20f);
@@ -6023,6 +6088,9 @@ namespace WarGod.Core
                     finaleLocked1Pct = false;
                     sukunaMaxHp = SUKUNA_MAX_HP * 2.0f;
                     sukunaHp = sukunaMaxHp;
+                    sukunaMaxCe = SUKUNA_MAX_CE;
+                    sukunaCe = SUKUNA_MAX_CE;
+                    sukunaCeLag = SUKUNA_MAX_CE;
                     sukunaHpLag = sukunaMaxHp;
                     cdRct = 0f; cdWorldSlashZ = 0f; cdFuga = 0f; cdDismantle = 0f; cdCleave = 0f;
                     flashRed = 0.85f;
