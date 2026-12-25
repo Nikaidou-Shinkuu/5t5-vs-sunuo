@@ -35,7 +35,8 @@ namespace WarGod.Runtime
         private ShinjukuRooftopView _rooftopView;
         private GameObject _ruinsRoot;
         private ShinjukuCharRig _sukunaRig, _heianRig, _gojoRig, _kashimoRig, _mahoRig, _agitoRig;
-        private GameObject _gojoCorpseGo, _waffleGridGo;
+        private ShinjukuCharRig _yujiRig, _higuRig;
+        private GameObject _gojoCorpseGo, _waffleGridGo, _courtroomGo, _lockReticleGo, _waffleScarsGo;
         private GameObject _fpHands;
         private float _mbaSparkCd;
         private GameObject _shrineGo;
@@ -85,6 +86,8 @@ namespace WarGod.Runtime
             _ui.onRestart = Restart;
             _ui.onExitTitle = ExitToTitle;
             _ui.onPreviewKashimo = PreviewKashimoGauntlet;
+            _ui.onPreviewYujiHiguruma = EnterYujiHigurumaPreview;
+            _ui.onTrialChoice = (c) => { if (_engine != null) _engine.SubmitTrialChoice(c); };
             _ui.onVolumesChanged = (m, b, s) => _audio.SetVolumes(m, b, s);
         }
 
@@ -149,10 +152,46 @@ namespace WarGod.Runtime
             if (_waffleGridGo != null) _waffleGridGo.SetActive(false);
             if (_heianRig != null) _heianRig.root.SetActive(false);
             if (_kashimoRig != null) _kashimoRig.root.SetActive(false);
+            if (_yujiRig != null) _yujiRig.root.SetActive(false);
+            if (_higuRig != null) _higuRig.root.SetActive(false);
+            if (_courtroomGo != null) _courtroomGo.SetActive(false);
+            if (_lockReticleGo != null) _lockReticleGo.SetActive(false);
+            if (_waffleScarsGo != null) _waffleScarsGo.SetActive(false);
             if (_mahoRig != null) _mahoRig.root.SetActive(false);
             if (_agitoRig != null) _agitoRig.root.SetActive(false);
             _audio.PlayMusic("shinjuku_boss", true);
             ApplyShinjukuLighting(false, false, false);
+            SetCursorLocked(false);
+        }
+
+        public void EnterYujiHigurumaPreview()
+        {
+            if (!IsActive) Enter();
+            _paused = false;
+            _isFps = false;
+            _camYaw = 0f; _camPitch = -0.10f;
+            _acc = 0f;
+            _bufCleave = _infTxtCd = _invTxtCd = _shrineDmgTxtCd = _fbTxtCd = 0f;
+            ClearDynamicObjects();
+            if (_vfx != null) _vfx.ClearDynamicViews();
+            if (_ui != null) _ui.ClearFloatTexts();
+            _audio.StopDeathMusic();
+            if (_rooftopView != null) _rooftopView.root.SetActive(false);
+            if (_ruinsRoot != null) _ruinsRoot.SetActive(true);
+            if (_shrineGo != null) _shrineGo.SetActive(false);
+            if (_uvSphereGo != null) _uvSphereGo.SetActive(false);
+            if (_uvBlackHoleGo != null) _uvBlackHoleGo.SetActive(false);
+            if (_waffleGridGo != null) _waffleGridGo.SetActive(false);
+            if (_gojoRig != null) _gojoRig.root.SetActive(false);
+            if (_kashimoRig != null) _kashimoRig.root.SetActive(false);
+            if (_mahoRig != null) _mahoRig.root.SetActive(false);
+            if (_agitoRig != null) _agitoRig.root.SetActive(false);
+            if (_courtroomGo != null) _courtroomGo.SetActive(false);
+            if (_gojoCorpseGo != null) _gojoCorpseGo.SetActive(true);
+            if (_waffleScarsGo != null) _waffleScarsGo.SetActive(true);
+            _engine.StartYujiHigurumaPreview();
+            ApplyShinjukuLighting(true, false, false);
+            _audio.PlayMusic("shinjuku_boss", false);
             SetCursorLocked(false);
         }
 
@@ -231,7 +270,8 @@ namespace WarGod.Runtime
         {
             if (!IsActive || _paused || _engine == null) return false;
             if (_engine.worldSlashUnlocked) return false; // Unlock so player can click finale button!
-            return _engine.phase == ShinjukuPhase.Battle || _engine.phase == ShinjukuPhase.KashimoBattle;
+            if (_engine.phase == ShinjukuPhase.DeadlySentencing) return false; // Unlock for 3-choice courtroom trial!
+            return _engine.phase == ShinjukuPhase.Battle || _engine.phase == ShinjukuPhase.KashimoBattle || _engine.phase == ShinjukuPhase.YujiHigurumaBattle;
         }
 
         private void SetCursorLocked(bool locked)
@@ -283,6 +323,26 @@ namespace WarGod.Runtime
             _kashimoRig = ShinjukuModels.CreateKashimo();
             _kashimoRig.root.transform.SetParent(_root.transform, false);
             _kashimoRig.root.SetActive(false);
+
+            _yujiRig = ShinjukuModels.CreateYuji();
+            _yujiRig.root.transform.SetParent(_root.transform, false);
+            _yujiRig.root.SetActive(false);
+
+            _higuRig = ShinjukuModels.CreateHiguruma();
+            _higuRig.root.transform.SetParent(_root.transform, false);
+            _higuRig.root.SetActive(false);
+
+            _courtroomGo = ShinjukuModels.CreateCourtroomScene();
+            _courtroomGo.transform.SetParent(_root.transform, false);
+            _courtroomGo.SetActive(false);
+
+            _lockReticleGo = ShinjukuModels.CreateLockReticle();
+            _lockReticleGo.transform.SetParent(_root.transform, false);
+            _lockReticleGo.SetActive(false);
+
+            _waffleScarsGo = ShinjukuModels.CreateWaffleFloorScars();
+            _waffleScarsGo.transform.SetParent(_root.transform, false);
+            _waffleScarsGo.SetActive(false);
 
             _mahoRig = ShinjukuModels.CreateMahoraga();
             _mahoRig.root.transform.SetParent(_root.transform, false);
@@ -360,6 +420,11 @@ namespace WarGod.Runtime
             if (_waffleGridGo != null) { Destroy(_waffleGridGo); _waffleGridGo = null; }
             if (_gojoRig != null) { _gojoRig.Dispose(); _gojoRig = null; }
             if (_kashimoRig != null) { _kashimoRig.Dispose(); _kashimoRig = null; }
+            if (_yujiRig != null) { _yujiRig.Dispose(); _yujiRig = null; }
+            if (_higuRig != null) { _higuRig.Dispose(); _higuRig = null; }
+            if (_courtroomGo != null) { Destroy(_courtroomGo); _courtroomGo = null; }
+            if (_lockReticleGo != null) { Destroy(_lockReticleGo); _lockReticleGo = null; }
+            if (_waffleScarsGo != null) { Destroy(_waffleScarsGo); _waffleScarsGo = null; }
             if (_gojoCorpseGo != null) { Destroy(_gojoCorpseGo); _gojoCorpseGo = null; }
             if (_mahoRig != null) { _mahoRig.Dispose(); _mahoRig = null; }
             if (_agitoRig != null) { _agitoRig.Dispose(); _agitoRig = null; }
@@ -429,7 +494,13 @@ namespace WarGod.Runtime
                 if (!overUi) { SetCursorLocked(true); swallowLmb = true; }
             }
 
-            bool inActiveBattle = _engine.phase == ShinjukuPhase.Battle || _engine.phase == ShinjukuPhase.KashimoBattle;
+            bool inActiveBattle = _engine.phase == ShinjukuPhase.Battle || _engine.phase == ShinjukuPhase.KashimoBattle || _engine.phase == ShinjukuPhase.YujiHigurumaBattle;
+            if (!_paused && _engine.phase == ShinjukuPhase.DeadlySentencing && _engine.trialChoice < 0)
+            {
+                if (Input.GetKeyDown(KeyCode.Alpha1)) _engine.SubmitTrialChoice(0);
+                else if (Input.GetKeyDown(KeyCode.Alpha2)) _engine.SubmitTrialChoice(1);
+                else if (Input.GetKeyDown(KeyCode.Alpha3)) _engine.SubmitTrialChoice(2);
+            }
             if (!_paused && inActiveBattle && Application.isFocused && Cursor.lockState == CursorLockMode.Locked)
             {
                 float xSign = _kb != null && _kb.invertMouseX ? -1f : 1f;
@@ -796,6 +867,93 @@ namespace WarGod.Runtime
                 {
                     SetCursorLocked(false);
                 }
+                else if (ev.type == "r3_intro_start")
+                {
+                    if (_waffleScarsGo != null) _waffleScarsGo.SetActive(true);
+                    SetCursorLocked(false);
+                }
+                else if (ev.type == "r3_land")
+                {
+                    _vfx.SpawnShockRing(new Vector3(ev.x, 0.2f, ev.z), 6.0f, 0xff2838, 0.55f, 0xffffff);
+                    _vfx.SpawnShockRing(new Vector3(ev.value, 0.2f, ev.radius), 6.0f, 0xffd24c, 0.55f, 0xffffff);
+                    _vfx.EmitBurst(new Vector3(ev.x, 0.8f, ev.z), 0xff4048, 32, 12f);
+                    _vfx.EmitBurst(new Vector3(ev.value, 0.8f, ev.radius), 0xffd848, 32, 12f);
+                }
+                else if (ev.type == "trial_open")
+                {
+                    if (_courtroomGo != null) _courtroomGo.SetActive(true);
+                    SetCursorLocked(false);
+                }
+                else if (ev.type == "trial_verdict")
+                {
+                    _vfx.SpawnShockRing(new Vector3(ev.x, 0.25f, ev.z), 8.5f, ev.value > 0.5f ? 0xffe042 : 0x58c8ff, 0.65f, 0xffffff);
+                    _ui.ShowToast(ev.text, 3.0f);
+                }
+                else if (ev.type == "trial_end")
+                {
+                    if (_courtroomGo != null) _courtroomGo.SetActive(false);
+                    SetCursorLocked(true);
+                }
+                else if (ev.type == "exec_sword_tele")
+                {
+                    SpawnLightningBolt(new Vector3(ev.x, ev.y, ev.z), new Vector3(ev.x2, ev.y2, ev.z2), 0xffe048);
+                }
+                else if (ev.type == "exec_sword_slash")
+                {
+                    SpawnLightningBolt(new Vector3(ev.x, ev.y, ev.z), new Vector3(ev.x2, ev.y2, ev.z2), 0xffffff);
+                    _vfx.EmitBurst(new Vector3(ev.x2, ev.y2, ev.z2), 0xffd848, 48, 16f);
+                }
+                else if (ev.type == "exec_sword_hit")
+                {
+                    _vfx.SpawnShockRing(new Vector3(ev.x, 0.25f, ev.z), 9.0f, 0xffe042, 0.65f, 0xffffff);
+                    _ui.SpawnFloatText(new Vector3(ev.x, ev.y + 1.0f, ev.z), "处刑人之剑! -" + Mathf.RoundToInt(ev.value), new Color(1f, 0.88f, 0.22f), 32);
+                }
+                else if (ev.type == "gavel_slam")
+                {
+                    _vfx.SpawnShockRing(new Vector3(ev.x, 0.22f, ev.z), ev.radius > 0f ? ev.radius : 5.2f, 0xffc850, 0.45f, 0xffffff);
+                    _vfx.EmitBurst(new Vector3(ev.x, 0.7f, ev.z), 0xe6c070, 24, 11f);
+                }
+                else if (ev.type == "domain_amp_block")
+                {
+                    _ui.SpawnFloatText(new Vector3(ev.x, ev.y + 0.6f, ev.z), "领域展延 -50%", new Color(1f, 0.88f, 0.44f), 20);
+                }
+                else if (ev.type == "yuji_beam_tele")
+                {
+                    SpawnLightningBolt(new Vector3(ev.x, ev.y, ev.z), new Vector3(ev.x2, ev.y2, ev.z2), 0xff3248);
+                }
+                else if (ev.type == "yuji_piercing_blood")
+                {
+                    SpawnLightningBolt(new Vector3(ev.x, ev.y, ev.z), new Vector3(ev.x2, ev.y2, ev.z2), 0xff1020);
+                    _vfx.EmitBurst(new Vector3(ev.x, ev.y, ev.z), 0xff2838, 28, 12f);
+                }
+                else if (ev.type == "divergent_fist_prime")
+                {
+                    _vfx.SpawnShockRing(new Vector3(ev.x, 0.35f, ev.z), 2.4f, 0x48c8ff, 0.42f, 0xffffff);
+                }
+                else if (ev.type == "divergent_fist_boom")
+                {
+                    _vfx.SpawnShockRing(new Vector3(ev.x, 0.3f, ev.z), 3.6f, 0x38b8ff, 0.38f, 0xffffff);
+                    _vfx.EmitBurst(new Vector3(ev.x, ev.y, ev.z), 0x48c8ff, 26, 12f);
+                }
+                else if (ev.type == "pass_sword_dissolve")
+                {
+                    _vfx.EmitBurst(new Vector3(ev.x, ev.y, ev.z), 0xffe868, 72, 18f);
+                    _vfx.SpawnShockRing(new Vector3(ev.x, 0.25f, ev.z), 8.0f, 0xffd848, 0.65f, 0xffffff);
+                }
+                else if (ev.type == "yuji_dmg" || ev.type == "higu_dmg")
+                {
+                    bool isShrineTick = ev.text != null && ev.text.StartsWith("御厨子");
+                    if (!isShrineTick || _shrineDmgTxtCd <= 0f)
+                    {
+                        if (isShrineTick) _shrineDmgTxtCd = 0.22f;
+                        int fs = ev.value >= 200f ? 25 : 20;
+                        _ui.SpawnFloatText(new Vector3(ev.x, ev.y, ev.z), "-" + Mathf.RoundToInt(ev.value) + " " + ev.text, new Color(1f, 0.88f, 0.34f), fs);
+                    }
+                }
+                else if (ev.type == "output_drop")
+                {
+                    _ui.SpawnFloatText(new Vector3(ev.x, ev.y, ev.z), ev.text, new Color(1f, 0.62f, 0.28f), 19);
+                }
                 else if (ev.type == "defeat")
                 {
                     SetCursorLocked(false);
@@ -862,7 +1020,7 @@ namespace WarGod.Runtime
             }
 
             // Sukuna rig (swap seamlessly between Meguna and 4-Armed True-Form Heian Sukuna!)
-            bool isFight = e.phase == ShinjukuPhase.Battle || e.phase == ShinjukuPhase.KashimoBattle;
+            bool isFight = e.phase == ShinjukuPhase.Battle || e.phase == ShinjukuPhase.KashimoBattle || e.phase == ShinjukuPhase.YujiHigurumaBattle;
             bool showHeian = e.heianForm;
             bool hideBody = _isFps && isFight;
             ShinjukuCharRig activeSukuna = showHeian ? _heianRig : _sukunaRig;
@@ -1097,6 +1255,66 @@ namespace WarGod.Runtime
                 }
             }
 
+            // Round 3: Yuji Itadori & Hiromi Higuruma + Courtroom + Floating Lock Reticle
+            bool isR3 = e.IsRound3Phase();
+            if (_courtroomGo != null) _courtroomGo.SetActive(e.phase == ShinjukuPhase.DeadlySentencing);
+            if (_waffleScarsGo != null) _waffleScarsGo.SetActive(isR3);
+            if (_yujiRig != null)
+            {
+                bool showY = isR3 && e.yujiAlive;
+                _yujiRig.root.SetActive(showY);
+                if (showY)
+                {
+                    _yujiRig.root.transform.position = new Vector3(e.yujiX, e.yujiY, e.yujiZ);
+                    _yujiRig.root.transform.rotation = Quaternion.Euler(0f, e.yujiYaw * Mathf.Rad2Deg, 0f);
+                    float w = e.phase == ShinjukuPhase.YujiHigurumaBattle ? Mathf.Sin(e.realT * 13f) * 28f : 0f;
+                    _yujiRig.legL.localEulerAngles = new Vector3(w, 0f, 0f);
+                    _yujiRig.legR.localEulerAngles = new Vector3(-w, 0f, 0f);
+                    _yujiRig.armR.localEulerAngles = new Vector3(e.yujiAnimT > 0f ? -110f : -28f, 0f, -10f);
+                    _yujiRig.armL.localEulerAngles = new Vector3(e.yujiBeamTeleT > 0f ? -92f : (-w * 0.5f), e.yujiBeamTeleT > 0f ? 28f : 0f, 10f);
+                    if (_yujiRig.auraRing != null)
+                    {
+                        _yujiRig.auraRing.gameObject.SetActive(e.yujiPhase2);
+                        if (e.yujiPhase2) _yujiRig.auraRing.localEulerAngles = new Vector3(90f, e.realT * 260f, 0f);
+                    }
+                }
+            }
+            if (_higuRig != null)
+            {
+                bool showH = isR3 && e.higurumaAlive;
+                _higuRig.root.SetActive(showH);
+                if (showH)
+                {
+                    _higuRig.root.transform.position = new Vector3(e.higuX, e.higuY, e.higuZ);
+                    _higuRig.root.transform.rotation = Quaternion.Euler(0f, e.higuYaw * Mathf.Rad2Deg, 0f);
+                    float w = e.phase == ShinjukuPhase.YujiHigurumaBattle ? Mathf.Sin(e.realT * 10f) * 22f : 0f;
+                    _higuRig.legL.localEulerAngles = new Vector3(w, 0f, 0f);
+                    _higuRig.legR.localEulerAngles = new Vector3(-w, 0f, 0f);
+                    _higuRig.armR.localEulerAngles = new Vector3(e.higuAnimT > 0f ? -118f : (e.higuSwordTeleT > 0f ? -135f : -22f), 0f, -8f);
+                    _higuRig.armL.localEulerAngles = new Vector3(-w * 0.4f, 0f, 8f);
+                    if (_higuRig.gavelRoot != null)
+                    {
+                        _higuRig.gavelRoot.gameObject.SetActive(!e.higuExecSwordActive);
+                        _higuRig.gavelRoot.localScale = e.higuGavelSlamT > 0f ? Vector3.one * 2.6f : Vector3.one;
+                    }
+                    if (_higuRig.execSwordRoot != null)
+                        _higuRig.execSwordRoot.gameObject.SetActive(e.higuExecSwordActive);
+                    if (_higuRig.infinitySphere != null)
+                        _higuRig.infinitySphere.gameObject.SetActive(e.higuDomainAmpT > 0f);
+                }
+            }
+            if (_lockReticleGo != null)
+            {
+                bool showRet = e.phase == ShinjukuPhase.YujiHigurumaBattle && e.lockOn && (e.yujiAlive || e.higurumaAlive);
+                _lockReticleGo.SetActive(showRet);
+                if (showRet)
+                {
+                    float rx = e.ActiveEnemyX(), rz = e.ActiveEnemyZ();
+                    _lockReticleGo.transform.position = new Vector3(rx, 2.55f + Mathf.Sin(e.realT * 6f) * 0.14f, rz);
+                    _lockReticleGo.transform.Rotate(0f, 140f * dt, 0f);
+                }
+            }
+
             // Mahoraga rig + independently rotating Dharma Wheel!
             if (_mahoRig != null)
             {
@@ -1312,10 +1530,35 @@ namespace WarGod.Runtime
                 return;
             }
 
-            // Lock-on smooth yaw tracking during Battle / KashimoBattle
+            if (e.phase == ShinjukuPhase.YujiHigurumaIntro)
+            {
+                _cam.fieldOfView = 52f;
+                Vector3 ip = new Vector3(e.sukunaX + 10.5f, 6.2f, e.sukunaZ + 6.5f) + shakeOff;
+                _cam.transform.position = Vector3.Lerp(_cam.transform.position, ip, Mathf.Clamp01(dt * 5f));
+                _cam.transform.LookAt(new Vector3(0f, Mathf.Max(1.6f, e.yujiY * 0.45f), -6f));
+                return;
+            }
+            if (e.phase == ShinjukuPhase.DeadlySentencing)
+            {
+                _cam.fieldOfView = 56f;
+                Vector3 cp = new Vector3(0f, 4.4f, 5.2f) + shakeOff;
+                _cam.transform.position = Vector3.Lerp(_cam.transform.position, cp, Mathf.Clamp01(dt * 4f));
+                _cam.transform.LookAt(new Vector3(0f, 3.8f, -13.5f));
+                return;
+            }
+            if (e.phase == ShinjukuPhase.HigurumaPassSword)
+            {
+                _cam.fieldOfView = 46f;
+                Vector3 pp = new Vector3(e.sukunaX + 2.8f, 2.2f, e.sukunaZ + 4.4f) + shakeOff;
+                _cam.transform.position = Vector3.Lerp(_cam.transform.position, pp, Mathf.Clamp01(dt * 6f));
+                _cam.transform.LookAt(new Vector3(e.sukunaX, 1.35f, e.sukunaZ));
+                return;
+            }
+
+            // Lock-on smooth yaw tracking during Battle / KashimoBattle / YujiHigurumaBattle
             float ex = e.ActiveEnemyX(), ez = e.ActiveEnemyZ();
             float gDist = GameMath.Hypot(ex - e.sukunaX, ez - e.sukunaZ);
-            bool inDuel = e.phase == ShinjukuPhase.Battle || e.phase == ShinjukuPhase.KashimoBattle;
+            bool inDuel = e.phase == ShinjukuPhase.Battle || e.phase == ShinjukuPhase.KashimoBattle || e.phase == ShinjukuPhase.YujiHigurumaBattle;
             if (e.lockOn && inDuel && gDist > 0.65f)
             {
                 float targetYaw = Mathf.Atan2(-(ex - e.sukunaX), -(ez - e.sukunaZ));

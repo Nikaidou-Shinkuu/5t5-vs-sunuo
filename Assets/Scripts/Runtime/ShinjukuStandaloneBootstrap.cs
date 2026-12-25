@@ -40,6 +40,9 @@ namespace WarGod.Runtime
         private string _testBattleCapPath;
         private float _testBattleTimer = -1f;
         private bool _testBattleEntered, _testBattleCapDone;
+        private string _testR3CapPath;
+        private float _testR3Timer = -1f;
+        private bool _testR3Entered, _testR3CapDone;
 
 #if UNITY_POST_PROCESSING_STACK_V2
         public PostProcessResources postProcessResources;
@@ -78,6 +81,10 @@ namespace WarGod.Runtime
                 else if (string.Equals(cliArgs[i], "-testBattleCapture", StringComparison.OrdinalIgnoreCase) && i + 1 < cliArgs.Length)
                 {
                     _testBattleCapPath = cliArgs[i + 1];
+                }
+                else if (string.Equals(cliArgs[i], "-testR3Capture", StringComparison.OrdinalIgnoreCase) && i + 1 < cliArgs.Length)
+                {
+                    _testR3CapPath = cliArgs[i + 1];
                 }
             }
             if (!cliFullscreenOverride) SetDisplayMode(_displayMode, false);
@@ -148,6 +155,12 @@ namespace WarGod.Runtime
                 _testBattleTimer = 10.5f;
                 OnEnterKashimoPreview();
             }
+            if (!_testR3Entered && !string.IsNullOrEmpty(_testR3CapPath) && _shinjuku != null)
+            {
+                _testR3Entered = true;
+                _testR3Timer = 8.4f;
+                OnEnterYujiHigurumaPreview();
+            }
 
             if (_shinjuku != null && _shinjuku.IsActive)
             {
@@ -183,6 +196,16 @@ namespace WarGod.Runtime
                     Debug.Log("[ShinjukuStandalone] Captured live battle screenshot -> " + _testBattleCapPath);
                 }
             }
+            if (_testR3Timer > 0f && !_testR3CapDone && !string.IsNullOrEmpty(_testR3CapPath))
+            {
+                _testR3Timer -= Time.unscaledDeltaTime;
+                if (_testR3Timer <= 0f)
+                {
+                    _testR3CapDone = true;
+                    ScreenCapture.CaptureScreenshot(_testR3CapPath);
+                    Debug.Log("[ShinjukuStandalone] Captured live R3 screenshot -> " + _testR3CapPath);
+                }
+            }
         }
 
         private void OnEnterBattle()
@@ -197,6 +220,13 @@ namespace WarGod.Runtime
             if (_settingsModal != null) _settingsModal.SetActive(false);
             if (_titlePanel != null) _titlePanel.SetActive(false);
             _shinjuku.EnterKashimoPreview();
+        }
+
+        private void OnEnterYujiHigurumaPreview()
+        {
+            if (_settingsModal != null) _settingsModal.SetActive(false);
+            if (_titlePanel != null) _titlePanel.SetActive(false);
+            _shinjuku.EnterYujiHigurumaPreview();
         }
 
         private void OnExitShinjukuToTitle()
@@ -369,18 +399,20 @@ namespace WarGod.Runtime
             Text mainTitle = MakeLabel(_titlePanel.transform, "咒术回战 · 新宿决战", 46, new Color(1f, 0.96f, 0.88f),
                 TextAnchor.MiddleLeft, new Vector2(0.130f, 0.725f), new Vector2(0.58f, 0.835f));
             AddOutline(mainTitle.gameObject, new Color(0.10f, 0.02f, 0.04f, 0.95f), new Vector2(2.5f, -2.5f));
-            MakeLabel(_titlePanel.transform, "两面宿傩 vs 五条悟  →  雷神 · 鹿紫云一（幻兽琥珀）", 17, new Color(0.72f, 0.92f, 1f),
-                TextAnchor.MiddleLeft, new Vector2(0.062f, 0.645f), new Vector2(0.48f, 0.70f));
+            MakeLabel(_titlePanel.transform, "两面宿傩 vs 五条悟 → 鹿紫云一 → 虎杖悠仁 & 日车宽见", 16, new Color(0.72f, 0.92f, 1f),
+                TextAnchor.MiddleLeft, new Vector2(0.062f, 0.645f), new Vector2(0.49f, 0.70f));
 
             // Left Vertical Menu Buttons (styled to match original Shinjuku UI)
-            MakeMenuBtn(_titlePanel.transform, "开始决战  （五条悟 → 鹿紫云一）", new Color(0.72f, 0.14f, 0.20f, 0.94f),
-                new Color(1f, 0.80f, 0.42f, 0.95f), new Vector2(0.062f, 0.50f), new Vector2(0.355f, 0.595f), OnEnterBattle, 18);
+            MakeMenuBtn(_titlePanel.transform, "开始决战  （五条悟 → 鹿紫云一 → 虎杖 & 日车）", new Color(0.72f, 0.14f, 0.20f, 0.94f),
+                new Color(1f, 0.80f, 0.42f, 0.95f), new Vector2(0.062f, 0.530f), new Vector2(0.380f, 0.612f), OnEnterBattle, 16);
             MakeMenuBtn(_titlePanel.transform, "直面雷神  （腰斩五条悟 → 鹿紫云一）", new Color(0.10f, 0.34f, 0.48f, 0.94f),
-                new Color(0.45f, 0.94f, 1f, 0.95f), new Vector2(0.062f, 0.385f), new Vector2(0.355f, 0.480f), OnEnterKashimoPreview, 17);
+                new Color(0.45f, 0.94f, 1f, 0.95f), new Vector2(0.062f, 0.432f), new Vector2(0.380f, 0.514f), OnEnterKashimoPreview, 16);
+            MakeMenuBtn(_titlePanel.transform, "直面虎杖 & 日车  （第 3 战 · 诛伏赐死）", new Color(0.48f, 0.20f, 0.10f, 0.94f),
+                new Color(1f, 0.84f, 0.32f, 0.95f), new Vector2(0.062f, 0.334f), new Vector2(0.380f, 0.416f), OnEnterYujiHigurumaPreview, 16);
             MakeMenuBtn(_titlePanel.transform, "游戏设置  （画质 / 显示 / 音量 / 视角）", new Color(0.16f, 0.11f, 0.22f, 0.90f),
-                new Color(0.74f, 0.64f, 0.88f, 0.85f), new Vector2(0.062f, 0.270f), new Vector2(0.355f, 0.365f), () => _settingsModal.SetActive(true), 16);
+                new Color(0.74f, 0.64f, 0.88f, 0.85f), new Vector2(0.062f, 0.236f), new Vector2(0.380f, 0.318f), () => _settingsModal.SetActive(true), 15);
             MakeMenuBtn(_titlePanel.transform, "退出游戏", new Color(0.10f, 0.08f, 0.12f, 0.84f),
-                new Color(0.55f, 0.42f, 0.48f, 0.75f), new Vector2(0.062f, 0.160f), new Vector2(0.240f, 0.242f), () => Application.Quit(), 15);
+                new Color(0.55f, 0.42f, 0.48f, 0.75f), new Vector2(0.062f, 0.145f), new Vector2(0.240f, 0.218f), () => Application.Quit(), 15);
 
             // Bottom-Right Compact Frosted Controls Card
             GameObject legend = MakePanel(_titlePanel.transform, "ControlsLegend", new Color(0.04f, 0.04f, 0.09f, 0.82f),

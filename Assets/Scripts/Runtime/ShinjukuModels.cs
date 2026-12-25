@@ -13,6 +13,7 @@ namespace WarGod.Runtime
         public Transform wheelPivot, infinitySphere, swordPivot, bowPivot, fistGlowL, fistGlowR, auraRing, handsignGlow, mbaMorphRoot;
         public Transform normalHeadRoot, peashooterHeadRoot, peashooterMuzzle;
         public Transform leftHandGroup, kamutokeProp;
+        public Transform gavelRoot, execSwordRoot;
         public Renderer infinityRen;
         public Material mbaMat;
         public float wheelTargetAngle, wheelCurrentAngle;
@@ -1309,6 +1310,346 @@ namespace WarGod.Runtime
                 Box(root.transform, "H_" + i, new Vector3(0f, u * h, 0f), new Vector3(w, 0.22f, 0.42f), m, default, false);
                 // Vertical spatial slash beam
                 Box(root.transform, "V_" + i, new Vector3(u * w, 0f, 0f), new Vector3(0.22f, h, 0.42f), m, default, false);
+            }
+            root.SetActive(false);
+            return root;
+        }
+
+        // -------------------------------------------------------------------
+        // 14. 虎杖悠仁 (Yuji Itadori, Ch. 238 Death Painting Gauntlets) 3D Rig
+        // -------------------------------------------------------------------
+        private static Texture2D _yujiFaceTex, _higuFaceTex;
+
+        private static Texture2D GetYujiFaceTexture()
+        {
+            if (_yujiFaceTex != null) return _yujiFaceTex;
+            int w = 256, h = 256;
+            Texture2D tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
+            Color skin = new Color(0.95f, 0.83f, 0.74f);
+            Color ink = new Color(0.10f, 0.08f, 0.12f);
+            Color amber = new Color(0.76f, 0.42f, 0.22f);
+            Color scar = new Color(0.70f, 0.44f, 0.40f);
+            for (int y = 0; y < h; y++)
+            {
+                for (int x = 0; x < w; x++)
+                {
+                    float u = x / (float)(w - 1) - 0.5f;
+                    float v = y / (float)(h - 1);
+                    Color c = skin;
+                    for (int s = -1; s <= 1; s += 2)
+                    {
+                        float eu = (u - s * 0.15f) / 0.082f, ev = (v - 0.55f) / 0.045f;
+                        if (eu * eu + ev * ev < 1f) c = ink;
+                        float iru = (u - s * 0.15f) / 0.042f, irv = (v - 0.55f) / 0.032f;
+                        if (iru * iru + irv * irv < 1f) c = amber;
+                        if (Mathf.Abs(u - s * 0.15f) < 0.085f && Mathf.Abs(v - 0.64f) < 0.014f) c = ink;
+                    }
+                    // Iconic cheek & brow scars
+                    if (Mathf.Abs(u - 0.14f) < 0.012f && v > 0.34f && v < 0.48f) c = scar;
+                    if (Mathf.Abs(u + 0.14f) < 0.075f && Mathf.Abs(v - 0.41f) < 0.010f) c = scar;
+                    // Determined mouth
+                    if (Mathf.Abs(u) < 0.12f && Mathf.Abs(v - 0.28f) < 0.014f) c = ink;
+                    tex.SetPixel(x, y, c);
+                }
+            }
+            tex.Apply();
+            _yujiFaceTex = tex;
+            return tex;
+        }
+
+        private static Texture2D GetHigurumaFaceTexture()
+        {
+            if (_higuFaceTex != null) return _higuFaceTex;
+            int w = 256, h = 256;
+            Texture2D tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
+            Color skin = new Color(0.92f, 0.82f, 0.76f);
+            Color ink = new Color(0.08f, 0.08f, 0.12f);
+            Color shadow = new Color(0.68f, 0.56f, 0.58f);
+            for (int y = 0; y < h; y++)
+            {
+                for (int x = 0; x < w; x++)
+                {
+                    float u = x / (float)(w - 1) - 0.5f;
+                    float v = y / (float)(h - 1);
+                    Color c = skin;
+                    for (int s = -1; s <= 1; s += 2)
+                    {
+                        float eu = (u - s * 0.15f) / 0.078f, ev = (v - 0.55f) / 0.030f;
+                        if (eu * eu + ev * ev < 1f) c = ink;
+                        if (Mathf.Abs(u - s * 0.15f) < 0.085f && Mathf.Abs(v - 0.50f) < 0.014f) c = shadow; // Tired prosecutor eye bags
+                        if (Mathf.Abs(u - s * 0.15f) < 0.088f && Mathf.Abs(v - 0.63f) < 0.012f) c = ink;
+                    }
+                    if (Mathf.Abs(u) < 0.11f && Mathf.Abs(v - 0.28f) < 0.012f) c = ink;
+                    tex.SetPixel(x, y, c);
+                }
+            }
+            tex.Apply();
+            _higuFaceTex = tex;
+            return tex;
+        }
+
+        public static ShinjukuCharRig CreateYuji()
+        {
+            ShinjukuCharRig rig = new ShinjukuCharRig();
+            rig.root = new GameObject("YujiItadori");
+            Material skinM = ProceduralMaterials.Solid(0xf2d4c2, 0.52f, 0f);
+            Material navyUniform = ProceduralMaterials.Solid(0x182038, 0.68f, 0.08f);
+            Material redHood = ProceduralMaterials.Solid(0xb8222c, 0.66f, 0.06f);
+            Material pinkHair = ProceduralMaterials.Solid(0xf09aa6, 0.48f, 0.06f);
+            Material darkUndercut = ProceduralMaterials.Solid(0x16141a, 0.55f, 0.08f);
+            Material gauntletM = ProceduralMaterials.Solid(0x9e1824, 0.28f, 0.48f, 0xff2838, 0.35f);
+            Material faceM = ProceduralMaterials.Textured("yuji_face", GetYujiFaceTexture(), 0xffffff, 0.45f, 0f, false, 1f);
+            rig.dynamicMats.Add(faceM);
+
+            rig.body = new GameObject("Body").transform;
+            rig.body.SetParent(rig.root.transform, false);
+
+            Cap(rig.body, "Chest", new Vector3(0f, 1.18f, 0f), new Vector3(0.45f, 0.33f, 0.27f), navyUniform);
+            Box(rig.body, "HoodCollar", new Vector3(0f, 1.40f, -0.02f), new Vector3(0.40f, 0.16f, 0.32f), redHood);
+            Box(rig.body, "HoodBack", new Vector3(0f, 1.32f, -0.18f), new Vector3(0.34f, 0.24f, 0.12f), redHood, new Vector3(18f, 0f, 0f));
+
+            rig.head = new GameObject("Head").transform;
+            rig.head.SetParent(rig.body, false);
+            rig.head.localPosition = new Vector3(0f, 1.56f, 0f);
+            Sph(rig.head, "Cranium", Vector3.zero, new Vector3(0.31f, 0.34f, 0.31f), skinM);
+            Box(rig.head, "FacePlate", new Vector3(0f, 0f, 0.15f), new Vector3(0.24f, 0.24f, 0.02f), faceM, new Vector3(0f, 180f, 0f), false);
+            Box(rig.head, "Undercut", new Vector3(0f, -0.04f, -0.09f), new Vector3(0.26f, 0.16f, 0.16f), darkUndercut);
+            for (int i = 0; i < 9; i++)
+            {
+                float a = (i / 8f - 0.5f) * 2.2f;
+                ProceduralMeshes.AttachMesh(rig.head, "Hair_" + i, ProceduralMeshes.GetCone(0.068f, 0.012f, 0.24f, 7),
+                    new Vector3(Mathf.Sin(a) * 0.14f, 0.16f, -0.02f - Mathf.Abs(a) * 0.05f), Vector3.one, pinkHair,
+                    new Vector3(-24f + (i % 2) * 14f, a * 24f, -a * 28f));
+            }
+
+            // Articulated arms equipped with Ch. 238 Blender crimson clawed gauntlets!
+            rig.armL = new GameObject("ArmL").transform; rig.armL.SetParent(rig.body, false); rig.armL.localPosition = new Vector3(-0.30f, 1.30f, 0f);
+            Cap(rig.armL, "SleeveL", new Vector3(-0.03f, -0.14f, 0f), new Vector3(0.15f, 0.18f, 0.15f), navyUniform);
+            ProceduralMeshes.AttachModel(rig.armL, "GauntletL", "jjk_yuji_gauntlets", new Vector3(-0.04f, -0.22f, 0.02f), Vector3.one * 0.92f, gauntletM,
+                default, true, ProceduralMeshes.GetSmoothCapsule(8, 6));
+
+            rig.armR = new GameObject("ArmR").transform; rig.armR.SetParent(rig.body, false); rig.armR.localPosition = new Vector3(0.30f, 1.30f, 0f);
+            Cap(rig.armR, "SleeveR", new Vector3(0.03f, -0.14f, 0f), new Vector3(0.15f, 0.18f, 0.15f), navyUniform);
+            ProceduralMeshes.AttachModel(rig.armR, "GauntletR", "jjk_yuji_gauntlets", new Vector3(0.04f, -0.22f, 0.02f), Vector3.one * 0.92f, gauntletM,
+                default, true, ProceduralMeshes.GetSmoothCapsule(8, 6));
+
+            // Legs + red sneakers
+            rig.legL = new GameObject("LegL").transform; rig.legL.SetParent(rig.body, false); rig.legL.localPosition = new Vector3(-0.13f, 0.84f, 0f);
+            Cap(rig.legL, "PantL", new Vector3(0f, -0.38f, 0f), new Vector3(0.17f, 0.42f, 0.17f), navyUniform);
+            Box(rig.legL, "ShoeL", new Vector3(0f, -0.78f, 0.05f), new Vector3(0.14f, 0.12f, 0.26f), redHood);
+
+            rig.legR = new GameObject("LegR").transform; rig.legR.SetParent(rig.body, false); rig.legR.localPosition = new Vector3(0.13f, 0.84f, 0f);
+            Cap(rig.legR, "PantR", new Vector3(0f, -0.38f, 0f), new Vector3(0.17f, 0.42f, 0.17f), navyUniform);
+            Box(rig.legR, "ShoeR", new Vector3(0f, -0.78f, 0.05f), new Vector3(0.14f, 0.12f, 0.26f), redHood);
+
+            // Cursed Energy Phase 2 crimson aura ring
+            GameObject ring = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            Object.Destroy(ring.GetComponent<Collider>());
+            ring.transform.SetParent(rig.root.transform, false);
+            ring.transform.localPosition = new Vector3(0f, 0.10f, 0f);
+            ring.transform.localEulerAngles = new Vector3(90f, 0f, 0f);
+            ring.transform.localScale = Vector3.one * 2.6f;
+            Material rm = ProceduralMaterials.FromShader("Shaders/WarGodShockRing");
+            rm.SetColor("_Color", new Color(1.0f, 0.16f, 0.24f));
+            rm.SetColor("_InnerColor", new Color(0.28f, 0.85f, 1.0f));
+            ring.GetComponent<Renderer>().sharedMaterial = rm;
+            ring.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            ring.SetActive(false);
+            rig.auraRing = ring.transform;
+            rig.dynamicMats.Add(rm);
+
+            GameObject sh = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            Object.Destroy(sh.GetComponent<Collider>());
+            sh.transform.SetParent(rig.root.transform, false);
+            sh.transform.localPosition = new Vector3(0f, 0.02f, 0f);
+            sh.transform.localEulerAngles = new Vector3(90f, 0f, 0f);
+            sh.transform.localScale = Vector3.one * 1.55f;
+            sh.GetComponent<Renderer>().sharedMaterial = ProceduralMaterials.GetBlobShadowMaterial();
+            sh.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+
+            rig.root.SetActive(false);
+            return rig;
+        }
+
+        // -------------------------------------------------------------------
+        // 15. 日车宽见 (Hiromi Higuruma — Suit, Gavel, Executioner's Sword & Domain Amp)
+        // -------------------------------------------------------------------
+        public static ShinjukuCharRig CreateHiguruma()
+        {
+            ShinjukuCharRig rig = new ShinjukuCharRig();
+            rig.root = new GameObject("HiromiHiguruma");
+            Material skinM = ProceduralMaterials.Solid(0xebd4c6, 0.52f, 0f);
+            Material suitM = ProceduralMaterials.Solid(0x181820, 0.64f, 0.08f);
+            Material shirtM = ProceduralMaterials.Solid(0xf2f2f6, 0.72f, 0.04f);
+            Material hairM = ProceduralMaterials.Solid(0x141418, 0.48f, 0.10f);
+            Material goldM = ProceduralMaterials.Solid(0xf0c248, 0.24f, 0.88f, 0xffd24c, 0.6f);
+            Material gavelM = ProceduralMaterials.Solid(0x5a3420, 0.46f, 0.22f);
+            Material execGlowM = ProceduralMaterials.Unlit(0xffe066, 3.8f);
+            Material execCoreM = ProceduralMaterials.Unlit(0xffffff, 4.2f);
+            Material faceM = ProceduralMaterials.Textured("higu_face", GetHigurumaFaceTexture(), 0xffffff, 0.45f, 0f, false, 1f);
+            rig.dynamicMats.Add(faceM);
+
+            rig.body = new GameObject("Body").transform;
+            rig.body.SetParent(rig.root.transform, false);
+
+            // Black prosecutor suit jacket + white shirt + tie + golden lawyer lapel badge
+            Cap(rig.body, "Chest", new Vector3(0f, 1.22f, 0f), new Vector3(0.46f, 0.35f, 0.26f), suitM);
+            Box(rig.body, "ShirtV", new Vector3(0f, 1.28f, 0.13f), new Vector3(0.14f, 0.28f, 0.03f), shirtM);
+            Box(rig.body, "Tie", new Vector3(0f, 1.24f, 0.145f), new Vector3(0.045f, 0.24f, 0.02f), suitM);
+            Sph(rig.body, "LawyerBadge", new Vector3(-0.11f, 1.32f, 0.14f), Vector3.one * 0.06f, goldM, false);
+
+            rig.head = new GameObject("Head").transform;
+            rig.head.SetParent(rig.body, false);
+            rig.head.localPosition = new Vector3(0f, 1.60f, 0f);
+            Sph(rig.head, "Cranium", Vector3.zero, new Vector3(0.31f, 0.35f, 0.30f), skinM);
+            Box(rig.head, "FacePlate", new Vector3(0f, 0f, 0.15f), new Vector3(0.24f, 0.24f, 0.02f), faceM, new Vector3(0f, 180f, 0f), false);
+            for (int i = 0; i < 8; i++)
+            {
+                float a = (i / 7f - 0.5f) * 2.1f;
+                ProceduralMeshes.AttachMesh(rig.head, "Hair_" + i, ProceduralMeshes.GetCone(0.072f, 0.015f, 0.28f, 7),
+                    new Vector3(Mathf.Sin(a) * 0.14f, 0.16f, -0.04f - Mathf.Abs(a) * 0.05f), Vector3.one, hairM,
+                    new Vector3(-55f, a * 18f, -a * 22f));
+            }
+
+            rig.armL = new GameObject("ArmL").transform; rig.armL.SetParent(rig.body, false); rig.armL.localPosition = new Vector3(-0.30f, 1.34f, 0f);
+            Cap(rig.armL, "SleeveL", new Vector3(-0.03f, -0.24f, 0f), new Vector3(0.14f, 0.26f, 0.14f), suitM);
+            Sph(rig.armL, "HandL", new Vector3(-0.03f, -0.52f, 0f), Vector3.one * 0.10f, skinM);
+
+            rig.armR = new GameObject("ArmR").transform; rig.armR.SetParent(rig.body, false); rig.armR.localPosition = new Vector3(0.30f, 1.34f, 0f);
+            Cap(rig.armR, "SleeveR", new Vector3(0.03f, -0.24f, 0f), new Vector3(0.14f, 0.26f, 0.14f), suitM);
+            Sph(rig.armR, "HandR", new Vector3(0.03f, -0.52f, 0f), Vector3.one * 0.10f, skinM);
+
+            // Judge's Gavel (Blender FBX, scalable during giant gavel slam!)
+            rig.gavelRoot = new GameObject("GavelRoot").transform;
+            rig.gavelRoot.SetParent(rig.armR, false);
+            rig.gavelRoot.localPosition = new Vector3(0.04f, -0.50f, 0.06f);
+            ProceduralMeshes.AttachModel(rig.gavelRoot, "GavelFbx", "jjk_higuruma_gavel", Vector3.zero, Vector3.one * 1.45f, gavelM,
+                default, true, ProceduralMeshes.GetSmoothSphere(10, 6));
+
+            // Glowing Golden Cross-Blade Executioner's Sword (处刑人之剑)
+            rig.execSwordRoot = new GameObject("ExecutionerSword").transform;
+            rig.execSwordRoot.SetParent(rig.armR, false);
+            rig.execSwordRoot.localPosition = new Vector3(0.04f, -0.50f, 0.08f);
+            Box(rig.execSwordRoot, "Hilt", new Vector3(0f, 0f, -0.10f), new Vector3(0.08f, 0.08f, 0.42f), execGlowM, default, false);
+            Box(rig.execSwordRoot, "CrossGuard", new Vector3(0f, 0f, 0.18f), new Vector3(0.68f, 0.12f, 0.14f), execGlowM, default, false);
+            Box(rig.execSwordRoot, "BladeOuter", new Vector3(0f, 0f, 1.18f), new Vector3(0.20f, 0.09f, 2.02f), execGlowM, default, false);
+            Box(rig.execSwordRoot, "BladeCore", new Vector3(0f, 0f, 1.18f), new Vector3(0.09f, 0.12f, 1.94f), execCoreM, default, false);
+            rig.execSwordRoot.gameObject.SetActive(false);
+
+            rig.legL = new GameObject("LegL").transform; rig.legL.SetParent(rig.body, false); rig.legL.localPosition = new Vector3(-0.13f, 0.86f, 0f);
+            Cap(rig.legL, "PantL", new Vector3(0f, -0.39f, 0f), new Vector3(0.15f, 0.42f, 0.15f), suitM);
+            Box(rig.legL, "ShoeL", new Vector3(0f, -0.80f, 0.05f), new Vector3(0.13f, 0.11f, 0.25f), hairM);
+
+            rig.legR = new GameObject("LegR").transform; rig.legR.SetParent(rig.body, false); rig.legR.localPosition = new Vector3(0.13f, 0.86f, 0f);
+            Cap(rig.legR, "PantR", new Vector3(0f, -0.39f, 0f), new Vector3(0.15f, 0.42f, 0.15f), suitM);
+            Box(rig.legR, "ShoeR", new Vector3(0f, -0.80f, 0.05f), new Vector3(0.13f, 0.11f, 0.25f), hairM);
+
+            // Domain Amplification translucent blue-gold barrier sphere
+            Material daMat = new Material(Shader.Find("Standard"));
+            daMat.SetFloat("_Mode", 3f);
+            daMat.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            daMat.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            daMat.SetInt("_ZWrite", 0);
+            daMat.EnableKeyword("_ALPHABLEND_ON");
+            daMat.EnableKeyword("_EMISSION");
+            daMat.renderQueue = 3055;
+            daMat.color = new Color(0.95f, 0.82f, 0.34f, 0.28f);
+            daMat.SetColor("_EmissionColor", new Color(0.96f, 0.78f, 0.28f) * 1.4f);
+            GameObject daGo = Sph(rig.root.transform, "DomainAmpSphere", new Vector3(0f, 1.15f, 0f), Vector3.one * 2.5f, daMat, false);
+            daGo.SetActive(false);
+            rig.infinitySphere = daGo.transform;
+            rig.dynamicMats.Add(daMat);
+
+            GameObject sh = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            Object.Destroy(sh.GetComponent<Collider>());
+            sh.transform.SetParent(rig.root.transform, false);
+            sh.transform.localPosition = new Vector3(0f, 0.02f, 0f);
+            sh.transform.localEulerAngles = new Vector3(90f, 0f, 0f);
+            sh.transform.localScale = Vector3.one * 1.55f;
+            sh.GetComponent<Renderer>().sharedMaterial = ProceduralMaterials.GetBlobShadowMaterial();
+            sh.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+
+            rig.root.SetActive(false);
+            return rig;
+        }
+
+        // -------------------------------------------------------------------
+        // 16. Deadly Sentencing Courtroom (诛伏赐死 · 审判法庭 + 审判官)
+        // -------------------------------------------------------------------
+        public static GameObject CreateCourtroomScene()
+        {
+            GameObject root = new GameObject("DeadlySentencingCourtroom");
+            Material woodM = ProceduralMaterials.Solid(0x3a2418, 0.56f, 0.10f);
+            Material floorM = ProceduralMaterials.Solid(0x1f1612, 0.48f, 0.12f);
+            Material jmM = ProceduralMaterials.Solid(0x1a1820, 0.42f, 0.32f, 0x3b2c1a, 0.24f);
+            Material goldTrimM = ProceduralMaterials.Unlit(0xffd24c, 1.8f);
+
+            // Polished dark wooden courtroom floor disk
+            GameObject fl = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            Object.Destroy(fl.GetComponent<Collider>());
+            fl.transform.SetParent(root.transform, false);
+            fl.transform.localPosition = new Vector3(0f, 0.02f, -4f);
+            fl.transform.localScale = new Vector3(38f, 0.05f, 38f);
+            fl.GetComponent<Renderer>().sharedMaterial = floorM;
+
+            // Blender Courtroom High Podium
+            ProceduralMeshes.AttachModel(root.transform, "CourtPodiumFbx", "jjk_courtroom_podium", new Vector3(0f, 0f, -11.5f),
+                Vector3.one * 1.25f, woodM, default, true, ProceduralMeshes.GetSmoothCapsule(8, 4));
+
+            // Towering Judgeman Shikigami looming behind the high bench!
+            ProceduralMeshes.AttachModel(root.transform, "JudgemanFbx", "jjk_judgeman", new Vector3(0f, 0.6f, -15.5f),
+                Vector3.one * 1.45f, jmM, default, true, ProceduralMeshes.GetSmoothCapsule(12, 6));
+
+            // Subtle golden courtroom barrier pillars ringing the arena
+            for (int i = 0; i < 8; i++)
+            {
+                float a = (i / 8f) * Mathf.PI * 2f + 0.39f;
+                Box(root.transform, "BarrierPillar_" + i, new Vector3(Mathf.Cos(a) * 18.5f, 4.5f, -4f + Mathf.Sin(a) * 18.5f),
+                    new Vector3(0.45f, 9f, 0.45f), woodM);
+                Box(root.transform, "GoldBand_" + i, new Vector3(Mathf.Cos(a) * 18.5f, 8.8f, -4f + Mathf.Sin(a) * 18.5f),
+                    new Vector3(0.65f, 0.25f, 0.65f), goldTrimM, default, false);
+            }
+
+            // Dramatic warm golden judicial spotlight overhead
+            GameObject lg = new GameObject("CourtSpotLight");
+            lg.transform.SetParent(root.transform, false);
+            lg.transform.localPosition = new Vector3(0f, 14f, -10f);
+            Light l = lg.AddComponent<Light>();
+            l.type = LightType.Point;
+            l.color = new Color(1.0f, 0.84f, 0.46f);
+            l.intensity = 6.5f;
+            l.range = 42f;
+
+            root.SetActive(false);
+            return root;
+        }
+
+        // -------------------------------------------------------------------
+        // 17. Floating Golden Lock-On Reticle & Ground Waffle Slash Scars
+        // -------------------------------------------------------------------
+        public static GameObject CreateLockReticle()
+        {
+            GameObject root = new GameObject("R3LockReticle");
+            Material goldM = ProceduralMaterials.Unlit(0xffd848, 3.2f);
+            GameObject d = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            Object.Destroy(d.GetComponent<Collider>());
+            d.transform.SetParent(root.transform, false);
+            d.transform.localEulerAngles = new Vector3(45f, 45f, 0f);
+            d.transform.localScale = Vector3.one * 0.34f;
+            d.GetComponent<Renderer>().sharedMaterial = goldM;
+            d.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            root.SetActive(false);
+            return root;
+        }
+
+        public static GameObject CreateWaffleFloorScars()
+        {
+            GameObject root = new GameObject("WaffleFloorScars");
+            Material scarM = ProceduralMaterials.Unlit(0x521018, 1.4f);
+            for (int i = -3; i <= 3; i++)
+            {
+                Box(root.transform, "SX_" + i, new Vector3(0f, 0.04f, i * 2.6f), new Vector3(19f, 0.02f, 0.08f), scarM, new Vector3(0f, 18f, 0f), false);
+                Box(root.transform, "SZ_" + i, new Vector3(i * 2.6f, 0.04f, 0f), new Vector3(0.08f, 0.02f, 19f), scarM, new Vector3(0f, 18f, 0f), false);
             }
             root.SetActive(false);
             return root;
