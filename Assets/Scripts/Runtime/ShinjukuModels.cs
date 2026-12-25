@@ -357,65 +357,39 @@ namespace WarGod.Runtime
         {
             ShinjukuCharRig rig = new ShinjukuCharRig();
             rig.root = new GameObject("SukunaMeguna");
-            Material skinM = ProceduralMaterials.Solid(0xeaccc0, 0.55f, 0.0f);
-            Material whiteKimono = ProceduralMaterials.Solid(0xf2efe9, 0.72f, 0.04f);
-            Material blackM = ProceduralMaterials.Solid(0x16141a, 0.65f, 0.08f);
-            Material hairM = ProceduralMaterials.Solid(0x111015, 0.42f, 0.15f);
+            Material skinM = ProceduralMaterials.Solid(0xeaccc0, 0.88f, 0.0f);
+            Material whiteKimono = ProceduralMaterials.Solid(0xf2efe9, 0.88f, 0.04f);
+            Material blackM = ProceduralMaterials.Solid(0x16141a, 0.88f, 0.08f);
+            Material hairM = ProceduralMaterials.Solid(0x111015, 0.88f, 0.15f);
             Material crimsonM = ProceduralMaterials.Solid(0xc41c28, 0.35f, 0.1f, 0xe82030, 0.9f);
-            Material faceM = ProceduralMaterials.Textured("sukuna_face", GetSukunaFaceTexture(), 0xffffff, 0.5f, 0.0f, false, 1f);
+            Material faceM = ProceduralMaterials.Textured("sukuna_face", ShinjukuFaceTextures.Sukuna(), 0xffffff, 0.90f, 0f, false, 0f);
             rig.dynamicMats.Add(faceM);
 
-            GameObject bodyGo = new GameObject("Body");
-            bodyGo.transform.SetParent(rig.root.transform, false);
-            rig.body = bodyGo.transform;
-
-            // Torso: white traditional kimono top + black collar + black obi sash
-            Cap(rig.body, "Chest", new Vector3(0f, 1.18f, 0f), new Vector3(0.46f, 0.32f, 0.28f), whiteKimono);
-            Box(rig.body, "CollarL", new Vector3(-0.08f, 1.24f, 0.12f), new Vector3(0.08f, 0.36f, 0.04f), blackM, new Vector3(0, 0, -18f));
-            Box(rig.body, "CollarR", new Vector3(0.08f, 1.24f, 0.12f), new Vector3(0.08f, 0.36f, 0.04f), blackM, new Vector3(0, 0, 18f));
-            Box(rig.body, "ObiSash", new Vector3(0f, 0.92f, 0f), new Vector3(0.48f, 0.16f, 0.30f), blackM);
-
-            // Head with 4 crimson eyes & markings + spiky swept-back Megumi black hair
-            GameObject headGo = new GameObject("Head");
-            headGo.transform.SetParent(rig.body, false);
-            headGo.transform.localPosition = new Vector3(0f, 1.56f, 0f);
-            rig.head = headGo.transform;
-            Sph(rig.head, "Cranium", Vector3.zero, new Vector3(0.32f, 0.36f, 0.32f), skinM);
-            Box(rig.head, "FacePlate", new Vector3(0f, 0f, 0.155f), new Vector3(0.24f, 0.25f, 0.02f), faceM, new Vector3(0f, 180f, 0f), false);
-            // Swept-back spiky hair clusters
-            for (int i = 0; i < 9; i++)
-            {
-                float a = (i / 8f - 0.5f) * 1.9f;
-                Vector3 p = new Vector3(Mathf.Sin(a) * 0.16f, 0.14f + Mathf.Cos(a) * 0.05f, -0.05f - Mathf.Cos(a) * 0.10f);
-                ProceduralMeshes.AttachMesh(rig.head, "Spike_" + i, ProceduralMeshes.GetCone(0.06f, 0.008f, 0.26f, 8),
-                    p, Vector3.one, hairM, new Vector3(-52f, a * 42f, -a * 28f));
-            }
-
-            // Articulated Arms + wrist cuffs + Fire Bow pivot for 灶「开」
-            rig.armL = new GameObject("ArmL").transform; rig.armL.SetParent(rig.body, false); rig.armL.localPosition = new Vector3(-0.30f, 1.32f, 0f);
-            Cap(rig.armL, "SleeveL", new Vector3(-0.04f, -0.22f, 0f), new Vector3(0.18f, 0.24f, 0.18f), whiteKimono);
+            rig.body = new GameObject("Body").transform; rig.body.SetParent(rig.root.transform, false);
+            rig.head = new GameObject("Head").transform; rig.head.SetParent(rig.body, false); rig.head.localPosition = new Vector3(0f, 1.56f, 0f);
+            rig.armL = new GameObject("ArmL").transform; rig.armL.SetParent(rig.body, false); rig.armL.localPosition = new Vector3(-0.23f, 1.35f, 0f);
             rig.leftHandGroup = new GameObject("LeftHandGroup").transform; rig.leftHandGroup.SetParent(rig.armL, false);
-            Box(rig.leftHandGroup, "CuffL", new Vector3(-0.04f, -0.44f, 0f), new Vector3(0.14f, 0.08f, 0.14f), blackM);
-            Sph(rig.leftHandGroup, "HandL", new Vector3(-0.04f, -0.52f, 0f), new Vector3(0.11f, 0.11f, 0.11f), skinM);
+            rig.armR = new GameObject("ArmR").transform; rig.armR.SetParent(rig.body, false); rig.armR.localPosition = new Vector3(0.23f, 1.35f, 0f);
+            rig.legL = new GameObject("LegL").transform; rig.legL.SetParent(rig.body, false); rig.legL.localPosition = new Vector3(-0.13f, 0.84f, 0f);
+            rig.legR = new GameObject("LegR").transform; rig.legR.SetParent(rig.body, false); rig.legR.localPosition = new Vector3(0.13f, 0.84f, 0f);
+
+            var mats = new Dictionary<string, Material> {
+                { "kimono", whiteKimono }, { "black", blackM }, { "skin", skinM },
+                { "face", faceM }, { "hair", hairM }, { "shoe", blackM }
+            };
+            ProceduralMeshes.AttachCharParts(rig.body, rig.head, rig.armL, rig.armR, rig.legL, rig.legR,
+                "jjk_char_meguna", mats, leftHandGroup: rig.leftHandGroup, fallbackMat: whiteKimono);
+
             Material stumpM = ProceduralMaterials.Solid(0x3a0f16, 0.62f, 0.08f);
             Sph(rig.armL, "StumpCapL", new Vector3(-0.04f, -0.38f, 0f), new Vector3(0.10f, 0.08f, 0.10f), stumpM);
 
-            rig.armR = new GameObject("ArmR").transform; rig.armR.SetParent(rig.body, false); rig.armR.localPosition = new Vector3(0.30f, 1.32f, 0f);
-            Cap(rig.armR, "SleeveR", new Vector3(0.04f, -0.22f, 0f), new Vector3(0.18f, 0.24f, 0.18f), whiteKimono);
-            Box(rig.armR, "CuffR", new Vector3(0.04f, -0.44f, 0f), new Vector3(0.14f, 0.08f, 0.14f), blackM);
-            Sph(rig.armR, "HandR", new Vector3(0.04f, -0.52f, 0f), new Vector3(0.11f, 0.11f, 0.11f), skinM);
-
-            // Ch.237 silver cursed tool Kamutoke (咒具·神武解) shown on wounded Meguna
-            Material silverM = ProceduralMaterials.Solid(0x9ea8b8, 0.30f, 0.85f);
+            // Ch.237 silver cursed tool Kamutoke (Blender FBX jjk_kamutoke!)
+            Material silverM = ProceduralMaterials.Solid(0xadb8c8, 0.24f, 0.88f);
             rig.kamutokeProp = new GameObject("Kamutoke").transform;
             rig.kamutokeProp.SetParent(rig.armR, false);
-            rig.kamutokeProp.localPosition = new Vector3(0.04f, -0.52f, 0.14f);
-            Box(rig.kamutokeProp, "Shaft", new Vector3(0f, 0f, 0.14f), new Vector3(0.055f, 0.055f, 0.64f), blackM);
-            Box(rig.kamutokeProp, "CrossGuard", new Vector3(0f, 0f, -0.10f), new Vector3(0.28f, 0.05f, 0.05f), silverM);
-            Box(rig.kamutokeProp, "CrossBar", new Vector3(0f, 0f, -0.18f), new Vector3(0.05f, 0.22f, 0.05f), silverM);
-            Sph(rig.kamutokeProp, "RattleCore", new Vector3(0f, 0f, 0.48f), Vector3.one * 0.16f, silverM);
-            Box(rig.kamutokeProp, "CageA", new Vector3(0f, 0f, 0.48f), new Vector3(0.26f, 0.26f, 0.03f), silverM);
-            Box(rig.kamutokeProp, "CageB", new Vector3(0f, 0f, 0.48f), new Vector3(0.03f, 0.26f, 0.26f), silverM);
+            rig.kamutokeProp.localPosition = new Vector3(0.04f, -0.50f, 0.10f);
+            ProceduralMeshes.AttachCharParts(rig.kamutokeProp, null, null, null, null, null, "jjk_kamutoke",
+                new Dictionary<string, Material> { { "black", blackM }, { "silver", silverM } }, fallbackMat: silverM);
             rig.kamutokeProp.gameObject.SetActive(false);
 
             // Fuga Fire Bow (visible while charging E)
@@ -429,20 +403,9 @@ namespace WarGod.Runtime
             Box(rig.bowPivot, "FireArrow", new Vector3(0f, 0f, 0.42f), new Vector3(0.09f, 0.09f, 1.85f), coreM, default, false);
             rig.bowPivot.gameObject.SetActive(false);
 
-            // Crimson handsign glow orb (visible while Malevolent Shrine is active!)
             rig.handsignGlow = Sph(rig.body, "HandsignGlow", new Vector3(0f, 1.24f, 0.34f), Vector3.one * 0.24f, crimsonM, false).transform;
             rig.handsignGlow.gameObject.SetActive(false);
 
-            // Wide black pleated hakama legs
-            rig.legL = new GameObject("LegL").transform; rig.legL.SetParent(rig.body, false); rig.legL.localPosition = new Vector3(-0.14f, 0.84f, 0f);
-            ProceduralMeshes.AttachMesh(rig.legL, "HakamaL", ProceduralMeshes.GetCone(0.22f, 0.14f, 0.72f, 12), new Vector3(0f, -0.36f, 0f), Vector3.one, blackM);
-            Box(rig.legL, "BootL", new Vector3(0f, -0.78f, 0.04f), new Vector3(0.14f, 0.12f, 0.24f), blackM);
-
-            rig.legR = new GameObject("LegR").transform; rig.legR.SetParent(rig.body, false); rig.legR.localPosition = new Vector3(0.14f, 0.84f, 0f);
-            ProceduralMeshes.AttachMesh(rig.legR, "HakamaR", ProceduralMeshes.GetCone(0.22f, 0.14f, 0.72f, 12), new Vector3(0f, -0.36f, 0f), Vector3.one, blackM);
-            Box(rig.legR, "BootR", new Vector3(0f, -0.78f, 0.04f), new Vector3(0.14f, 0.12f, 0.24f), blackM);
-
-            // Ground subtle crimson cursed energy ring
             GameObject ring = GameObject.CreatePrimitive(PrimitiveType.Quad);
             Object.Destroy(ring.GetComponent<Collider>());
             ring.transform.SetParent(rig.root.transform, false);
@@ -457,7 +420,6 @@ namespace WarGod.Runtime
             rig.auraRing = ring.transform;
             rig.dynamicMats.Add(rm);
 
-            // Contact shadow
             GameObject sh = GameObject.CreatePrimitive(PrimitiveType.Quad);
             Object.Destroy(sh.GetComponent<Collider>());
             sh.transform.SetParent(rig.root.transform, false);
@@ -474,7 +436,7 @@ namespace WarGod.Runtime
         {
             GameObject root = new GameObject("SukunaFpHands");
             root.transform.SetParent(camParent, false);
-            Material skinM = ProceduralMaterials.Solid(0xeaccc0, 0.52f, 0f);
+            Material skinM = ProceduralMaterials.Solid(0xeaccc0, 0.88f, 0f);
             Material cuffM = ProceduralMaterials.Solid(0x141218, 0.6f, 0.1f);
             Material redAura = ProceduralMaterials.Unlit(0xff2c38, 1.8f);
             for (int s = -1; s <= 1; s += 2)
@@ -498,58 +460,33 @@ namespace WarGod.Runtime
         {
             ShinjukuCharRig rig = new ShinjukuCharRig();
             rig.root = new GameObject("GojoSatoru");
-            Material skinM = ProceduralMaterials.Solid(0xf2dfd6, 0.50f, 0.0f);
-            Material blackTop = ProceduralMaterials.Solid(0x141418, 0.58f, 0.12f);
-            Material whitePants = ProceduralMaterials.Solid(0xf4f6fa, 0.72f, 0.05f);
-            Material whiteHair = ProceduralMaterials.Solid(0xeef3ff, 0.45f, 0.08f);
-            Material faceM = ProceduralMaterials.Textured("gojo_face", GetGojoFaceTexture(), 0xffffff, 0.4f, 0.0f, false, 1f);
+            Material skinM = ProceduralMaterials.Solid(0xf2dfd6, 0.88f, 0.0f);
+            Material blackTop = ProceduralMaterials.Solid(0x141418, 0.88f, 0.12f);
+            Material whitePants = ProceduralMaterials.Solid(0xf4f6fa, 0.88f, 0.05f);
+            Material whiteHair = ProceduralMaterials.Solid(0xeef3ff, 0.88f, 0.08f);
+            Material faceM = ProceduralMaterials.Textured("gojo_face", ShinjukuFaceTextures.Gojo(), 0xffffff, 0.90f, 0f, false, 0f);
             rig.dynamicMats.Add(faceM);
 
-            rig.body = new GameObject("Body").transform;
-            rig.body.SetParent(rig.root.transform, false);
+            rig.body = new GameObject("Body").transform; rig.body.SetParent(rig.root.transform, false);
+            rig.head = new GameObject("Head").transform; rig.head.SetParent(rig.body, false); rig.head.localPosition = new Vector3(0f, 1.62f, 0f);
+            rig.armL = new GameObject("ArmL").transform; rig.armL.SetParent(rig.body, false); rig.armL.localPosition = new Vector3(-0.23f, 1.40f, 0f);
+            rig.armR = new GameObject("ArmR").transform; rig.armR.SetParent(rig.body, false); rig.armR.localPosition = new Vector3(0.23f, 1.40f, 0f);
+            rig.legL = new GameObject("LegL").transform; rig.legL.SetParent(rig.body, false); rig.legL.localPosition = new Vector3(-0.13f, 0.88f, 0f);
+            rig.legR = new GameObject("LegR").transform; rig.legR.SetParent(rig.body, false); rig.legR.localPosition = new Vector3(0.13f, 0.88f, 0f);
 
-            // Sleek black compression top + white baggy pants + white belt
-            Cap(rig.body, "Chest", new Vector3(0f, 1.24f, 0f), new Vector3(0.46f, 0.34f, 0.27f), blackTop);
-            Box(rig.body, "Belt", new Vector3(0f, 0.94f, 0f), new Vector3(0.46f, 0.10f, 0.29f), whitePants);
+            var mats = new Dictionary<string, Material> {
+                { "black", blackTop }, { "white", whitePants }, { "skin", skinM },
+                { "face", faceM }, { "hair", whiteHair }, { "shoe", blackTop }
+            };
+            ProceduralMeshes.AttachCharParts(rig.body, rig.head, rig.armL, rig.armR, rig.legL, rig.legR,
+                "jjk_char_gojo", mats, fallbackMat: whitePants);
 
-            // Head with radiant Six Eyes & fluffy spiky snowy white hair
-            rig.head = new GameObject("Head").transform;
-            rig.head.SetParent(rig.body, false);
-            rig.head.localPosition = new Vector3(0f, 1.62f, 0f);
-            Sph(rig.head, "Cranium", Vector3.zero, new Vector3(0.32f, 0.36f, 0.32f), skinM);
-            Box(rig.head, "FacePlate", new Vector3(0f, 0f, 0.155f), new Vector3(0.24f, 0.25f, 0.02f), faceM, new Vector3(0f, 180f, 0f), false);
-            for (int i = 0; i < 11; i++)
-            {
-                float a = (i / 10f - 0.5f) * 2.4f;
-                ProceduralMeshes.AttachMesh(rig.head, "Hair_" + i, ProceduralMeshes.GetCone(0.068f, 0.012f, 0.28f, 8),
-                    new Vector3(Mathf.Sin(a) * 0.15f, 0.17f, -0.02f - Mathf.Abs(a) * 0.06f), Vector3.one, whiteHair,
-                    new Vector3(-18f + (i % 3) * 14f, a * 20f, -a * 28f));
-            }
-
-            // Arms + blue Cursed Energy melee aura spheres
             Material blueGlow = ProceduralMaterials.Unlit(0x38b6ff, 2.8f);
-            rig.armL = new GameObject("ArmL").transform; rig.armL.SetParent(rig.body, false); rig.armL.localPosition = new Vector3(-0.30f, 1.38f, 0f);
-            Cap(rig.armL, "SleeveL", new Vector3(-0.04f, -0.24f, 0f), new Vector3(0.14f, 0.26f, 0.14f), blackTop);
-            Sph(rig.armL, "HandL", new Vector3(-0.04f, -0.52f, 0f), new Vector3(0.11f, 0.11f, 0.11f), skinM);
             rig.fistGlowL = Sph(rig.armL, "BlueAuraL", new Vector3(-0.04f, -0.52f, 0f), Vector3.one * 0.34f, blueGlow, false).transform;
             rig.fistGlowL.gameObject.SetActive(false);
-
-            rig.armR = new GameObject("ArmR").transform; rig.armR.SetParent(rig.body, false); rig.armR.localPosition = new Vector3(0.30f, 1.38f, 0f);
-            Cap(rig.armR, "SleeveR", new Vector3(0.04f, -0.24f, 0f), new Vector3(0.14f, 0.26f, 0.14f), blackTop);
-            Sph(rig.armR, "HandR", new Vector3(0.04f, -0.52f, 0f), new Vector3(0.11f, 0.11f, 0.11f), skinM);
             rig.fistGlowR = Sph(rig.armR, "BlueAuraR", new Vector3(0.04f, -0.52f, 0f), Vector3.one * 0.34f, blueGlow, false).transform;
             rig.fistGlowR.gameObject.SetActive(false);
 
-            // Baggy white trousers & black shoes
-            rig.legL = new GameObject("LegL").transform; rig.legL.SetParent(rig.body, false); rig.legL.localPosition = new Vector3(-0.14f, 0.88f, 0f);
-            ProceduralMeshes.AttachMesh(rig.legL, "PantL", ProceduralMeshes.GetCone(0.21f, 0.15f, 0.78f, 12), new Vector3(0f, -0.39f, 0f), Vector3.one, whitePants);
-            Box(rig.legL, "ShoeL", new Vector3(0f, -0.82f, 0.04f), new Vector3(0.13f, 0.11f, 0.25f), blackTop);
-
-            rig.legR = new GameObject("LegR").transform; rig.legR.SetParent(rig.body, false); rig.legR.localPosition = new Vector3(0.14f, 0.88f, 0f);
-            ProceduralMeshes.AttachMesh(rig.legR, "PantR", ProceduralMeshes.GetCone(0.21f, 0.15f, 0.78f, 12), new Vector3(0f, -0.39f, 0f), Vector3.one, whitePants);
-            Box(rig.legR, "ShoeR", new Vector3(0f, -0.82f, 0.04f), new Vector3(0.13f, 0.11f, 0.25f), blackTop);
-
-            // Translucent cyan Infinity Barrier Sphere!
             Shader trSh = Shader.Find("Standard");
             Material infMat = new Material(trSh);
             infMat.SetFloat("_Mode", 3f);
@@ -566,7 +503,6 @@ namespace WarGod.Runtime
             rig.infinityRen = infGo.GetComponent<Renderer>();
             rig.dynamicMats.Add(infMat);
 
-            // Swirling cyan-white Falling Blossom Emotion (落花之情) aura ring
             GameObject fbRing = GameObject.CreatePrimitive(PrimitiveType.Quad);
             Object.Destroy(fbRing.GetComponent<Collider>());
             fbRing.name = "FallingBlossomAura";
@@ -583,7 +519,6 @@ namespace WarGod.Runtime
             rig.auraRing = fbRing.transform;
             rig.dynamicMats.Add(fbMat);
 
-            // Contact shadow
             GameObject sh = GameObject.CreatePrimitive(PrimitiveType.Quad);
             Object.Destroy(sh.GetComponent<Collider>());
             sh.transform.SetParent(rig.root.transform, false);
@@ -603,82 +538,66 @@ namespace WarGod.Runtime
         {
             ShinjukuCharRig rig = new ShinjukuCharRig();
             rig.root = new GameObject("Mahoraga");
-            Material paleM = ProceduralMaterials.Solid(0xeef2fa, 0.42f, 0.08f);
-            Material darkCloth = ProceduralMaterials.Solid(0x1e1d26, 0.78f, 0.04f);
+            Material paleM = ProceduralMaterials.Solid(0xeef2fa, 0.88f, 0.08f);
+            Material darkCloth = ProceduralMaterials.Solid(0x1e1d26, 0.88f, 0.04f);
             Material goldM = ProceduralMaterials.Solid(0xe8b838, 0.25f, 0.88f, 0xffc840, 0.42f);
             Material posSwordM = ProceduralMaterials.Unlit(0xfff4c2, 2.2f);
 
-            rig.body = new GameObject("Body").transform;
-            rig.body.SetParent(rig.root.transform, false);
+            rig.body = new GameObject("Body").transform; rig.body.SetParent(rig.root.transform, false);
+            rig.armL = new GameObject("ArmL").transform; rig.armL.SetParent(rig.body, false); rig.armL.localPosition = new Vector3(-0.68f, 2.38f, 0f);
+            rig.armR = new GameObject("ArmR").transform; rig.armR.SetParent(rig.body, false); rig.armR.localPosition = new Vector3(0.68f, 2.38f, 0f);
+            rig.legL = new GameObject("LegL").transform; rig.legL.SetParent(rig.body, false); rig.legL.localPosition = new Vector3(-0.28f, 1.18f, 0f);
+            rig.legR = new GameObject("LegR").transform; rig.legR.SetParent(rig.body, false); rig.legR.localPosition = new Vector3(0.28f, 1.18f, 0f);
 
-            // Towering muscular torso
-            Cap(rig.body, "Chest", new Vector3(0f, 2.05f, 0f), new Vector3(1.18f, 0.68f, 0.68f), paleM);
-            Cap(rig.body, "Waist", new Vector3(0f, 1.48f, 0f), new Vector3(0.76f, 0.42f, 0.50f), paleM);
-            Box(rig.body, "Loincloth", new Vector3(0f, 1.15f, 0f), new Vector3(0.84f, 0.62f, 0.56f), darkCloth);
+            ProceduralMeshes.AttachCharParts(rig.body, null, rig.armL, rig.armR, rig.legL, rig.legR,
+                "jjk_char_mahoraga", new Dictionary<string, Material> {
+                    { "pale", paleM }, { "cloth", darkCloth }, { "blade", posSwordM }
+                }, fallbackMat: paleM);
 
-            // Blender high-poly elongated eyeless winged head!
             rig.head = new GameObject("Head").transform;
             rig.head.SetParent(rig.body, false);
             rig.head.localPosition = new Vector3(0f, 2.66f, 0.04f);
             ProceduralMeshes.AttachModel(rig.head, "MahoHeadFbx", "jjk_mahoraga_head", Vector3.zero, Vector3.one * 0.92f, paleM,
                 default, true, ProceduralMeshes.GetSmoothSphere(18, 12));
 
-            // Floating rotatable golden Eight-Handled Dharma Wheel!
             rig.wheelPivot = new GameObject("WheelPivot").transform;
             rig.wheelPivot.SetParent(rig.root.transform, false);
             rig.wheelPivot.localPosition = new Vector3(0f, 3.65f, -0.05f);
             ProceduralMeshes.AttachModel(rig.wheelPivot, "MahoWheelFbx", "jjk_mahoraga_wheel", Vector3.zero, Vector3.one * 0.95f, goldM,
                 default, true, ProceduralMeshes.GetSmoothSphere(16, 10));
 
-            // Massive arms + Right-arm Sword of Extermination
-            rig.armL = new GameObject("ArmL").transform; rig.armL.SetParent(rig.body, false); rig.armL.localPosition = new Vector3(-0.78f, 2.38f, 0f);
-            Cap(rig.armL, "ArmLM", new Vector3(-0.08f, -0.45f, 0f), new Vector3(0.32f, 0.56f, 0.32f), paleM);
-
-            rig.armR = new GameObject("ArmR").transform; rig.armR.SetParent(rig.body, false); rig.armR.localPosition = new Vector3(0.78f, 2.38f, 0f);
-            Cap(rig.armR, "ArmRM", new Vector3(0.08f, -0.45f, 0f), new Vector3(0.32f, 0.56f, 0.32f), paleM);
             rig.swordPivot = new GameObject("SwordOfExtermination").transform;
             rig.swordPivot.SetParent(rig.armR, false);
             rig.swordPivot.localPosition = new Vector3(0.18f, -0.78f, 0.58f);
             Box(rig.swordPivot, "Wrap", new Vector3(0f, 0f, -0.2f), new Vector3(0.24f, 0.14f, 0.45f), darkCloth);
             Box(rig.swordPivot, "Blade", new Vector3(0f, 0f, 0.85f), new Vector3(0.18f, 0.08f, 1.95f), posSwordM, default, false);
 
-            // Muscular legs
-            rig.legL = new GameObject("LegL").transform; rig.legL.SetParent(rig.body, false); rig.legL.localPosition = new Vector3(-0.32f, 1.18f, 0f);
-            Cap(rig.legL, "LegLM", new Vector3(0f, -0.56f, 0f), new Vector3(0.34f, 0.62f, 0.34f), paleM);
-            rig.legR = new GameObject("LegR").transform; rig.legR.SetParent(rig.body, false); rig.legR.localPosition = new Vector3(0.32f, 1.18f, 0f);
-            Cap(rig.legR, "LegRM", new Vector3(0f, -0.56f, 0f), new Vector3(0.34f, 0.62f, 0.34f), paleM);
-
             return rig;
         }
 
         // -------------------------------------------------------------------
-        // 6. 嵌合兽·颚吐 (Merged Beast Agito) 3.1m Tall Rig + Blender FBX Body
+        // 6. 嵌合兽·颚吐 (Merged Beast Agito) 3.1m Tall Rig + Blender FBX Body & Legs
         // -------------------------------------------------------------------
         public static ShinjukuCharRig CreateAgito()
         {
             ShinjukuCharRig rig = new ShinjukuCharRig();
             rig.root = new GameObject("MergedBeastAgito");
-            Material chimeraM = ProceduralMaterials.Solid(0x282034, 0.52f, 0.25f, 0x3b285c, 0.22f);
+            Material chimeraM = ProceduralMaterials.Solid(0x282034, 0.88f, 0.25f, 0x3b285c, 0.22f);
             Material elecM = ProceduralMaterials.Unlit(0x5ae8ff, 2.2f);
 
             rig.body = new GameObject("Body").transform;
             rig.body.SetParent(rig.root.transform, false);
             rig.body.localPosition = new Vector3(0f, 1.05f, 0f);
-
-            // Blender high-poly winged horned chimera upper body & serpentine tail!
             ProceduralMeshes.AttachModel(rig.body, "AgitoBodyFbx", "jjk_agito_body", Vector3.zero, Vector3.one * 0.96f, chimeraM,
                 default, true, ProceduralMeshes.GetSmoothCapsule(16, 6));
-
-            // Glowing electric eyes / Nue lightning nodes
             Sph(rig.body, "EyeGlowL", new Vector3(-0.14f, 1.85f, 0.52f), Vector3.one * 0.11f, elecM, false);
             Sph(rig.body, "EyeGlowR", new Vector3(0.14f, 1.85f, 0.52f), Vector3.one * 0.11f, elecM, false);
 
             rig.legL = new GameObject("LegL").transform; rig.legL.SetParent(rig.root.transform, false); rig.legL.localPosition = new Vector3(-0.30f, 1.15f, 0f);
-            Cap(rig.legL, "LegLM", new Vector3(0f, -0.55f, 0f), new Vector3(0.24f, 0.56f, 0.26f), chimeraM);
             rig.legR = new GameObject("LegR").transform; rig.legR.SetParent(rig.root.transform, false); rig.legR.localPosition = new Vector3(0.30f, 1.15f, 0f);
-            Cap(rig.legR, "LegRM", new Vector3(0f, -0.55f, 0f), new Vector3(0.24f, 0.56f, 0.26f), chimeraM);
+            ProceduralMeshes.AttachCharParts(null, null, null, null, rig.legL, rig.legR, "jjk_char_agito",
+                new Dictionary<string, Material> { { "chimera", chimeraM } }, fallbackMat: chimeraM);
 
-            // Emerald RCT healing halo beneath Agito
             GameObject ring = GameObject.CreatePrimitive(PrimitiveType.Quad);
             Object.Destroy(ring.GetComponent<Collider>());
             ring.transform.SetParent(rig.root.transform, false);
@@ -933,10 +852,10 @@ namespace WarGod.Runtime
         public static GameObject CreateGojoBisectedCorpse()
         {
             GameObject root = new GameObject("GojoBisectedCorpse");
-            Material skinM = ProceduralMaterials.Solid(0xeed8cf, 0.55f, 0f);
-            Material blackTop = ProceduralMaterials.Solid(0x141418, 0.60f, 0.10f);
-            Material whitePants = ProceduralMaterials.Solid(0xebeef4, 0.74f, 0.05f);
-            Material whiteHair = ProceduralMaterials.Solid(0xeef3ff, 0.48f, 0.08f);
+            Material skinM = ProceduralMaterials.Solid(0xeed8cf, 0.88f, 0f);
+            Material blackTop = ProceduralMaterials.Solid(0x141418, 0.88f, 0.10f);
+            Material whitePants = ProceduralMaterials.Solid(0xebeef4, 0.88f, 0.05f);
+            Material whiteHair = ProceduralMaterials.Solid(0xeef3ff, 0.88f, 0.08f);
             Material goreM = ProceduralMaterials.Solid(0x4a0810, 0.42f, 0.08f);
             Material bloodPoolM = ProceduralMaterials.Solid(0x3a050b, 0.25f, 0.18f);
             Material cutScarM = ProceduralMaterials.Unlit(0xffd2d8, 1.4f);
@@ -1044,41 +963,37 @@ namespace WarGod.Runtime
         {
             ShinjukuCharRig rig = new ShinjukuCharRig();
             rig.root = new GameObject("HajimeKashimo");
-            Material skinM = ProceduralMaterials.Solid(0xf2d9cc, 0.50f, 0f);
-            Material whiteHaori = ProceduralMaterials.Solid(0xe4e2f2, 0.72f, 0.04f); // 冷紫灰白道服
-            Material navyWrap = ProceduralMaterials.Solid(0x38364a, 0.65f, 0.12f);   // 深灰紫腰带/领口
-            Material bandageWhite = ProceduralMaterials.Solid(0xf0f2f8, 0.78f, 0.02f);
-            Material tabiDark = ProceduralMaterials.Solid(0x242838, 0.60f, 0.12f);
-            Material cyanHair = ProceduralMaterials.Solid(0x7ce6c6, 0.38f, 0.10f, 0x4ceeff, 0.28f); // 薄荷青双髻发
-            Material staffM = ProceduralMaterials.Solid(0x9c1824, 0.32f, 0.42f);     // 深沉朱红如意棒
+            Material skinM = ProceduralMaterials.Solid(0xf2d9cc, 0.88f, 0f);
+            Material whiteHaori = ProceduralMaterials.Solid(0xe4e2f2, 0.88f, 0.04f);
+            Material navyWrap = ProceduralMaterials.Solid(0x38364a, 0.88f, 0.12f);
+            Material bandageWhite = ProceduralMaterials.Solid(0xf0f2f8, 0.88f, 0.02f);
+            Material tabiDark = ProceduralMaterials.Solid(0x242838, 0.88f, 0.12f);
+            Material cyanHair = ProceduralMaterials.Solid(0x7ce6c6, 0.88f, 0.10f, 0x4ceeff, 0.28f);
+            Material staffM = ProceduralMaterials.Solid(0x9c1824, 0.32f, 0.42f);
             Material staffBandM = ProceduralMaterials.Solid(0x242028, 0.35f, 0.72f);
             Material staffGoldM = ProceduralMaterials.Solid(0xdba840, 0.28f, 0.85f);
             Material elecM = ProceduralMaterials.Unlit(0x78f6ff, 3.0f);
-            Material faceM = ProceduralMaterials.Textured("kashimo_face", GetKashimoFaceTexture(), 0xffffff, 0.45f, 0f, false, 1f);
+            Material faceM = ProceduralMaterials.Textured("kashimo_face", ShinjukuFaceTextures.Kashimo(), 0xffffff, 0.90f, 0f, false, 0f);
             rig.dynamicMats.Add(faceM);
 
-            rig.body = new GameObject("Body").transform;
-            rig.body.SetParent(rig.root.transform, false);
+            rig.body = new GameObject("Body").transform; rig.body.SetParent(rig.root.transform, false);
+            rig.head = new GameObject("Head").transform; rig.head.SetParent(rig.body, false); rig.head.localPosition = new Vector3(0f, 1.60f, 0f);
+            rig.normalHeadRoot = new GameObject("NormalHeadRoot").transform; rig.normalHeadRoot.SetParent(rig.head, false);
+            rig.armL = new GameObject("ArmL").transform; rig.armL.SetParent(rig.body, false); rig.armL.localPosition = new Vector3(-0.23f, 1.38f, 0f);
+            rig.armR = new GameObject("ArmR").transform; rig.armR.SetParent(rig.body, false); rig.armR.localPosition = new Vector3(0.23f, 1.38f, 0f);
+            rig.legL = new GameObject("LegL").transform; rig.legL.SetParent(rig.body, false); rig.legL.localPosition = new Vector3(-0.14f, 0.86f, 0f);
+            rig.legR = new GameObject("LegR").transform; rig.legR.SetParent(rig.body, false); rig.legR.localPosition = new Vector3(0.14f, 0.86f, 0f);
 
-            // White-lavender kimono haori top + deep slate collar & obi sash
-            Cap(rig.body, "Chest", new Vector3(0f, 1.22f, 0f), new Vector3(0.48f, 0.34f, 0.29f), whiteHaori);
-            Box(rig.body, "CollarL", new Vector3(-0.08f, 1.26f, 0.13f), new Vector3(0.08f, 0.34f, 0.04f), navyWrap, new Vector3(0f, 0f, -18f));
-            Box(rig.body, "CollarR", new Vector3(0.08f, 1.26f, 0.13f), new Vector3(0.08f, 0.34f, 0.04f), navyWrap, new Vector3(0f, 0f, 18f));
-            Box(rig.body, "ObiSash", new Vector3(0f, 0.94f, 0f), new Vector3(0.48f, 0.16f, 0.30f), navyWrap);
+            // Pass rig.normalHeadRoot so MBA Peashooter head swap cleanly hides normal head!
+            ProceduralMeshes.AttachCharParts(rig.body, rig.normalHeadRoot, rig.armL, rig.armR, rig.legL, rig.legR,
+                "jjk_char_kashimo", new Dictionary<string, Material> {
+                    { "haori", whiteHaori }, { "wrap", navyWrap }, { "skin", skinM },
+                    { "face", faceM }, { "bandage", bandageWhite }, { "tabi", tabiDark }
+                }, fallbackMat: whiteHaori);
 
-            // Head container with swap between normal twin-bun head and MBA Peashooter cannon head!
-            rig.head = new GameObject("Head").transform;
-            rig.head.SetParent(rig.body, false);
-            rig.head.localPosition = new Vector3(0f, 1.60f, 0f);
-
-            rig.normalHeadRoot = new GameObject("NormalHeadRoot").transform;
-            rig.normalHeadRoot.SetParent(rig.head, false);
-            Sph(rig.normalHeadRoot, "Cranium", Vector3.zero, new Vector3(0.32f, 0.35f, 0.31f), skinM);
-            Box(rig.normalHeadRoot, "FacePlate", new Vector3(0f, 0f, 0.155f), new Vector3(0.24f, 0.24f, 0.02f), faceM, new Vector3(0f, 180f, 0f), false);
             ProceduralMeshes.AttachModel(rig.normalHeadRoot, "KashimoHairFbx", "jjk_kashimo_hair", Vector3.zero, Vector3.one * 0.98f, cyanHair,
                 default, true, ProceduralMeshes.GetSmoothSphere(14, 10));
 
-            // Mythical Beast Amber (幻兽琥珀) Peashooter (豌豆射手) Cannon Head!
             Material peaM = new Material(Shader.Find("Standard"));
             peaM.color = new Color(0.56f, 0.97f, 1.0f);
             peaM.EnableKeyword("_EMISSION");
@@ -1091,7 +1006,6 @@ namespace WarGod.Runtime
             rig.peashooterHeadRoot.SetParent(rig.head, false);
             ProceduralMeshes.AttachModel(rig.peashooterHeadRoot, "PeashooterFbx", "jjk_kashimo_peashooter", Vector3.zero, Vector3.one * 1.08f, peaM,
                 default, true, ProceduralMeshes.GetSmoothSphere(14, 10));
-            // Dark recessed bore + glowing cyan plasma core inside the tubular muzzle
             Material boreM = ProceduralMaterials.Solid(0x0a1628, 0.30f, 0.20f);
             GameObject bore = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             Object.Destroy(bore.GetComponent<Collider>());
@@ -1102,14 +1016,12 @@ namespace WarGod.Runtime
             bore.transform.localScale = new Vector3(0.24f, 0.04f, 0.24f);
             bore.GetComponent<Renderer>().sharedMaterial = boreM;
             bore.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-
             Material muzzleCoreM = ProceduralMaterials.Unlit(0xe6ffff, 3.6f);
             rig.peashooterMuzzle = Sph(rig.peashooterHeadRoot, "MuzzleCore", new Vector3(0f, -0.02f, 0.58f), Vector3.one * 0.16f, muzzleCoreM, false).transform;
             Box(rig.peashooterHeadRoot, "PeaEyeL", new Vector3(-0.10f, 0.16f, 0.22f), new Vector3(0.08f, 0.032f, 0.03f), muzzleCoreM, new Vector3(0f, 0f, 16f), false);
             Box(rig.peashooterHeadRoot, "PeaEyeR", new Vector3(0.10f, 0.16f, 0.22f), new Vector3(0.08f, 0.032f, 0.03f), muzzleCoreM, new Vector3(0f, 0f, -16f), false);
             rig.peashooterHeadRoot.gameObject.SetActive(false);
 
-            // Mythical Beast Amber (幻兽琥珀) progressive morphing crest & dorsal lightning spines!
             Material mbaM = new Material(Shader.Find("Standard"));
             mbaM.color = new Color(0.45f, 0.95f, 1.0f);
             mbaM.EnableKeyword("_EMISSION");
@@ -1126,41 +1038,15 @@ namespace WarGod.Runtime
                 default, true, ProceduralMeshes.GetSmoothSphere(12, 8));
             rig.mbaMorphRoot.gameObject.SetActive(false);
 
-            // Arms with billowing lavender-white sleeves & white bandage forearm wraps
-            rig.armL = new GameObject("ArmL").transform; rig.armL.SetParent(rig.body, false); rig.armL.localPosition = new Vector3(-0.31f, 1.34f, 0f);
-            Cap(rig.armL, "SleeveL", new Vector3(-0.04f, -0.18f, 0f), new Vector3(0.20f, 0.20f, 0.20f), whiteHaori);
-            Box(rig.armL, "WrapL", new Vector3(-0.04f, -0.38f, 0f), new Vector3(0.13f, 0.22f, 0.13f), bandageWhite);
-            Sph(rig.armL, "HandL", new Vector3(-0.04f, -0.52f, 0f), Vector3.one * 0.11f, skinM);
-
-            rig.armR = new GameObject("ArmR").transform; rig.armR.SetParent(rig.body, false); rig.armR.localPosition = new Vector3(0.31f, 1.34f, 0f);
-            Cap(rig.armR, "SleeveR", new Vector3(0.04f, -0.18f, 0f), new Vector3(0.20f, 0.20f, 0.20f), whiteHaori);
-            Box(rig.armR, "WrapR", new Vector3(0.04f, -0.38f, 0f), new Vector3(0.13f, 0.22f, 0.13f), bandageWhite);
-            Sph(rig.armR, "HandR", new Vector3(0.04f, -0.52f, 0f), Vector3.one * 0.11f, skinM);
-
-            // Deep crimson Nyoi lightning staff with ornate bronze bands & gold spherical finials
+            // Sculpted crimson Nyoi lightning staff (Blender FBX jjk_kashimo_staff!)
             rig.swordPivot = new GameObject("KashimoStaff").transform;
             rig.swordPivot.SetParent(rig.armR, false);
             rig.swordPivot.localPosition = new Vector3(0.06f, -0.50f, 0.08f);
             rig.swordPivot.localEulerAngles = new Vector3(12f, 0f, 0f);
-            Box(rig.swordPivot, "Shaft", Vector3.zero, new Vector3(0.075f, 0.075f, 3.1f), staffM);
-            Box(rig.swordPivot, "BandF", new Vector3(0f, 0f, 1.24f), new Vector3(0.10f, 0.10f, 0.24f), staffBandM);
-            Box(rig.swordPivot, "BandB", new Vector3(0f, 0f, -1.24f), new Vector3(0.10f, 0.10f, 0.24f), staffBandM);
-            Sph(rig.swordPivot, "TipF", new Vector3(0f, 0f, 1.56f), Vector3.one * 0.20f, staffGoldM);
-            Sph(rig.swordPivot, "TipB", new Vector3(0f, 0f, -1.56f), Vector3.one * 0.18f, staffGoldM);
+            ProceduralMeshes.AttachCharParts(rig.swordPivot, null, null, null, null, null, "jjk_kashimo_staff",
+                new Dictionary<string, Material> { { "staff", staffM }, { "band", staffBandM }, { "gold", staffGoldM } }, fallbackMat: staffM);
             Sph(rig.swordPivot, "SparkF", new Vector3(0f, 0f, 1.66f), Vector3.one * 0.11f, elecM, false);
 
-            // Baggy lavender-white hakama legs + white shin wraps + dark tabi boots
-            rig.legL = new GameObject("LegL").transform; rig.legL.SetParent(rig.body, false); rig.legL.localPosition = new Vector3(-0.15f, 0.86f, 0f);
-            ProceduralMeshes.AttachMesh(rig.legL, "HakamaL", ProceduralMeshes.GetCone(0.22f, 0.15f, 0.56f, 12), new Vector3(0f, -0.26f, 0f), Vector3.one, whiteHaori);
-            Box(rig.legL, "ShinL", new Vector3(0f, -0.62f, 0f), new Vector3(0.14f, 0.26f, 0.14f), bandageWhite);
-            Box(rig.legL, "BootL", new Vector3(0f, -0.80f, 0.05f), new Vector3(0.14f, 0.12f, 0.26f), tabiDark);
-
-            rig.legR = new GameObject("LegR").transform; rig.legR.SetParent(rig.body, false); rig.legR.localPosition = new Vector3(0.15f, 0.86f, 0f);
-            ProceduralMeshes.AttachMesh(rig.legR, "HakamaR", ProceduralMeshes.GetCone(0.22f, 0.15f, 0.56f, 12), new Vector3(0f, -0.26f, 0f), Vector3.one, whiteHaori);
-            Box(rig.legR, "ShinR", new Vector3(0f, -0.62f, 0f), new Vector3(0.14f, 0.26f, 0.14f), bandageWhite);
-            Box(rig.legR, "BootR", new Vector3(0f, -0.80f, 0.05f), new Vector3(0.14f, 0.12f, 0.26f), tabiDark);
-
-            // Swirling cyan lightning aura ring
             GameObject ring = GameObject.CreatePrimitive(PrimitiveType.Quad);
             Object.Destroy(ring.GetComponent<Collider>());
             ring.transform.SetParent(rig.root.transform, false);
@@ -1175,7 +1061,6 @@ namespace WarGod.Runtime
             rig.auraRing = ring.transform;
             rig.dynamicMats.Add(rm);
 
-            // Contact shadow
             GameObject sh = GameObject.CreatePrimitive(PrimitiveType.Quad);
             Object.Destroy(sh.GetComponent<Collider>());
             sh.transform.SetParent(rig.root.transform, false);
@@ -1196,62 +1081,34 @@ namespace WarGod.Runtime
         {
             ShinjukuCharRig rig = new ShinjukuCharRig();
             rig.root = new GameObject("HeianSukuna");
-            Material skinM = ProceduralMaterials.Solid(0xeaccc0, 0.52f, 0f);
-            Material markM = ProceduralMaterials.Solid(0x141016, 0.62f, 0.08f);
-            Material whiteKimono = ProceduralMaterials.Solid(0xf2efe9, 0.72f, 0.04f);
-            Material blackM = ProceduralMaterials.Solid(0x141218, 0.66f, 0.10f);
+            Material skinM = ProceduralMaterials.Solid(0xeaccc0, 0.88f, 0f);
+            Material markM = ProceduralMaterials.Solid(0x141016, 0.88f, 0.08f);
+            Material whiteKimono = ProceduralMaterials.Solid(0xf2efe9, 0.88f, 0.04f);
+            Material blackM = ProceduralMaterials.Solid(0x141218, 0.88f, 0.10f);
             Material crimsonM = ProceduralMaterials.Solid(0xc41c28, 0.35f, 0.1f, 0xe82030, 1.0f);
-            Material hairM = ProceduralMaterials.Solid(0xd96c7b, 0.45f, 0.08f);
-            Material mawM = ProceduralMaterials.Solid(0x3a060e, 0.45f, 0.1f);
-            Material teethM = ProceduralMaterials.Solid(0xf8f4ec, 0.35f, 0.1f);
-            Material faceM = ProceduralMaterials.Textured("heian_sukuna_face", GetSukunaFaceTexture(), 0xffffff, 0.48f, 0f, false, 1f);
+            Material hairM = ProceduralMaterials.Solid(0xd96c7b, 0.88f, 0.08f);
+            Material maskM = ProceduralMaterials.Solid(0xd8ccb8, 0.88f, 0.06f);
+            Material mawM = ProceduralMaterials.Solid(0x3a060e, 0.88f, 0.1f);
+            Material teethM = ProceduralMaterials.Solid(0xf8f4ec, 0.88f, 0.1f);
+            Material faceM = ProceduralMaterials.Textured("heian_sukuna_face", ShinjukuFaceTextures.Sukuna(), 0xffffff, 0.90f, 0f, false, 0f);
             rig.dynamicMats.Add(faceM);
 
-            rig.body = new GameObject("Body").transform;
-            rig.body.SetParent(rig.root.transform, false);
+            rig.body = new GameObject("Body").transform; rig.body.SetParent(rig.root.transform, false);
+            rig.head = new GameObject("Head").transform; rig.head.SetParent(rig.body, false); rig.head.localPosition = new Vector3(0f, 1.98f, 0f);
+            rig.armL = new GameObject("ArmL").transform; rig.armL.SetParent(rig.body, false); rig.armL.localPosition = new Vector3(-0.35f, 1.70f, 0f);
+            rig.armR = new GameObject("ArmR").transform; rig.armR.SetParent(rig.body, false); rig.armR.localPosition = new Vector3(0.35f, 1.70f, 0f);
+            rig.armL2 = new GameObject("ArmL2").transform; rig.armL2.SetParent(rig.body, false); rig.armL2.localPosition = new Vector3(-0.31f, 1.36f, 0.05f);
+            rig.armR2 = new GameObject("ArmR2").transform; rig.armR2.SetParent(rig.body, false); rig.armR2.localPosition = new Vector3(0.31f, 1.36f, 0.05f);
+            rig.legL = new GameObject("LegL").transform; rig.legL.SetParent(rig.body, false); rig.legL.localPosition = new Vector3(-0.18f, 0.96f, 0f);
+            rig.legR = new GameObject("LegR").transform; rig.legR.SetParent(rig.body, false); rig.legR.localPosition = new Vector3(0.18f, 0.96f, 0f);
 
-            // Broad muscular torso + abdomen second mouth (腹口!) + black curse tattoos
-            Cap(rig.body, "Chest", new Vector3(0f, 1.46f, 0f), new Vector3(0.72f, 0.44f, 0.40f), skinM);
-            Box(rig.body, "TattooL", new Vector3(-0.22f, 1.56f, 0.18f), new Vector3(0.20f, 0.06f, 0.05f), markM);
-            Box(rig.body, "TattooR", new Vector3(0.22f, 1.56f, 0.18f), new Vector3(0.20f, 0.06f, 0.05f), markM);
-            Box(rig.body, "AbMaw", new Vector3(0f, 1.24f, 0.20f), new Vector3(0.38f, 0.11f, 0.06f), mawM);
-            for (int t = -2; t <= 2; t++)
-                Box(rig.body, "Fang_" + t, new Vector3(t * 0.07f, 1.28f, 0.22f), new Vector3(0.035f, 0.04f, 0.03f), teethM, default, false);
-            Box(rig.body, "ObiSash", new Vector3(0f, 1.04f, 0f), new Vector3(0.66f, 0.20f, 0.38f), blackM);
-            Box(rig.body, "RobeDrape", new Vector3(0f, 1.40f, -0.14f), new Vector3(0.70f, 0.68f, 0.22f), whiteKimono);
+            ProceduralMeshes.AttachCharParts(rig.body, rig.head, rig.armL, rig.armR, rig.legL, rig.legR,
+                "jjk_char_heian_sukuna", new Dictionary<string, Material> {
+                    { "skin", skinM }, { "mark", markM }, { "maw", mawM }, { "teeth", teethM },
+                    { "kimono", whiteKimono }, { "black", blackM }, { "face", faceM },
+                    { "hair", hairM }, { "mask", maskM }, { "shoe", blackM }
+                }, armL2: rig.armL2, armR2: rig.armR2, fallbackMat: skinM);
 
-            // Head with asymmetric grotesque right-side bone mask (jjk_heian_mask Blender FBX!)
-            rig.head = new GameObject("Head").transform;
-            rig.head.SetParent(rig.body, false);
-            rig.head.localPosition = new Vector3(0f, 1.98f, 0f);
-            Sph(rig.head, "Cranium", Vector3.zero, new Vector3(0.36f, 0.40f, 0.36f), skinM);
-            Box(rig.head, "FacePlate", new Vector3(0f, 0f, 0.17f), new Vector3(0.28f, 0.28f, 0.02f), faceM, new Vector3(0f, 180f, 0f), false);
-            ProceduralMeshes.AttachModel(rig.head, "HeianMaskFbx", "jjk_heian_mask", Vector3.zero, Vector3.one * 1.15f, hairM,
-                default, true, ProceduralMeshes.GetSmoothSphere(14, 10));
-
-            // UPPER PAIR OF ARMS (armL, armR)
-            rig.armL = new GameObject("ArmL").transform; rig.armL.SetParent(rig.body, false); rig.armL.localPosition = new Vector3(-0.46f, 1.66f, 0f);
-            Cap(rig.armL, "U_L", new Vector3(-0.08f, -0.28f, 0f), new Vector3(0.22f, 0.30f, 0.22f), skinM);
-            Box(rig.armL, "BandL", new Vector3(-0.08f, -0.52f, 0f), new Vector3(0.18f, 0.09f, 0.18f), markM);
-            Sph(rig.armL, "HandL", new Vector3(-0.08f, -0.62f, 0f), Vector3.one * 0.14f, skinM);
-
-            rig.armR = new GameObject("ArmR").transform; rig.armR.SetParent(rig.body, false); rig.armR.localPosition = new Vector3(0.46f, 1.66f, 0f);
-            Cap(rig.armR, "U_R", new Vector3(0.08f, -0.28f, 0f), new Vector3(0.22f, 0.30f, 0.22f), skinM);
-            Box(rig.armR, "BandR", new Vector3(0.08f, -0.52f, 0f), new Vector3(0.18f, 0.09f, 0.18f), markM);
-            Sph(rig.armR, "HandR", new Vector3(0.08f, -0.62f, 0f), Vector3.one * 0.14f, skinM);
-
-            // LOWER PAIR OF ARMS (armL2, armR2) — iconic 4-armed Heian silhouette!
-            rig.armL2 = new GameObject("ArmL2").transform; rig.armL2.SetParent(rig.body, false); rig.armL2.localPosition = new Vector3(-0.40f, 1.32f, 0.06f);
-            Cap(rig.armL2, "L_L", new Vector3(-0.06f, -0.26f, 0f), new Vector3(0.19f, 0.28f, 0.19f), skinM);
-            Box(rig.armL2, "BandL2", new Vector3(-0.06f, -0.48f, 0f), new Vector3(0.16f, 0.08f, 0.16f), markM);
-            Sph(rig.armL2, "HandL2", new Vector3(-0.06f, -0.58f, 0f), Vector3.one * 0.13f, skinM);
-
-            rig.armR2 = new GameObject("ArmR2").transform; rig.armR2.SetParent(rig.body, false); rig.armR2.localPosition = new Vector3(0.40f, 1.32f, 0.06f);
-            Cap(rig.armR2, "L_R", new Vector3(0.06f, -0.26f, 0f), new Vector3(0.19f, 0.28f, 0.19f), skinM);
-            Box(rig.armR2, "BandR2", new Vector3(0.06f, -0.48f, 0f), new Vector3(0.16f, 0.08f, 0.16f), markM);
-            Sph(rig.armR2, "HandR2", new Vector3(0.06f, -0.58f, 0f), Vector3.one * 0.13f, skinM);
-
-            // Fuga Fire Bow pivot & World Slash chant crimson glow orb
             rig.bowPivot = new GameObject("FugaBow").transform;
             rig.bowPivot.SetParent(rig.body, false);
             rig.bowPivot.localPosition = new Vector3(0f, 1.56f, 0.86f);
@@ -1265,16 +1122,6 @@ namespace WarGod.Runtime
             rig.handsignGlow = Sph(rig.body, "ChantGlow", new Vector3(0f, 1.48f, 0.52f), Vector3.one * 0.42f, crimsonM, false).transform;
             rig.handsignGlow.gameObject.SetActive(false);
 
-            // Wide black hakama legs
-            rig.legL = new GameObject("LegL").transform; rig.legL.SetParent(rig.body, false); rig.legL.localPosition = new Vector3(-0.20f, 0.96f, 0f);
-            ProceduralMeshes.AttachMesh(rig.legL, "HakamaL", ProceduralMeshes.GetCone(0.27f, 0.18f, 0.84f, 12), new Vector3(0f, -0.42f, 0f), Vector3.one, blackM);
-            Box(rig.legL, "BootL", new Vector3(0f, -0.88f, 0.05f), new Vector3(0.17f, 0.14f, 0.28f), blackM);
-
-            rig.legR = new GameObject("LegR").transform; rig.legR.SetParent(rig.body, false); rig.legR.localPosition = new Vector3(0.20f, 0.96f, 0f);
-            ProceduralMeshes.AttachMesh(rig.legR, "HakamaR", ProceduralMeshes.GetCone(0.27f, 0.18f, 0.84f, 12), new Vector3(0f, -0.42f, 0f), Vector3.one, blackM);
-            Box(rig.legR, "BootR", new Vector3(0f, -0.88f, 0.05f), new Vector3(0.17f, 0.14f, 0.28f), blackM);
-
-            // Intense crimson true-form aura ring
             GameObject ring = GameObject.CreatePrimitive(PrimitiveType.Quad);
             Object.Destroy(ring.GetComponent<Collider>());
             ring.transform.SetParent(rig.root.transform, false);
@@ -1393,57 +1240,35 @@ namespace WarGod.Runtime
         {
             ShinjukuCharRig rig = new ShinjukuCharRig();
             rig.root = new GameObject("YujiItadori");
-            Material skinM = ProceduralMaterials.Solid(0xf2d4c2, 0.52f, 0f);
-            Material navyUniform = ProceduralMaterials.Solid(0x182038, 0.68f, 0.08f);
-            Material redHood = ProceduralMaterials.Solid(0xb8222c, 0.66f, 0.06f);
-            Material pinkHair = ProceduralMaterials.Solid(0xf09aa6, 0.48f, 0.06f);
-            Material darkUndercut = ProceduralMaterials.Solid(0x16141a, 0.55f, 0.08f);
+            Material skinM = ProceduralMaterials.Solid(0xf2d4c2, 0.88f, 0f);
+            Material navyUniform = ProceduralMaterials.Solid(0x182038, 0.88f, 0.08f);
+            Material redHood = ProceduralMaterials.Solid(0xb8222c, 0.88f, 0.06f);
+            Material pinkHair = ProceduralMaterials.Solid(0xf09aa6, 0.88f, 0.06f);
+            Material darkUndercut = ProceduralMaterials.Solid(0x16141a, 0.88f, 0.08f);
+            Material goldM = ProceduralMaterials.Solid(0xe8be4c, 0.28f, 0.85f);
+            Material whiteM = ProceduralMaterials.Solid(0xf2f4f8, 0.88f, 0.04f);
             Material gauntletM = ProceduralMaterials.Solid(0x9e1824, 0.28f, 0.48f, 0xff2838, 0.35f);
-            Material faceM = ProceduralMaterials.Textured("yuji_face", GetYujiFaceTexture(), 0xffffff, 0.45f, 0f, false, 1f);
+            Material faceM = ProceduralMaterials.Textured("yuji_face", ShinjukuFaceTextures.Yuji(), 0xffffff, 0.90f, 0f, false, 0f);
             rig.dynamicMats.Add(faceM);
 
-            rig.body = new GameObject("Body").transform;
-            rig.body.SetParent(rig.root.transform, false);
+            rig.body = new GameObject("Body").transform; rig.body.SetParent(rig.root.transform, false);
+            rig.head = new GameObject("Head").transform; rig.head.SetParent(rig.body, false); rig.head.localPosition = new Vector3(0f, 1.56f, 0f);
+            rig.armL = new GameObject("ArmL").transform; rig.armL.SetParent(rig.body, false); rig.armL.localPosition = new Vector3(-0.22f, 1.34f, 0f);
+            rig.armR = new GameObject("ArmR").transform; rig.armR.SetParent(rig.body, false); rig.armR.localPosition = new Vector3(0.22f, 1.34f, 0f);
+            rig.legL = new GameObject("LegL").transform; rig.legL.SetParent(rig.body, false); rig.legL.localPosition = new Vector3(-0.13f, 0.84f, 0f);
+            rig.legR = new GameObject("LegR").transform; rig.legR.SetParent(rig.body, false); rig.legR.localPosition = new Vector3(0.13f, 0.84f, 0f);
 
-            Cap(rig.body, "Chest", new Vector3(0f, 1.18f, 0f), new Vector3(0.45f, 0.33f, 0.27f), navyUniform);
-            Box(rig.body, "HoodCollar", new Vector3(0f, 1.40f, -0.02f), new Vector3(0.40f, 0.16f, 0.32f), redHood);
-            Box(rig.body, "HoodBack", new Vector3(0f, 1.32f, -0.18f), new Vector3(0.34f, 0.24f, 0.12f), redHood, new Vector3(18f, 0f, 0f));
+            ProceduralMeshes.AttachCharParts(rig.body, rig.head, rig.armL, rig.armR, rig.legL, rig.legR,
+                "jjk_char_yuji", new Dictionary<string, Material> {
+                    { "navy", navyUniform }, { "red", redHood }, { "gold", goldM }, { "white", whiteM },
+                    { "skin", skinM }, { "face", faceM }, { "pink", pinkHair }, { "dark", darkUndercut }
+                }, fallbackMat: navyUniform);
 
-            rig.head = new GameObject("Head").transform;
-            rig.head.SetParent(rig.body, false);
-            rig.head.localPosition = new Vector3(0f, 1.56f, 0f);
-            Sph(rig.head, "Cranium", Vector3.zero, new Vector3(0.31f, 0.34f, 0.31f), skinM);
-            Box(rig.head, "FacePlate", new Vector3(0f, 0f, 0.15f), new Vector3(0.24f, 0.24f, 0.02f), faceM, new Vector3(0f, 180f, 0f), false);
-            Box(rig.head, "Undercut", new Vector3(0f, -0.04f, -0.09f), new Vector3(0.26f, 0.16f, 0.16f), darkUndercut);
-            for (int i = 0; i < 9; i++)
-            {
-                float a = (i / 8f - 0.5f) * 2.2f;
-                ProceduralMeshes.AttachMesh(rig.head, "Hair_" + i, ProceduralMeshes.GetCone(0.068f, 0.012f, 0.24f, 7),
-                    new Vector3(Mathf.Sin(a) * 0.14f, 0.16f, -0.02f - Mathf.Abs(a) * 0.05f), Vector3.one, pinkHair,
-                    new Vector3(-24f + (i % 2) * 14f, a * 24f, -a * 28f));
-            }
-
-            // Articulated arms equipped with Ch. 238 Blender crimson clawed gauntlets!
-            rig.armL = new GameObject("ArmL").transform; rig.armL.SetParent(rig.body, false); rig.armL.localPosition = new Vector3(-0.30f, 1.30f, 0f);
-            Cap(rig.armL, "SleeveL", new Vector3(-0.03f, -0.14f, 0f), new Vector3(0.15f, 0.18f, 0.15f), navyUniform);
             ProceduralMeshes.AttachModel(rig.armL, "GauntletL", "jjk_yuji_gauntlets", new Vector3(-0.04f, -0.22f, 0.02f), Vector3.one * 0.92f, gauntletM,
                 default, true, ProceduralMeshes.GetSmoothCapsule(8, 6));
-
-            rig.armR = new GameObject("ArmR").transform; rig.armR.SetParent(rig.body, false); rig.armR.localPosition = new Vector3(0.30f, 1.30f, 0f);
-            Cap(rig.armR, "SleeveR", new Vector3(0.03f, -0.14f, 0f), new Vector3(0.15f, 0.18f, 0.15f), navyUniform);
             ProceduralMeshes.AttachModel(rig.armR, "GauntletR", "jjk_yuji_gauntlets", new Vector3(0.04f, -0.22f, 0.02f), Vector3.one * 0.92f, gauntletM,
                 default, true, ProceduralMeshes.GetSmoothCapsule(8, 6));
 
-            // Legs + red sneakers
-            rig.legL = new GameObject("LegL").transform; rig.legL.SetParent(rig.body, false); rig.legL.localPosition = new Vector3(-0.13f, 0.84f, 0f);
-            Cap(rig.legL, "PantL", new Vector3(0f, -0.38f, 0f), new Vector3(0.17f, 0.42f, 0.17f), navyUniform);
-            Box(rig.legL, "ShoeL", new Vector3(0f, -0.78f, 0.05f), new Vector3(0.14f, 0.12f, 0.26f), redHood);
-
-            rig.legR = new GameObject("LegR").transform; rig.legR.SetParent(rig.body, false); rig.legR.localPosition = new Vector3(0.13f, 0.84f, 0f);
-            Cap(rig.legR, "PantR", new Vector3(0f, -0.38f, 0f), new Vector3(0.17f, 0.42f, 0.17f), navyUniform);
-            Box(rig.legR, "ShoeR", new Vector3(0f, -0.78f, 0.05f), new Vector3(0.14f, 0.12f, 0.26f), redHood);
-
-            // Cursed Energy Phase 2 crimson aura ring
             GameObject ring = GameObject.CreatePrimitive(PrimitiveType.Quad);
             Object.Destroy(ring.GetComponent<Collider>());
             ring.transform.SetParent(rig.root.transform, false);
@@ -1479,73 +1304,43 @@ namespace WarGod.Runtime
         {
             ShinjukuCharRig rig = new ShinjukuCharRig();
             rig.root = new GameObject("HiromiHiguruma");
-            Material skinM = ProceduralMaterials.Solid(0xebd4c6, 0.52f, 0f);
-            Material suitM = ProceduralMaterials.Solid(0x181820, 0.64f, 0.08f);
-            Material shirtM = ProceduralMaterials.Solid(0xf2f2f6, 0.72f, 0.04f);
-            Material hairM = ProceduralMaterials.Solid(0x141418, 0.48f, 0.10f);
+            Material skinM = ProceduralMaterials.Solid(0xebd4c6, 0.88f, 0f);
+            Material suitM = ProceduralMaterials.Solid(0x181820, 0.88f, 0.08f);
+            Material shirtM = ProceduralMaterials.Solid(0xf2f2f6, 0.88f, 0.04f);
+            Material hairM = ProceduralMaterials.Solid(0x141418, 0.88f, 0.10f);
             Material goldM = ProceduralMaterials.Solid(0xf0c248, 0.24f, 0.88f, 0xffd24c, 0.6f);
             Material gavelM = ProceduralMaterials.Solid(0x5a3420, 0.46f, 0.22f);
             Material execGlowM = ProceduralMaterials.Unlit(0xffe066, 3.8f);
             Material execCoreM = ProceduralMaterials.Unlit(0xffffff, 4.2f);
-            Material faceM = ProceduralMaterials.Textured("higu_face", GetHigurumaFaceTexture(), 0xffffff, 0.45f, 0f, false, 1f);
+            Material faceM = ProceduralMaterials.Textured("higu_face", ShinjukuFaceTextures.Higuruma(), 0xffffff, 0.90f, 0f, false, 0f);
             rig.dynamicMats.Add(faceM);
 
-            rig.body = new GameObject("Body").transform;
-            rig.body.SetParent(rig.root.transform, false);
+            rig.body = new GameObject("Body").transform; rig.body.SetParent(rig.root.transform, false);
+            rig.head = new GameObject("Head").transform; rig.head.SetParent(rig.body, false); rig.head.localPosition = new Vector3(0f, 1.60f, 0f);
+            rig.armL = new GameObject("ArmL").transform; rig.armL.SetParent(rig.body, false); rig.armL.localPosition = new Vector3(-0.22f, 1.38f, 0f);
+            rig.armR = new GameObject("ArmR").transform; rig.armR.SetParent(rig.body, false); rig.armR.localPosition = new Vector3(0.22f, 1.38f, 0f);
+            rig.legL = new GameObject("LegL").transform; rig.legL.SetParent(rig.body, false); rig.legL.localPosition = new Vector3(-0.12f, 0.86f, 0f);
+            rig.legR = new GameObject("LegR").transform; rig.legR.SetParent(rig.body, false); rig.legR.localPosition = new Vector3(0.12f, 0.86f, 0f);
 
-            // Black prosecutor suit jacket + white shirt + tie + golden lawyer lapel badge
-            Cap(rig.body, "Chest", new Vector3(0f, 1.22f, 0f), new Vector3(0.46f, 0.35f, 0.26f), suitM);
-            Box(rig.body, "ShirtV", new Vector3(0f, 1.28f, 0.13f), new Vector3(0.14f, 0.28f, 0.03f), shirtM);
-            Box(rig.body, "Tie", new Vector3(0f, 1.24f, 0.145f), new Vector3(0.045f, 0.24f, 0.02f), suitM);
-            Sph(rig.body, "LawyerBadge", new Vector3(-0.11f, 1.32f, 0.14f), Vector3.one * 0.06f, goldM, false);
+            ProceduralMeshes.AttachCharParts(rig.body, rig.head, rig.armL, rig.armR, rig.legL, rig.legR,
+                "jjk_char_higuruma", new Dictionary<string, Material> {
+                    { "suit", suitM }, { "shirt", shirtM }, { "gold", goldM },
+                    { "skin", skinM }, { "face", faceM }, { "hair", hairM }, { "shoe", hairM }
+                }, fallbackMat: suitM);
 
-            rig.head = new GameObject("Head").transform;
-            rig.head.SetParent(rig.body, false);
-            rig.head.localPosition = new Vector3(0f, 1.60f, 0f);
-            Sph(rig.head, "Cranium", Vector3.zero, new Vector3(0.31f, 0.35f, 0.30f), skinM);
-            Box(rig.head, "FacePlate", new Vector3(0f, 0f, 0.15f), new Vector3(0.24f, 0.24f, 0.02f), faceM, new Vector3(0f, 180f, 0f), false);
-            for (int i = 0; i < 8; i++)
-            {
-                float a = (i / 7f - 0.5f) * 2.1f;
-                ProceduralMeshes.AttachMesh(rig.head, "Hair_" + i, ProceduralMeshes.GetCone(0.072f, 0.015f, 0.28f, 7),
-                    new Vector3(Mathf.Sin(a) * 0.14f, 0.16f, -0.04f - Mathf.Abs(a) * 0.05f), Vector3.one, hairM,
-                    new Vector3(-55f, a * 18f, -a * 22f));
-            }
-
-            rig.armL = new GameObject("ArmL").transform; rig.armL.SetParent(rig.body, false); rig.armL.localPosition = new Vector3(-0.30f, 1.34f, 0f);
-            Cap(rig.armL, "SleeveL", new Vector3(-0.03f, -0.24f, 0f), new Vector3(0.14f, 0.26f, 0.14f), suitM);
-            Sph(rig.armL, "HandL", new Vector3(-0.03f, -0.52f, 0f), Vector3.one * 0.10f, skinM);
-
-            rig.armR = new GameObject("ArmR").transform; rig.armR.SetParent(rig.body, false); rig.armR.localPosition = new Vector3(0.30f, 1.34f, 0f);
-            Cap(rig.armR, "SleeveR", new Vector3(0.03f, -0.24f, 0f), new Vector3(0.14f, 0.26f, 0.14f), suitM);
-            Sph(rig.armR, "HandR", new Vector3(0.03f, -0.52f, 0f), Vector3.one * 0.10f, skinM);
-
-            // Judge's Gavel (Blender FBX, scalable during giant gavel slam!)
             rig.gavelRoot = new GameObject("GavelRoot").transform;
             rig.gavelRoot.SetParent(rig.armR, false);
             rig.gavelRoot.localPosition = new Vector3(0.04f, -0.50f, 0.06f);
             ProceduralMeshes.AttachModel(rig.gavelRoot, "GavelFbx", "jjk_higuruma_gavel", Vector3.zero, Vector3.one * 1.45f, gavelM,
                 default, true, ProceduralMeshes.GetSmoothSphere(10, 6));
 
-            // Glowing Golden Cross-Blade Executioner's Sword (处刑人之剑)
             rig.execSwordRoot = new GameObject("ExecutionerSword").transform;
             rig.execSwordRoot.SetParent(rig.armR, false);
             rig.execSwordRoot.localPosition = new Vector3(0.04f, -0.50f, 0.08f);
-            Box(rig.execSwordRoot, "Hilt", new Vector3(0f, 0f, -0.10f), new Vector3(0.08f, 0.08f, 0.42f), execGlowM, default, false);
-            Box(rig.execSwordRoot, "CrossGuard", new Vector3(0f, 0f, 0.18f), new Vector3(0.68f, 0.12f, 0.14f), execGlowM, default, false);
-            Box(rig.execSwordRoot, "BladeOuter", new Vector3(0f, 0f, 1.18f), new Vector3(0.20f, 0.09f, 2.02f), execGlowM, default, false);
-            Box(rig.execSwordRoot, "BladeCore", new Vector3(0f, 0f, 1.18f), new Vector3(0.09f, 0.12f, 1.94f), execCoreM, default, false);
+            ProceduralMeshes.AttachCharParts(rig.execSwordRoot, null, null, null, null, null, "jjk_exec_sword",
+                new Dictionary<string, Material> { { "glow", execGlowM }, { "core", execCoreM } }, fallbackMat: execGlowM);
             rig.execSwordRoot.gameObject.SetActive(false);
 
-            rig.legL = new GameObject("LegL").transform; rig.legL.SetParent(rig.body, false); rig.legL.localPosition = new Vector3(-0.13f, 0.86f, 0f);
-            Cap(rig.legL, "PantL", new Vector3(0f, -0.39f, 0f), new Vector3(0.15f, 0.42f, 0.15f), suitM);
-            Box(rig.legL, "ShoeL", new Vector3(0f, -0.80f, 0.05f), new Vector3(0.13f, 0.11f, 0.25f), hairM);
-
-            rig.legR = new GameObject("LegR").transform; rig.legR.SetParent(rig.body, false); rig.legR.localPosition = new Vector3(0.13f, 0.86f, 0f);
-            Cap(rig.legR, "PantR", new Vector3(0f, -0.39f, 0f), new Vector3(0.15f, 0.42f, 0.15f), suitM);
-            Box(rig.legR, "ShoeR", new Vector3(0f, -0.80f, 0.05f), new Vector3(0.13f, 0.11f, 0.25f), hairM);
-
-            // Domain Amplification translucent blue-gold barrier sphere
             Material daMat = new Material(Shader.Find("Standard"));
             daMat.SetFloat("_Mode", 3f);
             daMat.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
@@ -1699,63 +1494,33 @@ namespace WarGod.Runtime
         {
             ShinjukuCharRig rig = new ShinjukuCharRig();
             rig.root = new GameObject("YutaOkkotsu");
-            Material skinM = ProceduralMaterials.Solid(0xf3dfd4, 0.50f, 0f);
-            Material whiteCoat = ProceduralMaterials.Solid(0xf2f4f8, 0.66f, 0.05f);
-            Material blackM = ProceduralMaterials.Solid(0x161822, 0.64f, 0.10f);
-            Material hairM = ProceduralMaterials.Solid(0x141620, 0.46f, 0.10f);
+            Material skinM = ProceduralMaterials.Solid(0xf3dfd4, 0.88f, 0f);
+            Material whiteCoat = ProceduralMaterials.Solid(0xf2f4f8, 0.88f, 0.05f);
+            Material blackM = ProceduralMaterials.Solid(0x161822, 0.88f, 0.10f);
+            Material hairM = ProceduralMaterials.Solid(0x141620, 0.88f, 0.10f);
             Material goldM = ProceduralMaterials.Solid(0xf0c64c, 0.25f, 0.85f, 0xffd858, 0.4f);
             Material bladeGlowM = ProceduralMaterials.Unlit(0x88f4ff, 2.8f);
-            Material faceM = ProceduralMaterials.Textured("yuta_face", GetYutaFaceTexture(), 0xffffff, 0.45f, 0f, false, 1f);
+            Material faceM = ProceduralMaterials.Textured("yuta_face", ShinjukuFaceTextures.Yuta(), 0xffffff, 0.90f, 0f, false, 0f);
             rig.dynamicMats.Add(faceM);
 
-            rig.body = new GameObject("Body").transform;
-            rig.body.SetParent(rig.root.transform, false);
+            rig.body = new GameObject("Body").transform; rig.body.SetParent(rig.root.transform, false);
+            rig.head = new GameObject("Head").transform; rig.head.SetParent(rig.body, false); rig.head.localPosition = new Vector3(0f, 1.58f, 0f);
+            rig.armL = new GameObject("ArmL").transform; rig.armL.SetParent(rig.body, false); rig.armL.localPosition = new Vector3(-0.22f, 1.36f, 0f);
+            rig.armR = new GameObject("ArmR").transform; rig.armR.SetParent(rig.body, false); rig.armR.localPosition = new Vector3(0.22f, 1.36f, 0f);
+            rig.legL = new GameObject("LegL").transform; rig.legL.SetParent(rig.body, false); rig.legL.localPosition = new Vector3(-0.12f, 0.84f, 0f);
+            rig.legR = new GameObject("LegR").transform; rig.legR.SetParent(rig.body, false); rig.legR.localPosition = new Vector3(0.12f, 0.84f, 0f);
 
-            // White Jujutsu High stand-collar jacket + black belt + shoulder trim
-            Cap(rig.body, "Chest", new Vector3(0f, 1.20f, 0f), new Vector3(0.45f, 0.34f, 0.26f), whiteCoat);
-            Box(rig.body, "Collar", new Vector3(0f, 1.44f, 0f), new Vector3(0.26f, 0.11f, 0.24f), whiteCoat);
-            Box(rig.body, "Belt", new Vector3(0f, 0.94f, 0f), new Vector3(0.44f, 0.09f, 0.27f), blackM);
-            Box(rig.body, "CoatSkirt", new Vector3(0f, 0.84f, -0.02f), new Vector3(0.46f, 0.24f, 0.27f), whiteCoat);
+            ProceduralMeshes.AttachCharParts(rig.body, rig.head, rig.armL, rig.armR, rig.legL, rig.legR,
+                "jjk_char_yuta", new Dictionary<string, Material> {
+                    { "white", whiteCoat }, { "black", blackM }, { "gold", goldM },
+                    { "skin", skinM }, { "face", faceM }, { "hair", hairM }, { "shoe", blackM }
+                }, fallbackMat: whiteCoat);
 
-            rig.head = new GameObject("Head").transform;
-            rig.head.SetParent(rig.body, false);
-            rig.head.localPosition = new Vector3(0f, 1.58f, 0f);
-            Sph(rig.head, "Cranium", Vector3.zero, new Vector3(0.31f, 0.35f, 0.30f), skinM);
-            Box(rig.head, "FacePlate", new Vector3(0f, 0f, 0.15f), new Vector3(0.24f, 0.24f, 0.02f), faceM, new Vector3(0f, 180f, 0f), false);
-            // Swept spiky dark hair
-            for (int i = 0; i < 10; i++)
-            {
-                float a = (i / 9f - 0.5f) * 2.5f;
-                ProceduralMeshes.AttachMesh(rig.head, "Hair_" + i, ProceduralMeshes.GetCone(0.068f, 0.012f, 0.26f, 7),
-                    new Vector3(Mathf.Sin(a) * 0.14f, 0.16f, -0.02f - Mathf.Abs(a) * 0.05f), Vector3.one, hairM,
-                    new Vector3(-34f + (i % 2) * 16f, a * 20f, -a * 26f));
-            }
-
-            rig.armL = new GameObject("ArmL").transform; rig.armL.SetParent(rig.body, false); rig.armL.localPosition = new Vector3(-0.30f, 1.32f, 0f);
-            Cap(rig.armL, "SleeveL", new Vector3(-0.03f, -0.23f, 0f), new Vector3(0.15f, 0.25f, 0.15f), whiteCoat);
-            Sph(rig.armL, "HandL", new Vector3(-0.03f, -0.50f, 0f), Vector3.one * 0.10f, skinM);
-            // Wedding ring accent on left hand
-            Sph(rig.armL, "Ring", new Vector3(-0.03f, -0.52f, 0.05f), Vector3.one * 0.038f, goldM, false);
-
-            rig.armR = new GameObject("ArmR").transform; rig.armR.SetParent(rig.body, false); rig.armR.localPosition = new Vector3(0.30f, 1.32f, 0f);
-            Cap(rig.armR, "SleeveR", new Vector3(0.03f, -0.23f, 0f), new Vector3(0.15f, 0.25f, 0.15f), whiteCoat);
-            Sph(rig.armR, "HandR", new Vector3(0.03f, -0.50f, 0f), Vector3.one * 0.10f, skinM);
-
-            // Yuta's katana glowing with pale-cyan cursed energy
             rig.swordPivot = new GameObject("YutaKatana").transform;
             rig.swordPivot.SetParent(rig.armR, false);
             rig.swordPivot.localPosition = new Vector3(0.04f, -0.50f, 0.08f);
-            Box(rig.swordPivot, "Hilt", new Vector3(0f, 0f, -0.14f), new Vector3(0.055f, 0.055f, 0.34f), whiteCoat);
-            Box(rig.swordPivot, "Tsuba", new Vector3(0f, 0f, 0.05f), new Vector3(0.18f, 0.18f, 0.03f), goldM);
-            Box(rig.swordPivot, "Blade", new Vector3(0f, 0f, 0.82f), new Vector3(0.04f, 0.09f, 1.54f), bladeGlowM, default, false);
-
-            rig.legL = new GameObject("LegL").transform; rig.legL.SetParent(rig.body, false); rig.legL.localPosition = new Vector3(-0.13f, 0.84f, 0f);
-            Cap(rig.legL, "PantL", new Vector3(0f, -0.38f, 0f), new Vector3(0.15f, 0.41f, 0.15f), blackM);
-            Box(rig.legL, "ShoeL", new Vector3(0f, -0.78f, 0.05f), new Vector3(0.13f, 0.11f, 0.25f), blackM);
-
-            rig.legR = new GameObject("LegR").transform; rig.legR.SetParent(rig.body, false); rig.legR.localPosition = new Vector3(0.13f, 0.84f, 0f);
-            Cap(rig.legR, "PantR", new Vector3(0f, -0.38f, 0f), new Vector3(0.15f, 0.41f, 0.15f), blackM);
-            Box(rig.legR, "ShoeR", new Vector3(0f, -0.78f, 0.05f), new Vector3(0.13f, 0.11f, 0.25f), blackM);
+            ProceduralMeshes.AttachCharParts(rig.swordPivot, null, null, null, null, null, "jjk_yuta_katana",
+                new Dictionary<string, Material> { { "hilt", whiteCoat }, { "gold", goldM }, { "blade", bladeGlowM } }, fallbackMat: bladeGlowM);
 
             GameObject ring = GameObject.CreatePrimitive(PrimitiveType.Quad);
             Object.Destroy(ring.GetComponent<Collider>());
@@ -2067,38 +1832,28 @@ namespace WarGod.Runtime
         {
             ShinjukuCharRig rig = new ShinjukuCharRig();
             rig.root = new GameObject("MakiZenin");
-            Material skinM = ProceduralMaterials.Solid(0xeac8b4, 0.50f, 0f);
-            Material suitM = ProceduralMaterials.Solid(0x161c22, 0.54f, 0.14f);
-            Material beltM = ProceduralMaterials.Solid(0x2a2420, 0.58f, 0.22f);
-            Material hairM = ProceduralMaterials.Solid(0x101c16, 0.46f, 0.10f);
+            Material skinM = ProceduralMaterials.Solid(0xeac8b4, 0.88f, 0f);
+            Material suitM = ProceduralMaterials.Solid(0x161c22, 0.88f, 0.14f);
+            Material beltM = ProceduralMaterials.Solid(0x2a2420, 0.88f, 0.22f);
+            Material hairM = ProceduralMaterials.Solid(0x101c16, 0.88f, 0.10f);
             Material sskM = ProceduralMaterials.Solid(0xdce6ea, 0.22f, 0.80f, 0x8cf4e0, 0.42f);
-            Material faceM = ProceduralMaterials.Textured("maki_face", GetMakiFaceTexture(), 0xffffff, 0.45f, 0f, false, 1f);
+            Material faceM = ProceduralMaterials.Textured("maki_face", ShinjukuFaceTextures.Maki(), 0xffffff, 0.90f, 0f, false, 0f);
             rig.dynamicMats.Add(faceM);
 
-            rig.body = new GameObject("Body").transform;
-            rig.body.SetParent(rig.root.transform, false);
+            rig.body = new GameObject("Body").transform; rig.body.SetParent(rig.root.transform, false);
+            rig.head = new GameObject("Head").transform; rig.head.SetParent(rig.body, false); rig.head.localPosition = new Vector3(0f, 1.54f, 0f);
+            rig.armL = new GameObject("ArmL").transform; rig.armL.SetParent(rig.body, false); rig.armL.localPosition = new Vector3(-0.25f, 1.35f, 0f);
+            rig.armR = new GameObject("ArmR").transform; rig.armR.SetParent(rig.body, false); rig.armR.localPosition = new Vector3(0.25f, 1.35f, 0f);
+            rig.legL = new GameObject("LegL").transform; rig.legL.SetParent(rig.body, false); rig.legL.localPosition = new Vector3(-0.12f, 0.84f, 0f);
+            rig.legR = new GameObject("LegR").transform; rig.legR.SetParent(rig.body, false); rig.legR.localPosition = new Vector3(0.12f, 0.84f, 0f);
 
-            Cap(rig.body, "Chest", new Vector3(0f, 1.18f, 0f), new Vector3(0.42f, 0.34f, 0.24f), suitM);
-            Box(rig.body, "Belt", new Vector3(0f, 0.92f, 0f), new Vector3(0.42f, 0.09f, 0.26f), beltM);
-            Box(rig.body, "Strap", new Vector3(-0.08f, 1.22f, 0.12f), new Vector3(0.08f, 0.38f, 0.05f), beltM, new Vector3(0f, 0f, 24f));
-
-            rig.head = new GameObject("Head").transform;
-            rig.head.SetParent(rig.body, false);
-            rig.head.localPosition = new Vector3(0f, 1.56f, 0f);
-            Sph(rig.head, "Cranium", Vector3.zero, new Vector3(0.30f, 0.34f, 0.29f), skinM);
-            Box(rig.head, "FacePlate", new Vector3(0f, 0f, 0.145f), new Vector3(0.23f, 0.23f, 0.02f), faceM, new Vector3(0f, 180f, 0f), false);
+            ProceduralMeshes.AttachCharParts(rig.body, rig.head, rig.armL, rig.armR, rig.legL, rig.legR,
+                "jjk_char_maki", new Dictionary<string, Material> {
+                    { "suit", suitM }, { "belt", beltM }, { "skin", skinM }, { "face", faceM }, { "boot", beltM }
+                }, fallbackMat: suitM);
             ProceduralMeshes.AttachModel(rig.head, "MakiHairFbx", "jjk_maki_hair", Vector3.zero, Vector3.one * 0.96f, hairM,
                 default, true, ProceduralMeshes.GetSmoothSphere(12, 8));
 
-            rig.armL = new GameObject("ArmL").transform; rig.armL.SetParent(rig.body, false); rig.armL.localPosition = new Vector3(-0.28f, 1.32f, 0f);
-            Cap(rig.armL, "SleeveL", new Vector3(-0.03f, -0.23f, 0f), new Vector3(0.13f, 0.25f, 0.13f), suitM);
-            Sph(rig.armL, "HandL", new Vector3(-0.03f, -0.50f, 0f), Vector3.one * 0.095f, skinM);
-
-            rig.armR = new GameObject("ArmR").transform; rig.armR.SetParent(rig.body, false); rig.armR.localPosition = new Vector3(0.28f, 1.32f, 0f);
-            Cap(rig.armR, "SleeveR", new Vector3(0.03f, -0.23f, 0f), new Vector3(0.13f, 0.25f, 0.13f), suitM);
-            Sph(rig.armR, "HandR", new Vector3(0.03f, -0.50f, 0f), Vector3.one * 0.095f, skinM);
-
-            // Split Soul Katana (释魂刀 Blender FBX)
             rig.swordPivot = new GameObject("SplitSoulKatana").transform;
             rig.swordPivot.SetParent(rig.armR, false);
             rig.swordPivot.localPosition = new Vector3(0.04f, -0.50f, 0.08f);
@@ -2106,14 +1861,6 @@ namespace WarGod.Runtime
                 default, true, ProceduralMeshes.GetSmoothCapsule(6, 4));
             Material furM = ProceduralMaterials.Solid(0xf4f6f8, 0.85f, 0f);
             Sph(rig.swordPivot, "FurGuardAccent", new Vector3(0f, 0f, 0.07f), new Vector3(0.28f, 0.28f, 0.14f), furM, false);
-
-            rig.legL = new GameObject("LegL").transform; rig.legL.SetParent(rig.body, false); rig.legL.localPosition = new Vector3(-0.12f, 0.84f, 0f);
-            Cap(rig.legL, "PantL", new Vector3(0f, -0.38f, 0f), new Vector3(0.14f, 0.41f, 0.14f), suitM);
-            Box(rig.legL, "BootL", new Vector3(0f, -0.78f, 0.05f), new Vector3(0.12f, 0.11f, 0.24f), beltM);
-
-            rig.legR = new GameObject("LegR").transform; rig.legR.SetParent(rig.body, false); rig.legR.localPosition = new Vector3(0.12f, 0.84f, 0f);
-            Cap(rig.legR, "PantR", new Vector3(0f, -0.38f, 0f), new Vector3(0.14f, 0.41f, 0.14f), suitM);
-            Box(rig.legR, "BootR", new Vector3(0f, -0.78f, 0.05f), new Vector3(0.12f, 0.11f, 0.24f), beltM);
 
             GameObject ring = GameObject.CreatePrimitive(PrimitiveType.Quad);
             Object.Destroy(ring.GetComponent<Collider>());
@@ -2149,69 +1896,43 @@ namespace WarGod.Runtime
         {
             ShinjukuCharRig rig = new ShinjukuCharRig();
             rig.root = new GameObject("AtsuyaKusakabe");
-            Material skinM = ProceduralMaterials.Solid(0xe8ccb8, 0.54f, 0f);
-            Material coatM = ProceduralMaterials.Solid(0xc4b08c, 0.72f, 0.04f);
-            Material shirtM = ProceduralMaterials.Solid(0xf2f4f8, 0.72f, 0.04f);
-            Material darkM = ProceduralMaterials.Solid(0x202026, 0.64f, 0.08f);
+            Material skinM = ProceduralMaterials.Solid(0xe8ccb8, 0.88f, 0f);
+            Material coatM = ProceduralMaterials.Solid(0xc4b08c, 0.88f, 0.04f);
+            Material shirtM = ProceduralMaterials.Solid(0xf2f4f8, 0.88f, 0.04f);
+            Material darkM = ProceduralMaterials.Solid(0x202026, 0.88f, 0.08f);
             Material steelM = ProceduralMaterials.Solid(0xd6dde6, 0.24f, 0.85f);
             Material energyM = ProceduralMaterials.Unlit(0x6cf4ff, 3.8f);
-            Material faceM = ProceduralMaterials.Textured("kusa_face", GetKusakabeFaceTexture(), 0xffffff, 0.48f, 0f, false, 1f);
+            Material faceM = ProceduralMaterials.Textured("kusa_face", ShinjukuFaceTextures.Kusakabe(), 0xffffff, 0.90f, 0f, false, 0f);
             rig.dynamicMats.Add(faceM);
 
-            rig.body = new GameObject("Body").transform;
-            rig.body.SetParent(rig.root.transform, false);
+            rig.body = new GameObject("Body").transform; rig.body.SetParent(rig.root.transform, false);
+            rig.head = new GameObject("Head").transform; rig.head.SetParent(rig.body, false); rig.head.localPosition = new Vector3(0f, 1.60f, 0f);
+            rig.armL = new GameObject("ArmL").transform; rig.armL.SetParent(rig.body, false); rig.armL.localPosition = new Vector3(-0.23f, 1.38f, 0f);
+            rig.armR = new GameObject("ArmR").transform; rig.armR.SetParent(rig.body, false); rig.armR.localPosition = new Vector3(0.23f, 1.38f, 0f);
+            rig.legL = new GameObject("LegL").transform; rig.legL.SetParent(rig.body, false); rig.legL.localPosition = new Vector3(-0.13f, 0.84f, 0f);
+            rig.legR = new GameObject("LegR").transform; rig.legR.SetParent(rig.body, false); rig.legR.localPosition = new Vector3(0.13f, 0.84f, 0f);
 
-            Cap(rig.body, "Chest", new Vector3(0f, 1.22f, 0f), new Vector3(0.49f, 0.35f, 0.29f), coatM);
-            Box(rig.body, "ShirtV", new Vector3(0f, 1.26f, 0.145f), new Vector3(0.15f, 0.30f, 0.03f), shirtM);
-            Box(rig.body, "Tie", new Vector3(0.02f, 1.20f, 0.16f), new Vector3(0.045f, 0.24f, 0.02f), darkM, new Vector3(0f, 0f, 10f));
-            Box(rig.body, "CoatSkirt", new Vector3(0f, 0.76f, -0.04f), new Vector3(0.50f, 0.52f, 0.30f), coatM);
-
-            rig.head = new GameObject("Head").transform;
-            rig.head.SetParent(rig.body, false);
-            rig.head.localPosition = new Vector3(0f, 1.60f, 0f);
-            Sph(rig.head, "Cranium", Vector3.zero, new Vector3(0.32f, 0.36f, 0.31f), skinM);
-            Box(rig.head, "FacePlate", new Vector3(0f, 0f, 0.155f), new Vector3(0.24f, 0.24f, 0.02f), faceM, new Vector3(0f, 180f, 0f), false);
-            for (int i = 0; i < 8; i++)
-            {
-                float a = (i / 7f - 0.5f) * 2.2f;
-                ProceduralMeshes.AttachMesh(rig.head, "Hair_" + i, ProceduralMeshes.GetCone(0.068f, 0.015f, 0.24f, 7),
-                    new Vector3(Mathf.Sin(a) * 0.14f, 0.16f, -0.03f - Mathf.Abs(a) * 0.05f), Vector3.one, darkM,
-                    new Vector3(-42f, a * 20f, -a * 24f));
-            }
-
-            rig.armL = new GameObject("ArmL").transform; rig.armL.SetParent(rig.body, false); rig.armL.localPosition = new Vector3(-0.32f, 1.34f, 0f);
-            Cap(rig.armL, "SleeveL", new Vector3(-0.04f, -0.23f, 0f), new Vector3(0.16f, 0.25f, 0.16f), coatM);
-            Sph(rig.armL, "HandL", new Vector3(-0.04f, -0.50f, 0f), Vector3.one * 0.105f, skinM);
-
-            rig.armR = new GameObject("ArmR").transform; rig.armR.SetParent(rig.body, false); rig.armR.localPosition = new Vector3(0.32f, 1.34f, 0f);
-            Cap(rig.armR, "SleeveR", new Vector3(0.04f, -0.23f, 0f), new Vector3(0.16f, 0.25f, 0.16f), coatM);
-            Sph(rig.armR, "HandR", new Vector3(0.04f, -0.50f, 0f), Vector3.one * 0.105f, skinM);
+            ProceduralMeshes.AttachCharParts(rig.body, rig.head, rig.armL, rig.armR, rig.legL, rig.legR,
+                "jjk_char_kusakabe", new Dictionary<string, Material> {
+                    { "coat", coatM }, { "shirt", shirtM }, { "dark", darkM },
+                    { "skin", skinM }, { "face", faceM }, { "hair", darkM }, { "shoe", darkM }
+                }, fallbackMat: coatM);
 
             rig.swordPivot = new GameObject("KusakabeSwordPivot").transform;
             rig.swordPivot.SetParent(rig.armR, false);
             rig.swordPivot.localPosition = new Vector3(0.04f, -0.50f, 0.08f);
 
-            // Phase 1 Steel Uchigatana (Blender FBX)
             rig.steelBladeRoot = new GameObject("SteelBlade").transform;
             rig.steelBladeRoot.SetParent(rig.swordPivot, false);
             ProceduralMeshes.AttachModel(rig.steelBladeRoot, "KusaKatanaFbx", "jjk_kusakabe_katana", Vector3.zero, Vector3.one * 1.15f, steelM,
                 default, true, ProceduralMeshes.GetSmoothCapsule(6, 4));
 
-            // Phase 2 Broken Hilt + Glowing Cyan Cursed Energy Blade!
             rig.energyBladeRoot = new GameObject("EnergyBlade").transform;
             rig.energyBladeRoot.SetParent(rig.swordPivot, false);
             Box(rig.energyBladeRoot, "Hilt", new Vector3(0f, 0f, -0.14f), new Vector3(0.055f, 0.055f, 0.34f), darkM);
             Box(rig.energyBladeRoot, "Guard", new Vector3(0f, 0f, 0.04f), new Vector3(0.20f, 0.20f, 0.03f), steelM);
             Box(rig.energyBladeRoot, "CEBlade", new Vector3(0f, 0f, 0.80f), new Vector3(0.055f, 0.09f, 1.52f), energyM, default, false);
             rig.energyBladeRoot.gameObject.SetActive(false);
-
-            rig.legL = new GameObject("LegL").transform; rig.legL.SetParent(rig.body, false); rig.legL.localPosition = new Vector3(-0.14f, 0.84f, 0f);
-            Cap(rig.legL, "PantL", new Vector3(0f, -0.38f, 0f), new Vector3(0.16f, 0.41f, 0.16f), darkM);
-            Box(rig.legL, "ShoeL", new Vector3(0f, -0.78f, 0.05f), new Vector3(0.14f, 0.11f, 0.26f), darkM);
-
-            rig.legR = new GameObject("LegR").transform; rig.legR.SetParent(rig.body, false); rig.legR.localPosition = new Vector3(0.14f, 0.84f, 0f);
-            Cap(rig.legR, "PantR", new Vector3(0f, -0.38f, 0f), new Vector3(0.16f, 0.41f, 0.16f), darkM);
-            Box(rig.legR, "ShoeR", new Vector3(0f, -0.78f, 0.05f), new Vector3(0.14f, 0.11f, 0.26f), darkM);
 
             GameObject sh = GameObject.CreatePrimitive(PrimitiveType.Quad);
             Object.Destroy(sh.GetComponent<Collider>());
@@ -2296,43 +2017,29 @@ namespace WarGod.Runtime
         {
             ShinjukuCharRig rig = new ShinjukuCharRig();
             rig.root = new GameObject("Miguel");
-            Material skinM = ProceduralMaterials.Solid(0x523426, 0.50f, 0.06f);
-            Material shirtM = ProceduralMaterials.Solid(0xf4f2ee, 0.68f, 0.04f);
-            Material vestM = ProceduralMaterials.Solid(0x28242c, 0.64f, 0.08f);
+            Material skinM = ProceduralMaterials.Solid(0x523426, 0.88f, 0.06f);
+            Material shirtM = ProceduralMaterials.Solid(0xf4f2ee, 0.88f, 0.04f);
+            Material vestM = ProceduralMaterials.Solid(0x28242c, 0.88f, 0.08f);
             Material goldM = ProceduralMaterials.Solid(0xf5c84c, 0.30f, 0.72f, 0xffd248, 0.48f);
-            Material beretM = ProceduralMaterials.Solid(0x8c2426, 0.66f, 0.08f);
+            Material beretM = ProceduralMaterials.Solid(0x8c2426, 0.88f, 0.08f);
+            Material faceM = ProceduralMaterials.Textured("miguel_face", ShinjukuFaceTextures.Miguel(), 0xffffff, 0.90f, 0f, false, 0f);
+            rig.dynamicMats.Add(faceM);
 
-            rig.body = new GameObject("Body").transform;
-            rig.body.SetParent(rig.root.transform, false);
-            Cap(rig.body, "Chest", new Vector3(0f, 1.24f, 0f), new Vector3(0.50f, 0.38f, 0.29f), shirtM);
-            Box(rig.body, "Vest", new Vector3(0f, 1.18f, 0f), new Vector3(0.46f, 0.40f, 0.28f), vestM);
-            Box(rig.body, "Belt", new Vector3(0f, 0.94f, 0f), new Vector3(0.45f, 0.09f, 0.28f), goldM);
+            rig.body = new GameObject("Body").transform; rig.body.SetParent(rig.root.transform, false);
+            rig.head = new GameObject("Head").transform; rig.head.SetParent(rig.body, false); rig.head.localPosition = new Vector3(0f, 1.66f, 0f);
+            rig.armL = new GameObject("ArmL").transform; rig.armL.SetParent(rig.body, false); rig.armL.localPosition = new Vector3(-0.32f, 1.42f, 0f);
+            rig.armR = new GameObject("ArmR").transform; rig.armR.SetParent(rig.body, false); rig.armR.localPosition = new Vector3(0.32f, 1.42f, 0f);
+            rig.legL = new GameObject("LegL").transform; rig.legL.SetParent(rig.body, false); rig.legL.localPosition = new Vector3(-0.14f, 0.86f, 0f);
+            rig.legR = new GameObject("LegR").transform; rig.legR.SetParent(rig.body, false); rig.legR.localPosition = new Vector3(0.14f, 0.86f, 0f);
 
-            rig.head = new GameObject("Head").transform;
-            rig.head.SetParent(rig.body, false);
-            rig.head.localPosition = new Vector3(0f, 1.66f, 0f);
-            Sph(rig.head, "Cranium", Vector3.zero, new Vector3(0.32f, 0.36f, 0.31f), skinM);
-            Box(rig.head, "Sunglasses", new Vector3(0f, 0.03f, 0.16f), new Vector3(0.24f, 0.07f, 0.04f), vestM);
+            ProceduralMeshes.AttachCharParts(rig.body, rig.head, rig.armL, rig.armR, rig.legL, rig.legR,
+                "jjk_char_miguel", new Dictionary<string, Material> {
+                    { "shirt", shirtM }, { "vest", vestM }, { "gold", goldM },
+                    { "skin", skinM }, { "face", faceM }, { "glasses", vestM }, { "shoe", vestM }
+                }, fallbackMat: shirtM);
             ProceduralMeshes.AttachModel(rig.head, "MiguelBeretFbx", "jjk_miguel_gear", new Vector3(0f, 0.02f, 0f), Vector3.one * 0.98f, beretM,
                 default, true, ProceduralMeshes.GetSmoothSphere(12, 8));
 
-            rig.armL = new GameObject("ArmL").transform; rig.armL.SetParent(rig.body, false); rig.armL.localPosition = new Vector3(-0.34f, 1.38f, 0f);
-            Cap(rig.armL, "SleeveL", new Vector3(-0.04f, -0.24f, 0f), new Vector3(0.16f, 0.26f, 0.16f), shirtM);
-            Sph(rig.armL, "HandL", new Vector3(-0.04f, -0.52f, 0f), Vector3.one * 0.11f, skinM);
-
-            rig.armR = new GameObject("ArmR").transform; rig.armR.SetParent(rig.body, false); rig.armR.localPosition = new Vector3(0.34f, 1.38f, 0f);
-            Cap(rig.armR, "SleeveR", new Vector3(0.04f, -0.24f, 0f), new Vector3(0.16f, 0.26f, 0.16f), shirtM);
-            Sph(rig.armR, "HandR", new Vector3(0.04f, -0.52f, 0f), Vector3.one * 0.11f, skinM);
-
-            rig.legL = new GameObject("LegL").transform; rig.legL.SetParent(rig.body, false); rig.legL.localPosition = new Vector3(-0.15f, 0.86f, 0f);
-            Cap(rig.legL, "PantL", new Vector3(0f, -0.40f, 0f), new Vector3(0.17f, 0.42f, 0.17f), vestM);
-            Box(rig.legL, "ShoeL", new Vector3(0f, -0.80f, 0.05f), new Vector3(0.14f, 0.11f, 0.26f), vestM);
-
-            rig.legR = new GameObject("LegR").transform; rig.legR.SetParent(rig.body, false); rig.legR.localPosition = new Vector3(0.15f, 0.86f, 0f);
-            Cap(rig.legR, "PantR", new Vector3(0f, -0.40f, 0f), new Vector3(0.17f, 0.42f, 0.17f), vestM);
-            Box(rig.legR, "ShoeR", new Vector3(0f, -0.80f, 0.05f), new Vector3(0.14f, 0.11f, 0.26f), vestM);
-
-            // Golden Prayer Song rhythm aura ring (11m radius indicator when scaled by controller)
             GameObject ring = GameObject.CreatePrimitive(PrimitiveType.Quad);
             Object.Destroy(ring.GetComponent<Collider>());
             ring.transform.SetParent(rig.root.transform, false);
@@ -2368,45 +2075,25 @@ namespace WarGod.Runtime
         {
             ShinjukuCharRig rig = new ShinjukuCharRig();
             rig.root = new GameObject("Larue");
-            Material skinM = ProceduralMaterials.Solid(0xe8c8b4, 0.52f, 0f);
-            Material jacketM = ProceduralMaterials.Solid(0x2e2636, 0.62f, 0.12f);
-            Material hairM = ProceduralMaterials.Solid(0xf2d268, 0.44f, 0.06f);
+            Material skinM = ProceduralMaterials.Solid(0xe8c8b4, 0.88f, 0f);
+            Material jacketM = ProceduralMaterials.Solid(0x2e2636, 0.88f, 0.12f);
+            Material hairM = ProceduralMaterials.Solid(0xf2d268, 0.88f, 0.06f);
             Material heartM = ProceduralMaterials.Unlit(0xff5ea8, 2.8f);
+            Material faceM = ProceduralMaterials.Textured("larue_face", ShinjukuFaceTextures.Larue(), 0xffffff, 0.90f, 0f, false, 0f);
+            rig.dynamicMats.Add(faceM);
 
-            rig.body = new GameObject("Body").transform;
-            rig.body.SetParent(rig.root.transform, false);
-            Cap(rig.body, "Chest", new Vector3(0f, 1.24f, 0f), new Vector3(0.54f, 0.40f, 0.30f), jacketM);
-            // Iconic heart cutout chest glow
-            Sph(rig.body, "HeartCutoutL", new Vector3(-0.055f, 1.28f, 0.16f), new Vector3(0.11f, 0.12f, 0.06f), heartM, false);
-            Sph(rig.body, "HeartCutoutR", new Vector3(0.055f, 1.28f, 0.16f), new Vector3(0.11f, 0.12f, 0.06f), heartM, false);
+            rig.body = new GameObject("Body").transform; rig.body.SetParent(rig.root.transform, false);
+            rig.head = new GameObject("Head").transform; rig.head.SetParent(rig.body, false); rig.head.localPosition = new Vector3(0f, 1.66f, 0f);
+            rig.armL = new GameObject("ArmL").transform; rig.armL.SetParent(rig.body, false); rig.armL.localPosition = new Vector3(-0.27f, 1.42f, 0f);
+            rig.armR = new GameObject("ArmR").transform; rig.armR.SetParent(rig.body, false); rig.armR.localPosition = new Vector3(0.27f, 1.42f, 0f);
+            rig.legL = new GameObject("LegL").transform; rig.legL.SetParent(rig.body, false); rig.legL.localPosition = new Vector3(-0.14f, 0.86f, 0f);
+            rig.legR = new GameObject("LegR").transform; rig.legR.SetParent(rig.body, false); rig.legR.localPosition = new Vector3(0.14f, 0.86f, 0f);
 
-            rig.head = new GameObject("Head").transform;
-            rig.head.SetParent(rig.body, false);
-            rig.head.localPosition = new Vector3(0f, 1.66f, 0f);
-            Sph(rig.head, "Cranium", Vector3.zero, new Vector3(0.32f, 0.36f, 0.31f), skinM);
-            for (int i = 0; i < 9; i++)
-            {
-                float a = (i / 8f - 0.5f) * 2.2f;
-                ProceduralMeshes.AttachMesh(rig.head, "Hair_" + i, ProceduralMeshes.GetCone(0.072f, 0.015f, 0.25f, 7),
-                    new Vector3(Mathf.Sin(a) * 0.14f, 0.17f, -0.02f - Mathf.Abs(a) * 0.05f), Vector3.one, hairM,
-                    new Vector3(-28f, a * 20f, -a * 22f));
-            }
-
-            rig.armL = new GameObject("ArmL").transform; rig.armL.SetParent(rig.body, false); rig.armL.localPosition = new Vector3(-0.36f, 1.38f, 0f);
-            Cap(rig.armL, "SleeveL", new Vector3(-0.04f, -0.24f, 0f), new Vector3(0.17f, 0.26f, 0.17f), jacketM);
-            Sph(rig.armL, "HandL", new Vector3(-0.04f, -0.52f, 0f), Vector3.one * 0.12f, skinM);
-
-            rig.armR = new GameObject("ArmR").transform; rig.armR.SetParent(rig.body, false); rig.armR.localPosition = new Vector3(0.36f, 1.38f, 0f);
-            Cap(rig.armR, "SleeveR", new Vector3(0.04f, -0.24f, 0f), new Vector3(0.17f, 0.26f, 0.17f), jacketM);
-            Sph(rig.armR, "HandR", new Vector3(0.04f, -0.52f, 0f), Vector3.one * 0.12f, skinM);
-
-            rig.legL = new GameObject("LegL").transform; rig.legL.SetParent(rig.body, false); rig.legL.localPosition = new Vector3(-0.15f, 0.86f, 0f);
-            Cap(rig.legL, "PantL", new Vector3(0f, -0.40f, 0f), new Vector3(0.18f, 0.42f, 0.18f), jacketM);
-            Box(rig.legL, "BootL", new Vector3(0f, -0.80f, 0.05f), new Vector3(0.14f, 0.11f, 0.26f), jacketM);
-
-            rig.legR = new GameObject("LegR").transform; rig.legR.SetParent(rig.body, false); rig.legR.localPosition = new Vector3(0.15f, 0.86f, 0f);
-            Cap(rig.legR, "PantR", new Vector3(0f, -0.40f, 0f), new Vector3(0.18f, 0.42f, 0.18f), jacketM);
-            Box(rig.legR, "BootR", new Vector3(0f, -0.80f, 0.05f), new Vector3(0.14f, 0.11f, 0.26f), jacketM);
+            ProceduralMeshes.AttachCharParts(rig.body, rig.head, rig.armL, rig.armR, rig.legL, rig.legR,
+                "jjk_char_larue", new Dictionary<string, Material> {
+                    { "skin", skinM }, { "jacket", jacketM }, { "heart", heartM },
+                    { "face", faceM }, { "hair", hairM }, { "boot", jacketM }
+                }, fallbackMat: jacketM);
 
             GameObject ring = GameObject.CreatePrimitive(PrimitiveType.Quad);
             Object.Destroy(ring.GetComponent<Collider>());
@@ -2512,43 +2199,26 @@ namespace WarGod.Runtime
         {
             ShinjukuCharRig rig = new ShinjukuCharRig();
             rig.root = new GameObject("Choso");
-            Material skinM = ProceduralMaterials.Solid(0xf2e2d8, 0.52f, 0f);
-            Material topM = ProceduralMaterials.Solid(0x2c202a, 0.68f, 0.08f);
-            Material scarfM = ProceduralMaterials.Solid(0xefeae4, 0.74f, 0.02f);
-            Material hairM = ProceduralMaterials.Solid(0x18141c, 0.46f, 0.10f);
-            Material faceM = ProceduralMaterials.Textured("choso_face", GetChosoFaceTexture(), 0xffffff, 0.45f, 0f, false, 1f);
+            Material skinM = ProceduralMaterials.Solid(0xf2e2d8, 0.88f, 0f);
+            Material topM = ProceduralMaterials.Solid(0x2c202a, 0.88f, 0.08f);
+            Material scarfM = ProceduralMaterials.Solid(0xefeae4, 0.88f, 0.02f);
+            Material hairM = ProceduralMaterials.Solid(0x18141c, 0.88f, 0.10f);
+            Material faceM = ProceduralMaterials.Textured("choso_face", ShinjukuFaceTextures.Choso(), 0xffffff, 0.90f, 0f, false, 0f);
             rig.dynamicMats.Add(faceM);
 
-            rig.body = new GameObject("Body").transform;
-            rig.body.SetParent(rig.root.transform, false);
-            Cap(rig.body, "Chest", new Vector3(0f, 1.22f, 0f), new Vector3(0.46f, 0.36f, 0.26f), topM);
-            Box(rig.body, "WhiteScarf", new Vector3(0f, 1.40f, 0f), new Vector3(0.42f, 0.13f, 0.30f), scarfM);
-            Box(rig.body, "ScarfTail", new Vector3(-0.14f, 1.18f, -0.18f), new Vector3(0.14f, 0.44f, 0.06f), scarfM, new Vector3(12f, 0f, 8f));
-            Box(rig.body, "Sash", new Vector3(0f, 0.90f, 0f), new Vector3(0.44f, 0.14f, 0.27f), scarfM);
+            rig.body = new GameObject("Body").transform; rig.body.SetParent(rig.root.transform, false);
+            rig.head = new GameObject("Head").transform; rig.head.SetParent(rig.body, false); rig.head.localPosition = new Vector3(0f, 1.58f, 0f);
+            rig.armL = new GameObject("ArmL").transform; rig.armL.SetParent(rig.body, false); rig.armL.localPosition = new Vector3(-0.28f, 1.36f, 0f);
+            rig.armR = new GameObject("ArmR").transform; rig.armR.SetParent(rig.body, false); rig.armR.localPosition = new Vector3(0.28f, 1.36f, 0f);
+            rig.legL = new GameObject("LegL").transform; rig.legL.SetParent(rig.body, false); rig.legL.localPosition = new Vector3(-0.13f, 0.84f, 0f);
+            rig.legR = new GameObject("LegR").transform; rig.legR.SetParent(rig.body, false); rig.legR.localPosition = new Vector3(0.13f, 0.84f, 0f);
 
-            rig.head = new GameObject("Head").transform;
-            rig.head.SetParent(rig.body, false);
-            rig.head.localPosition = new Vector3(0f, 1.60f, 0f);
-            Sph(rig.head, "Cranium", Vector3.zero, new Vector3(0.31f, 0.35f, 0.30f), skinM);
-            Box(rig.head, "FacePlate", new Vector3(0f, 0f, 0.15f), new Vector3(0.24f, 0.24f, 0.02f), faceM, new Vector3(0f, 180f, 0f), false);
+            ProceduralMeshes.AttachCharParts(rig.body, rig.head, rig.armL, rig.armR, rig.legL, rig.legR,
+                "jjk_char_choso", new Dictionary<string, Material> {
+                    { "tunic", topM }, { "scarf", scarfM }, { "skin", skinM }, { "face", faceM }, { "shoe", topM }
+                }, fallbackMat: topM);
             ProceduralMeshes.AttachModel(rig.head, "ChosoHairFbx", "jjk_choso_hair", Vector3.zero, Vector3.one * 0.98f, hairM,
                 default, true, ProceduralMeshes.GetSmoothSphere(12, 8));
-
-            rig.armL = new GameObject("ArmL").transform; rig.armL.SetParent(rig.body, false); rig.armL.localPosition = new Vector3(-0.30f, 1.34f, 0f);
-            Cap(rig.armL, "SleeveL", new Vector3(-0.03f, -0.24f, 0f), new Vector3(0.15f, 0.25f, 0.15f), topM);
-            Sph(rig.armL, "HandL", new Vector3(-0.03f, -0.50f, 0f), Vector3.one * 0.10f, skinM);
-
-            rig.armR = new GameObject("ArmR").transform; rig.armR.SetParent(rig.body, false); rig.armR.localPosition = new Vector3(0.30f, 1.34f, 0f);
-            Cap(rig.armR, "SleeveR", new Vector3(0.03f, -0.24f, 0f), new Vector3(0.15f, 0.25f, 0.15f), topM);
-            Sph(rig.armR, "HandR", new Vector3(0.03f, -0.50f, 0f), Vector3.one * 0.10f, skinM);
-
-            rig.legL = new GameObject("LegL").transform; rig.legL.SetParent(rig.body, false); rig.legL.localPosition = new Vector3(-0.13f, 0.84f, 0f);
-            Cap(rig.legL, "PantL", new Vector3(0f, -0.39f, 0f), new Vector3(0.16f, 0.42f, 0.16f), topM);
-            Box(rig.legL, "ShoeL", new Vector3(0f, -0.78f, 0.05f), new Vector3(0.13f, 0.11f, 0.25f), topM);
-
-            rig.legR = new GameObject("LegR").transform; rig.legR.SetParent(rig.body, false); rig.legR.localPosition = new Vector3(0.13f, 0.84f, 0f);
-            Cap(rig.legR, "PantR", new Vector3(0f, -0.39f, 0f), new Vector3(0.16f, 0.42f, 0.16f), topM);
-            Box(rig.legR, "ShoeR", new Vector3(0f, -0.78f, 0.05f), new Vector3(0.13f, 0.11f, 0.25f), topM);
 
             GameObject ring = GameObject.CreatePrimitive(PrimitiveType.Quad);
             Object.Destroy(ring.GetComponent<Collider>());
@@ -2735,49 +2405,33 @@ namespace WarGod.Runtime
         {
             ShinjukuCharRig rig = new ShinjukuCharRig();
             rig.root = new GameObject("AoiTodo");
-            Material skinM = ProceduralMaterials.Solid(0xe4b89c, 0.50f, 0.04f);
-            Material pantsM = ProceduralMaterials.Solid(0x282430, 0.66f, 0.08f);
-            Material sashM = ProceduralMaterials.Solid(0xf2f0ea, 0.72f, 0.04f);
-            Material hairM = ProceduralMaterials.Solid(0x16141a, 0.46f, 0.10f);
+            Material skinM = ProceduralMaterials.Solid(0xe4b89c, 0.88f, 0.04f);
+            Material pantsM = ProceduralMaterials.Solid(0x282430, 0.88f, 0.08f);
+            Material sashM = ProceduralMaterials.Solid(0xf2f0ea, 0.88f, 0.04f);
+            Material hairM = ProceduralMaterials.Solid(0x16141a, 0.88f, 0.10f);
             Material vibraWoodM = ProceduralMaterials.Solid(0xb07232, 0.46f, 0.14f, 0xffc844, 0.36f);
             Material vibraGlowM = ProceduralMaterials.Unlit(0xffe04c, 3.0f);
-            Material faceM = ProceduralMaterials.Textured("todo_face", GetTodoFaceTexture(), 0xffffff, 0.45f, 0f, false, 1f);
+            Material faceM = ProceduralMaterials.Textured("todo_face", ShinjukuFaceTextures.Todo(), 0xffffff, 0.90f, 0f, false, 0f);
             rig.dynamicMats.Add(faceM);
 
-            rig.body = new GameObject("Body").transform;
-            rig.body.SetParent(rig.root.transform, false);
-            // Broad muscular bare-chested fighter torso + sash belt
-            Cap(rig.body, "Chest", new Vector3(0f, 1.24f, 0f), new Vector3(0.60f, 0.40f, 0.34f), skinM);
-            Box(rig.body, "Sash", new Vector3(0f, 0.92f, 0f), new Vector3(0.50f, 0.13f, 0.30f), sashM);
+            rig.body = new GameObject("Body").transform; rig.body.SetParent(rig.root.transform, false);
+            rig.head = new GameObject("Head").transform; rig.head.SetParent(rig.body, false); rig.head.localPosition = new Vector3(0f, 1.66f, 0f);
+            rig.armL = new GameObject("ArmL").transform; rig.armL.SetParent(rig.body, false); rig.armL.localPosition = new Vector3(-0.30f, 1.44f, 0f);
+            rig.armR = new GameObject("ArmR").transform; rig.armR.SetParent(rig.body, false); rig.armR.localPosition = new Vector3(0.30f, 1.44f, 0f);
+            rig.legL = new GameObject("LegL").transform; rig.legL.SetParent(rig.body, false); rig.legL.localPosition = new Vector3(-0.16f, 0.86f, 0f);
+            rig.legR = new GameObject("LegR").transform; rig.legR.SetParent(rig.body, false); rig.legR.localPosition = new Vector3(0.16f, 0.86f, 0f);
 
-            rig.head = new GameObject("Head").transform;
-            rig.head.SetParent(rig.body, false);
-            rig.head.localPosition = new Vector3(0f, 1.66f, 0f);
-            Sph(rig.head, "Cranium", Vector3.zero, new Vector3(0.32f, 0.36f, 0.31f), skinM);
-            Box(rig.head, "FacePlate", new Vector3(0f, 0f, 0.155f), new Vector3(0.24f, 0.24f, 0.02f), faceM, new Vector3(0f, 180f, 0f), false);
+            ProceduralMeshes.AttachCharParts(rig.body, rig.head, rig.armL, rig.armR, rig.legL, rig.legR,
+                "jjk_char_todo", new Dictionary<string, Material> {
+                    { "skin", skinM }, { "sash", sashM }, { "pant", pantsM }, { "face", faceM }, { "shoe", pantsM }
+                }, fallbackMat: skinM);
             ProceduralMeshes.AttachModel(rig.head, "TodoHairFbx", "jjk_todo_hair", Vector3.zero, Vector3.one * 0.98f, hairM,
                 default, true, ProceduralMeshes.GetSmoothSphere(12, 8));
 
-            // Left arm fitted with iconic Vibraslap prosthesis (颤音琴义手)!
-            rig.armL = new GameObject("ArmL").transform; rig.armL.SetParent(rig.body, false); rig.armL.localPosition = new Vector3(-0.38f, 1.38f, 0f);
-            Cap(rig.armL, "BicepL", new Vector3(-0.04f, -0.18f, 0f), new Vector3(0.19f, 0.22f, 0.19f), skinM);
             ProceduralMeshes.AttachModel(rig.armL, "VibraslapFbx", "jjk_todo_vibraslap",
                 new Vector3(-0.05f, -0.42f, 0.02f), Vector3.one * 1.15f, vibraWoodM,
                 default, true, ProceduralMeshes.GetSmoothSphere(8, 6));
             Sph(rig.armL, "VibraGlowBall", new Vector3(-0.05f, -0.82f, 0.28f), Vector3.one * 0.14f, vibraGlowM, false);
-
-            // Muscular right arm
-            rig.armR = new GameObject("ArmR").transform; rig.armR.SetParent(rig.body, false); rig.armR.localPosition = new Vector3(0.38f, 1.38f, 0f);
-            Cap(rig.armR, "SleeveR", new Vector3(0.04f, -0.24f, 0f), new Vector3(0.19f, 0.28f, 0.19f), skinM);
-            Sph(rig.armR, "HandR", new Vector3(0.04f, -0.54f, 0f), Vector3.one * 0.13f, skinM);
-
-            rig.legL = new GameObject("LegL").transform; rig.legL.SetParent(rig.body, false); rig.legL.localPosition = new Vector3(-0.17f, 0.86f, 0f);
-            Cap(rig.legL, "PantL", new Vector3(0f, -0.40f, 0f), new Vector3(0.19f, 0.42f, 0.19f), pantsM);
-            Box(rig.legL, "ShoeL", new Vector3(0f, -0.80f, 0.05f), new Vector3(0.15f, 0.11f, 0.28f), pantsM);
-
-            rig.legR = new GameObject("LegR").transform; rig.legR.SetParent(rig.body, false); rig.legR.localPosition = new Vector3(0.17f, 0.86f, 0f);
-            Cap(rig.legR, "PantR", new Vector3(0f, -0.40f, 0f), new Vector3(0.19f, 0.42f, 0.19f), pantsM);
-            Box(rig.legR, "ShoeR", new Vector3(0f, -0.80f, 0.05f), new Vector3(0.15f, 0.11f, 0.28f), pantsM);
 
             GameObject ring = GameObject.CreatePrimitive(PrimitiveType.Quad);
             Object.Destroy(ring.GetComponent<Collider>());
@@ -2894,40 +2548,27 @@ namespace WarGod.Runtime
         public static ShinjukuCharRig CreateYujoSilhouette()
         {
             ShinjukuCharRig rig = new ShinjukuCharRig();
-            rig.root = new GameObject("YujoTeaser");
-            Material coatM = ProceduralMaterials.Solid(0x10121e, 0.54f, 0.18f, 0x1e4068, 0.25f);
-            Material skinM = ProceduralMaterials.Solid(0xf2eaec, 0.50f, 0f);
-            Material whiteHair = ProceduralMaterials.Unlit(0xeef6ff, 1.8f);
-            Material faceM = ProceduralMaterials.Textured("yujo_face", GetYujoFaceTexture(), 0xffffff, 0.42f, 0f, false, 1f);
+            rig.root = new GameObject("YujoOkkotsu");
+            Material coatM = ProceduralMaterials.Solid(0x141826, 0.88f, 0.16f, 0x1e4068, 0.22f);
+            Material whiteM = ProceduralMaterials.Solid(0xf2f4fa, 0.88f, 0.05f);
+            Material skinM = ProceduralMaterials.Solid(0xf2eaec, 0.88f, 0f);
+            Material whiteHair = ProceduralMaterials.Solid(0xeef6ff, 0.88f, 0.08f, 0xd8ecff, 0.25f);
+            Material stitchM = ProceduralMaterials.Solid(0x0a0810, 0.88f, 0.05f);
+            Material faceM = ProceduralMaterials.Textured("yujo_face", ShinjukuFaceTextures.Yujo(), 0xffffff, 0.90f, 0f, false, 0f);
             rig.dynamicMats.Add(faceM);
 
-            rig.body = new GameObject("Body").transform;
-            rig.body.SetParent(rig.root.transform, false);
-            Cap(rig.body, "Chest", new Vector3(0f, 1.24f, 0f), new Vector3(0.46f, 0.36f, 0.27f), coatM);
-            Box(rig.body, "Collar", new Vector3(0f, 1.48f, 0f), new Vector3(0.28f, 0.14f, 0.26f), coatM);
-            Box(rig.body, "CoatSkirt", new Vector3(0f, 0.78f, -0.02f), new Vector3(0.48f, 0.52f, 0.28f), coatM);
+            rig.body = new GameObject("Body").transform; rig.body.SetParent(rig.root.transform, false);
+            rig.head = new GameObject("Head").transform; rig.head.SetParent(rig.body, false); rig.head.localPosition = new Vector3(0f, 1.64f, 0f);
+            rig.armL = new GameObject("ArmL").transform; rig.armL.SetParent(rig.body, false); rig.armL.localPosition = new Vector3(-0.23f, 1.42f, 0f);
+            rig.armR = new GameObject("ArmR").transform; rig.armR.SetParent(rig.body, false); rig.armR.localPosition = new Vector3(0.23f, 1.42f, 0f);
+            rig.legL = new GameObject("LegL").transform; rig.legL.SetParent(rig.body, false); rig.legL.localPosition = new Vector3(-0.13f, 0.88f, 0f);
+            rig.legR = new GameObject("LegR").transform; rig.legR.SetParent(rig.body, false); rig.legR.localPosition = new Vector3(0.13f, 0.88f, 0f);
 
-            rig.head = new GameObject("Head").transform;
-            rig.head.SetParent(rig.body, false);
-            rig.head.localPosition = new Vector3(0f, 1.66f, 0f);
-            Sph(rig.head, "Cranium", Vector3.zero, new Vector3(0.31f, 0.36f, 0.30f), skinM);
-            Box(rig.head, "FacePlate", new Vector3(0f, 0f, 0.155f), new Vector3(0.24f, 0.24f, 0.02f), faceM, new Vector3(0f, 180f, 0f), false);
-            for (int i = 0; i < 11; i++)
-            {
-                float a = (i / 10f - 0.5f) * 2.4f;
-                ProceduralMeshes.AttachMesh(rig.head, "Hair_" + i, ProceduralMeshes.GetCone(0.068f, 0.012f, 0.28f, 7),
-                    new Vector3(Mathf.Sin(a) * 0.15f, 0.18f, -0.02f - Mathf.Abs(a) * 0.05f), Vector3.one, whiteHair,
-                    new Vector3(-16f + (i % 2) * 14f, a * 20f, -a * 28f), false);
-            }
-
-            rig.armL = new GameObject("ArmL").transform; rig.armL.SetParent(rig.body, false); rig.armL.localPosition = new Vector3(-0.30f, 1.36f, 0f);
-            Cap(rig.armL, "SleeveL", new Vector3(-0.03f, -0.24f, 0f), new Vector3(0.15f, 0.26f, 0.15f), coatM);
-            rig.armR = new GameObject("ArmR").transform; rig.armR.SetParent(rig.body, false); rig.armR.localPosition = new Vector3(0.30f, 1.36f, 0f);
-            Cap(rig.armR, "SleeveR", new Vector3(0.03f, -0.24f, 0f), new Vector3(0.15f, 0.26f, 0.15f), coatM);
-            rig.legL = new GameObject("LegL").transform; rig.legL.SetParent(rig.body, false); rig.legL.localPosition = new Vector3(-0.13f, 0.84f, 0f);
-            Cap(rig.legL, "PantL", new Vector3(0f, -0.39f, 0f), new Vector3(0.15f, 0.42f, 0.15f), coatM);
-            rig.legR = new GameObject("LegR").transform; rig.legR.SetParent(rig.body, false); rig.legR.localPosition = new Vector3(0.13f, 0.84f, 0f);
-            Cap(rig.legR, "PantR", new Vector3(0f, -0.39f, 0f), new Vector3(0.15f, 0.42f, 0.15f), coatM);
+            ProceduralMeshes.AttachCharParts(rig.body, rig.head, rig.armL, rig.armR, rig.legL, rig.legR,
+                "jjk_char_yujo", new Dictionary<string, Material> {
+                    { "coat", coatM }, { "white", whiteM }, { "skin", skinM },
+                    { "face", faceM }, { "hair", whiteHair }, { "stitch", stitchM }, { "shoe", coatM }
+                }, fallbackMat: coatM);
 
             GameObject ring = GameObject.CreatePrimitive(PrimitiveType.Quad);
             Object.Destroy(ring.GetComponent<Collider>());
@@ -2943,8 +2584,115 @@ namespace WarGod.Runtime
             rig.auraRing = ring.transform;
             rig.dynamicMats.Add(rm);
 
+            // Translucent cyan Infinity Barrier Sphere (Round 10 Option 1B!)
+            Shader infSh = Shader.Find("Standard");
+            Material infMat = new Material(infSh);
+            infMat.SetFloat("_Mode", 3f);
+            infMat.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            infMat.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            infMat.SetInt("_ZWrite", 0);
+            infMat.EnableKeyword("_ALPHABLEND_ON");
+            infMat.EnableKeyword("_EMISSION");
+            infMat.renderQueue = 3050;
+            infMat.color = new Color(0.40f, 0.88f, 1.0f, 0.24f);
+            infMat.SetColor("_EmissionColor", new Color(0.32f, 0.78f, 1.0f) * 1.35f);
+            GameObject infGo = Sph(rig.root.transform, "InfinityBarrier", new Vector3(0f, 1.15f, 0f), Vector3.one * 2.65f, infMat, false);
+            infGo.SetActive(false);
+            rig.infinitySphere = infGo.transform;
+            rig.infinityRen = infGo.GetComponent<Renderer>();
+            rig.dynamicMats.Add(infMat);
+
+            // Contact shadow
+            GameObject sh = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            Object.Destroy(sh.GetComponent<Collider>());
+            sh.transform.SetParent(rig.root.transform, false);
+            sh.transform.localPosition = new Vector3(0f, 0.02f, 0f);
+            sh.transform.localEulerAngles = new Vector3(90f, 0f, 0f);
+            sh.transform.localScale = Vector3.one * 1.65f;
+            sh.GetComponent<Renderer>().sharedMaterial = ProceduralMaterials.GetBlobShadowMaterial();
+            sh.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+
             rig.root.SetActive(false);
             return rig;
+        }
+
+        // -------------------------------------------------------------------
+        // 32. Round 10: Basketball Domain Dome, Inumaki Recorder & Unstable Purple
+        // -------------------------------------------------------------------
+        public static GameObject CreateYujoDomainDome()
+        {
+            GameObject root = new GameObject("YujoBasketballDome");
+            Shader sh = Shader.Find("Standard");
+            Material domeM = new Material(sh);
+            domeM.SetFloat("_Mode", 3f);
+            domeM.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            domeM.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            domeM.SetInt("_ZWrite", 0);
+            domeM.EnableKeyword("_ALPHABLEND_ON");
+            domeM.EnableKeyword("_EMISSION");
+            domeM.renderQueue = 3010;
+            domeM.color = new Color(0.16f, 0.24f, 0.44f, 0.22f);
+            domeM.SetColor("_EmissionColor", new Color(0.28f, 0.52f, 0.96f) * 0.85f);
+
+            ProceduralMeshes.AttachModel(root.transform, "DomeFbx", "jjk_yujo_domain_dome",
+                Vector3.zero, Vector3.one * 30.5f, domeM, default, false, ProceduralMeshes.GetSmoothSphere(24, 16));
+
+            // Half-crimson Shrine sky tint glow ring around horizon edge
+            GameObject rim = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            Object.Destroy(rim.GetComponent<Collider>());
+            rim.transform.SetParent(root.transform, false);
+            rim.transform.localPosition = new Vector3(0f, 0.16f, 0f);
+            rim.transform.localEulerAngles = new Vector3(90f, 0f, 0f);
+            rim.transform.localScale = Vector3.one * 60f;
+            Material rm = ProceduralMaterials.FromShader("Shaders/WarGodShockRing");
+            rm.SetColor("_Color", new Color(0.32f, 0.84f, 1.0f));
+            rm.SetColor("_InnerColor", new Color(0.95f, 0.16f, 0.24f));
+            rim.GetComponent<Renderer>().sharedMaterial = rm;
+            rim.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+
+            root.SetActive(false);
+            return root;
+        }
+
+        public static GameObject CreateInumakiRecorder()
+        {
+            GameObject root = new GameObject("InumakiRecorder");
+            Material bodyM = ProceduralMaterials.Solid(0x282632, 0.36f, 0.48f, 0x9b4dff, 0.55f);
+            ProceduralMeshes.AttachModel(root.transform, "RecorderFbx", "jjk_inumaki_recorder",
+                new Vector3(0f, 1.4f, 0f), Vector3.one * 1.45f, bodyM, default, true, ProceduralMeshes.GetSmoothSphere(10, 8));
+
+            GameObject ring = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            Object.Destroy(ring.GetComponent<Collider>());
+            ring.transform.SetParent(root.transform, false);
+            ring.transform.localPosition = new Vector3(0f, 1.4f, 0f);
+            ring.transform.localScale = Vector3.one * 6.5f;
+            Material rm = ProceduralMaterials.FromShader("Shaders/WarGodShockRing");
+            rm.SetColor("_Color", new Color(0.76f, 0.22f, 1.0f));
+            rm.SetColor("_InnerColor", new Color(1.0f, 0.90f, 1.0f));
+            ring.GetComponent<Renderer>().sharedMaterial = rm;
+            ring.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            root.SetActive(false);
+            return root;
+        }
+
+        public static GameObject CreateYujoUnstablePurple()
+        {
+            GameObject root = new GameObject("YujoUnstablePurple");
+            Material coreM = ProceduralMaterials.Unlit(0xf6d8ff, 4.2f);
+            Material outerM = new Material(Shader.Find("Standard"));
+            outerM.SetFloat("_Mode", 3f);
+            outerM.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            outerM.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            outerM.SetInt("_ZWrite", 0);
+            outerM.EnableKeyword("_ALPHABLEND_ON");
+            outerM.EnableKeyword("_EMISSION");
+            outerM.renderQueue = 3090;
+            outerM.color = new Color(0.68f, 0.20f, 1.0f, 0.62f);
+            outerM.SetColor("_EmissionColor", new Color(0.82f, 0.26f, 1.0f) * 2.8f);
+            Sph(root.transform, "Core", Vector3.zero, Vector3.one * 2.2f, coreM, false);
+            Sph(root.transform, "Halo", Vector3.zero, Vector3.one * 5.2f, outerM, false);
+            root.SetActive(false);
+            return root;
         }
     }
 }

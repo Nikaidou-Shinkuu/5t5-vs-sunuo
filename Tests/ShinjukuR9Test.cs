@@ -124,9 +124,9 @@ public class ShinjukuR9Test
                     for (int k = 0; k < oe.Count; k++)
                         if (oe[k].type == "yujo_reveal") sawReveal = true;
             }
-            Assert(sawReveal && se.phase == ShinjukuPhase.Victory && se.r9Active,
-                "Ch. 261 Yujo Teaser revealed silhouette & achieved 9-Round Victory!");
-            Console.WriteLine("PASS: Reactive Rock Dodge & Ch. 261 Yujo Teaser 9-Round Victory verified!");
+            Assert(sawReveal && se.phase == ShinjukuPhase.YujoBattle && se.r10Active,
+                "Ch. 261 Yujo Teaser revealed silhouette & seamlessly entered Round 10 YujoBattle!");
+            Console.WriteLine("PASS: Reactive Rock Dodge & Ch. 261 Yujo Teaser -> Round 10 verified!");
         }
 
         Console.WriteLine("\nALL R9 STANDALONE SIMULATION TESTS PASSED!");

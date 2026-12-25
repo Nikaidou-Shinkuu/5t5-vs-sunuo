@@ -42,7 +42,10 @@ namespace WarGod.Core
         FugaFurnaceClimax = 31,
         TodoYujiIntro = 32,
         TodoYujiBattle = 33,
-        YujoTeaserOutro = 34
+        YujoTeaserOutro = 34,
+        YujoBattle = 35,
+        YujoPurpleClimax = 36,
+        YujoCollapseOutro = 37
     }
 
     public class ShinjukuInput
@@ -212,6 +215,19 @@ namespace WarGod.Core
         public const float GOJO_PURPLE_DMG = 260f;
         public const float GOJO_MELEE_DMG = 45f;
         public const float ARENA_RADIUS = 30f;
+        public const float YUJO_MAX_HP = 24000f;
+        public const float YUJO_COPY_DURATION = 120.0f;
+        public const float YUJO_CLASH_CD = 24.0f;
+        public const float YUJO_CLASH_WARN = 5.0f;
+        public const float YUJO_CLASH_ACTIVE = 6.0f;
+        public const float YUJO_CLASH_BREAK_DMG = 1400f;
+        public const float YUJO_BURNOUT_DUR = 5.0f;
+        public const float YUJO_STUN_DUR = 3.0f;
+        public const float YUJO_CLUMSY_DUR = 1.8f;
+        public const float YUJO_PURPLE_HP_PCT = 0.35f;
+        public const float YUJO_PURPLE_SUKUNA_DMG_PCT = 0.40f;
+        public const float YUJO_POST_PURPLE_BURNOUT = 12.0f;
+        public const float YUJO_DEFEAT_PCT = 0.08f;
         public const float BLACK_FLASH_CHANCE = 0.01f;
         public float blackFlashChanceOverride = -1f;
 
@@ -408,6 +424,24 @@ namespace WarGod.Core
         public int yujoOutroStage; // 0=Six Eyes aura surge, 1=stitched-forehead silhouette reveal, 2=Yuta shock
         public float yujoX, yujoZ = -14f;
 
+        // Round 10: Yuta Okkotsu in Gojo's Body (骨条悟 / Yujo — Ch. 261-263, 1B + 2B)
+        public bool r10Active;
+        public bool yujoAlive;
+        public float yujoHp = YUJO_MAX_HP, yujoMaxHp = YUJO_MAX_HP, yujoHpLag = YUJO_MAX_HP;
+        public float yujoYaw, yujoHitFlashT, yujoAnimT;
+        public float yujoCopyTimer = YUJO_COPY_DURATION;
+        public bool yujoDomainActive, yujoClashM75, yujoClashM45, yujoPurpleUsed;
+        public float yujoClashWarnT, yujoClashActiveT, yujoClashDmgAcc, yujoClashCd;
+        public float yujoBurnoutT, yujoStunT, yujoClumsyT;
+        public float yujoAtkCd, yujoBlueCd, yujoRedCd;
+        public float yujoLungeTeleT, yujoLungeDirX, yujoLungeDirZ;
+        private float _yujoStrafeDir = 1f;
+        public float yujoPurpleSeqT, yujoRecorderX, yujoRecorderZ;
+        public int yujoPurpleStage;
+        public float yujoCollapseT;
+        public int yujoCollapseStage;
+        public string yujoCollapseReason = "";
+
         // Sukuna state
         public float sukunaX, sukunaY, sukunaZ, sukunaYaw;
         public float sukunaVx, sukunaVz;
@@ -565,6 +599,7 @@ namespace WarGod.Core
             ResetRound7State();
             ResetRound8State();
             ResetRound9State();
+            ResetRound10State();
 
             sukunaX = 0f; sukunaY = 0f; sukunaZ = 0f; sukunaYaw = GameMath.PI;
             sukunaVx = 0f; sukunaVz = 0f;
@@ -688,6 +723,7 @@ namespace WarGod.Core
             ResetRound7State();
             ResetRound8State();
             ResetRound9State();
+            ResetRound10State();
             uvActive = false;
             uvClashActive = false;
             orbs.Clear();
@@ -805,6 +841,87 @@ namespace WarGod.Core
                 || phase == ShinjukuPhase.YujoTeaserOutro;
         }
 
+        public bool IsRound10Phase()
+        {
+            return phase == ShinjukuPhase.YujoBattle
+                || phase == ShinjukuPhase.YujoPurpleClimax
+                || phase == ShinjukuPhase.YujoCollapseOutro;
+        }
+
+        private void ResetRound10State()
+        {
+            r10Active = false;
+            yujoAlive = false;
+            yujoHp = YUJO_MAX_HP; yujoMaxHp = YUJO_MAX_HP; yujoHpLag = YUJO_MAX_HP;
+            yujoYaw = 0f; yujoHitFlashT = 0f; yujoAnimT = 0f;
+            yujoCopyTimer = YUJO_COPY_DURATION;
+            yujoDomainActive = false; yujoClashM75 = false; yujoClashM45 = false; yujoPurpleUsed = false;
+            yujoClashWarnT = 0f; yujoClashActiveT = 0f; yujoClashDmgAcc = 0f; yujoClashCd = 10.0f;
+            yujoBurnoutT = 0f; yujoStunT = 0f; yujoClumsyT = 0f;
+            yujoAtkCd = 1.4f; yujoBlueCd = 3.2f; yujoRedCd = 5.4f;
+            yujoLungeTeleT = 0f; yujoLungeDirX = 0f; yujoLungeDirZ = 1f;
+            _yujoStrafeDir = 1f;
+            yujoPurpleSeqT = 0f; yujoPurpleStage = 0; yujoRecorderX = 0f; yujoRecorderZ = 0f;
+            yujoCollapseT = 0f; yujoCollapseStage = 0; yujoCollapseReason = "";
+        }
+
+        private void BeginYujoBattle(bool directPreview)
+        {
+            kashimoActive = false; mbaActive = false; shrineActive = false;
+            uvActive = false; uvClashActive = false; playerStunT = 0f;
+            r3Active = false; r4Active = false; r5Active = false; r6Active = false;
+            r7Active = false; r8Active = false; r9Active = false;
+            yujiAlive = false; higurumaAlive = false; yutaAlive = false; makiAlive = false;
+            kusaAlive = false; miguelAlive = false; larueAlive = false; chosoAlive = false; todoAlive = false;
+            yujiScissorTeleT = 0f; chosoSupernovaTeleT = 0f; chosoBeamTeleT = 0f; yujiBloodShieldT = 0f;
+            todoSwapTeleT = 0f; hwbActive = false; hwbT = 0f;
+            orbs.Clear(); slashes.Clear();
+
+            heianForm = true; woundedMeguna = false; damageMult = 2.0f;
+            tenShadowsDestroyed = true; finaleLocked1Pct = false; shrineDisabled = false;
+            sukunaMaxHp = SUKUNA_MAX_HP * 2.0f;
+            sukunaHp = sukunaMaxHp;
+            sukunaHpLag = sukunaMaxHp;
+            sukunaMaxCe = SUKUNA_MAX_CE;
+            sukunaCe = SUKUNA_MAX_CE;
+            sukunaCeLag = SUKUNA_MAX_CE;
+            paralyzeT = 0f; lightningStacks = 0; worldSlashChantT = 0f;
+            sukunaOutput = 1.0f; sukunaHeartWound = false;
+            cdDomain = 0f; cdHwb = 0f; cdDismantle = 0f; cdCleave = 0f; cdFuga = 0f; cdWorldSlashZ = 0f;
+
+            ResetRound10State();
+            r10Active = true;
+            yujoAlive = true;
+            yujoHp = YUJO_MAX_HP; yujoMaxHp = YUJO_MAX_HP; yujoHpLag = YUJO_MAX_HP;
+            yujoX = 0f; yujoZ = -10.0f; yujoYaw = 0f;
+            sukunaX = 0f; sukunaY = 0f; sukunaZ = 10.0f; sukunaYaw = GameMath.PI;
+            yujoCopyTimer = YUJO_COPY_DURATION;
+            yujoDomainActive = true;
+            yujoClashCd = 10.0f;
+            lockOn = true;
+
+            phase = ShinjukuPhase.YujoBattle;
+            phaseT = 0f;
+            flashPurple = directPreview ? 0.45f : 0.60f;
+            shake = 0.85f;
+            SetSubtitle("「领域展开 · 无量空处」×「伏魔御厨子」—— 篮球缩壳领域对决开始！", 3.6f, 4f);
+            Emit("yujo_battle_start", "乙骨忧太（骨条悟）", yujoX, 1.8f, yujoZ, 0f, 0f);
+            Emit("sfx", "jjk_domain", yujoX, 1.4f, yujoZ, 1.0f, 0f);
+        }
+
+        public void StartYujoPreview()
+        {
+            Reset();
+            inRuins = true;
+            openingPurpleActive = false;
+            openingResolved = true;
+            gojoHp = 0f; gojoHpLag = 0f;
+            gojoBisected = true; gojoCorpseX = 0f; gojoCorpseZ = -2f; gojoCorpseYaw = 0f;
+            infinityActive = false; adaptProgress = 100f; adaptWheelStep = 8;
+            Emit("enter_ruins", "", 0f, 0f, 0f, 0f, 0f);
+            BeginYujoBattle(true);
+        }
+
         private void ResetRound9State()
         {
             r9Active = false; r9LockTarget = 0;
@@ -840,6 +957,7 @@ namespace WarGod.Core
             sukunaOutput = 1.0f; sukunaHeartWound = false;
 
             ResetRound9State();
+            ResetRound10State();
             r9Active = true;
             yujiAlive = true;
             yujiPhase2 = true;
@@ -1372,6 +1490,7 @@ namespace WarGod.Core
                 if (yujiAlive) return yujiX;
                 if (todoAlive) return todoX;
             }
+            if (IsRound10Phase()) return yujoX;
             return gojoX;
         }
 
@@ -1412,6 +1531,7 @@ namespace WarGod.Core
                 if (yujiAlive) return yujiZ;
                 if (todoAlive) return todoZ;
             }
+            if (IsRound10Phase()) return yujoZ;
             return gojoZ;
         }
 
@@ -1451,6 +1571,7 @@ namespace WarGod.Core
                 if (yujiAlive) return yujiMaxHp;
                 if (todoAlive) return todoMaxHp;
             }
+            if (IsRound10Phase()) return yujoMaxHp;
             return gojoMaxHp;
         }
 
@@ -1495,6 +1616,8 @@ namespace WarGod.Core
             else chosoHpLag = chosoHp;
             if (todoHpLag > todoHp) todoHpLag = Math.Max(todoHp, todoHpLag - TODO_MAX_HP * 0.25f * dt);
             else todoHpLag = todoHp;
+            if (yujoHpLag > yujoHp) yujoHpLag = Math.Max(yujoHp, yujoHpLag - YUJO_MAX_HP * 0.25f * dt);
+            else yujoHpLag = yujoHp;
             if (makiHpLag > makiHp) makiHpLag = Math.Max(makiHp, makiHpLag - MAKI_MAX_HP * 0.25f * dt);
             else makiHpLag = makiHp;
             if (kusaHpLag > kusaHp) kusaHpLag = Math.Max(kusaHp, kusaHpLag - KUSAKABE_MAX_HP * 0.25f * dt);
@@ -2174,14 +2297,24 @@ namespace WarGod.Core
                 if (yujoOutroT >= 7.0f)
                 {
                     if (shrineActive) { shrineActive = false; Emit("shrine_close", "", 0f, 0f, 0f, 0f, 0f); }
-                    phase = ShinjukuPhase.Victory;
-                    phaseT = 0f;
-                    Emit("victory", "九连战制霸 · 宿傩胜！（第 10 战骨条悟待续）", yujoX, 0f, yujoZ, 0f, 0f);
+                    BeginYujoBattle(false);
                 }
                 return;
             }
 
-            if (phase != ShinjukuPhase.Battle && phase != ShinjukuPhase.KashimoBattle && phase != ShinjukuPhase.YujiHigurumaBattle && phase != ShinjukuPhase.YutaYujiBattle && phase != ShinjukuPhase.MakiBattle && phase != ShinjukuPhase.KusakabeBattle && phase != ShinjukuPhase.MiguelLarueBattle && phase != ShinjukuPhase.AwakenedYujiBattle && phase != ShinjukuPhase.TodoYujiBattle) return;
+            if (phase == ShinjukuPhase.YujoPurpleClimax)
+            {
+                UpdateYujoPurpleClimax(dt);
+                return;
+            }
+
+            if (phase == ShinjukuPhase.YujoCollapseOutro)
+            {
+                UpdateYujoCollapseOutro(dt);
+                return;
+            }
+
+            if (phase != ShinjukuPhase.Battle && phase != ShinjukuPhase.KashimoBattle && phase != ShinjukuPhase.YujiHigurumaBattle && phase != ShinjukuPhase.YutaYujiBattle && phase != ShinjukuPhase.MakiBattle && phase != ShinjukuPhase.KusakabeBattle && phase != ShinjukuPhase.MiguelLarueBattle && phase != ShinjukuPhase.AwakenedYujiBattle && phase != ShinjukuPhase.TodoYujiBattle && phase != ShinjukuPhase.YujoBattle) return;
 
             // Active Battle Step
             if (worldSlashUnlockDelay > 0f)
@@ -2294,6 +2427,10 @@ namespace WarGod.Core
             {
                 UpdateTodoAndYuji(dt);
             }
+            else if (phase == ShinjukuPhase.YujoBattle)
+            {
+                UpdateYujoBattle(dt);
+            }
             else if (phase == ShinjukuPhase.Battle)
             {
                 UpdateGojo(dt);
@@ -2343,6 +2480,8 @@ namespace WarGod.Core
             larueAnimT = Math.Max(0f, larueAnimT - dt);
             chosoAnimT = Math.Max(0f, chosoAnimT - dt);
             todoAnimT = Math.Max(0f, todoAnimT - dt);
+            yujoHitFlashT = Math.Max(0f, yujoHitFlashT - dt);
+            yujoAnimT = Math.Max(0f, yujoAnimT - dt);
             if (sukunaAdaptedTodoT > 0f) sukunaAdaptedTodoT = Math.Max(0f, sukunaAdaptedTodoT - dt);
             if (miguelStunT > 0f) miguelStunT = Math.Max(0f, miguelStunT - dt);
             if (larueHeartPullT > 0f) larueHeartPullT = Math.Max(0f, larueHeartPullT - dt);
@@ -2469,8 +2608,8 @@ namespace WarGod.Core
                 return;
             }
 
-            // X — Hollow Wicker Basket (弥虚葛笼), freely toggleable anytime during Round 4!
-            if (input.hwb && phase == ShinjukuPhase.YutaYujiBattle)
+            // X — Hollow Wicker Basket (弥虚葛笼), usable in Round 4 & Round 10 domains!
+            if (input.hwb && (phase == ShinjukuPhase.YutaYujiBattle || phase == ShinjukuPhase.YujoBattle))
             {
                 if (!hwbActive && cdHwb <= 0f)
                 {
@@ -2895,6 +3034,17 @@ namespace WarGod.Core
                 }
                 if (phase == ShinjukuPhase.TodoYujiBattle)
                     todoSwapCd = Math.Max(todoSwapCd, 1.5f);
+                if (phase == ShinjukuPhase.YujoBattle && yujoClashWarnT > 0f)
+                {
+                    yujoClashWarnT = 0f;
+                    yujoClashActiveT = YUJO_CLASH_ACTIVE;
+                    yujoClashDmgAcc = 0f;
+                    yujoDomainActive = true;
+                    flashWhite = 0.55f;
+                    shake = 0.95f;
+                    SetSubtitle("篮球领域对拼开始！6 秒内猛攻打碎缩壳结界即可触发术式熔断！", 3.2f, 4f);
+                    Emit("yujo_domain_clash_start", "领域对拼！击碎缩壳无量空处！", 0f, 1.8f, 0f, YUJO_CLASH_ACTIVE, 0f);
+                }
                 }
             }
 
@@ -3184,6 +3334,10 @@ namespace WarGod.Core
                 if (r9LockTarget == 1 && todoAlive) DamageTodo(amount, source);
                 else if (yujiAlive) DamageYuji(amount, source);
                 else if (todoAlive) DamageTodo(amount, source);
+            }
+            else if (phase == ShinjukuPhase.YujoBattle)
+            {
+                DamageYujo(amount, source);
             }
             else DamageGojo(amount, source);
         }
@@ -4773,6 +4927,382 @@ namespace WarGod.Core
         }
 
         // -------------------------------------------------------------------
+        // Round 10: Yuta Okkotsu in Gojo's Body (骨条悟 / Yujo — Ch. 261-263)
+        // Option 1B (Hardcore Canon Infinity) + Option 2B (Guaranteed Recorder & Purple)
+        // -------------------------------------------------------------------
+        public void DamageYujo(float amount, string source)
+        {
+            if (phase != ShinjukuPhase.YujoBattle || !yujoAlive || amount <= 0f) return;
+
+            // Option 1B: Hardcore Canon Limitless Infinity — ranged Dismantle/Fuga deal 0 dmg!
+            if (yujoBurnoutT <= 0f)
+            {
+                bool bypass = source != null && (
+                    source.IndexOf("捌") >= 0 ||
+                    source.IndexOf("御厨子") >= 0 ||
+                    source.IndexOf("世界斩") >= 0 ||
+                    source.IndexOf("空间斩") >= 0);
+                if (!bypass)
+                {
+                    infinityRippleT = 0.65f;
+                    Emit("yujo_infinity_block", "无下限完全阻隔！请贴身用 [RMB] 捌 / [Q] 御厨子 / [Z] 世界斩", yujoX, 1.8f, yujoZ, 0f, 0f);
+                    Emit("sfx", "jjk_infinity", yujoX, 1.6f, yujoZ, 1.1f, 0f);
+                    return;
+                }
+            }
+
+            if (yujoBurnoutT > 0f) amount *= 1.30f;
+            else if (yujoClumsyT > 0f) amount *= 1.25f;
+
+            if (RollBlackFlash()) ApplySukunaBlackFlashBonus(ref amount, ref source, yujoX, 0f, yujoZ);
+            yujoHp = Math.Max(0f, yujoHp - amount);
+            yujoHitFlashT = 0.14f;
+            Emit("yujo_dmg", source, yujoX, 2.2f, yujoZ, amount, 0f);
+
+            // Basketball Domain Clash break check!
+            if (yujoClashActiveT > 0f)
+            {
+                yujoClashDmgAcc += amount;
+                if (yujoClashDmgAcc >= YUJO_CLASH_BREAK_DMG)
+                {
+                    yujoClashActiveT = 0f;
+                    yujoDomainActive = false;
+                    yujoBurnoutT = YUJO_BURNOUT_DUR;
+                    yujoStunT = YUJO_STUN_DUR;
+                    yujoClashCd = YUJO_CLASH_CD;
+                    flashWhite = 0.65f;
+                    shake = 1.1f;
+                    SetSubtitle("篮球缩壳结界崩碎！骨条悟陷入术式熔断（5s 无下限失效 · 易伤 +30%）！", 3.4f, 4f);
+                    Emit("yujo_domain_shatter", "缩壳结界崩碎！术式熔断 5s！", yujoX, 1.8f, yujoZ, YUJO_BURNOUT_DUR, 0f);
+                    Emit("sfx", "jjk_domain", yujoX, 1.5f, yujoZ, 1.25f, 0f);
+                }
+            }
+
+            // Option 2B: Pure Canon Guaranteed 35% HP Inumaki Recorder + Hollow Purple sequence
+            if (!yujoPurpleUsed && yujoHp <= YUJO_MAX_HP * YUJO_PURPLE_HP_PCT)
+            {
+                TriggerYujoPurpleClimax();
+                return;
+            }
+
+            if ((yujoPurpleUsed && yujoHp <= YUJO_MAX_HP * YUJO_DEFEAT_PCT) || yujoHp <= 0f)
+            {
+                TriggerYujoCollapse("宿傩正面压垮骨条悟，羂索术式彻底熔断！");
+            }
+        }
+
+        private void TriggerYujoPurpleClimax()
+        {
+            yujoPurpleUsed = true;
+            phase = ShinjukuPhase.YujoPurpleClimax;
+            phaseT = 0f;
+            yujoPurpleSeqT = 0f;
+            yujoPurpleStage = 0;
+            yujoClashWarnT = 0f;
+            yujoClashActiveT = 0f;
+            yujoLungeTeleT = 0f;
+            orbs.Clear();
+            slashes.Clear();
+
+            float dx = yujoX - sukunaX, dz = yujoZ - sukunaZ;
+            float d = GameMath.Hypot(dx, dz);
+            float nx = d > 0.1f ? dx / d : 0f;
+            float nz = d > 0.1f ? dz / d : -1f;
+            yujoX = sukunaX + nx * 11.0f;
+            yujoZ = sukunaZ + nz * 11.0f;
+            ClampToArena(ref yujoX, ref yujoZ, 1.5f);
+            yujoYaw = (float)Math.Atan2(sukunaX - yujoX, sukunaZ - yujoZ);
+            sukunaYaw = (float)Math.Atan2(yujoX - sukunaX, yujoZ - sukunaZ);
+            yujoRecorderX = sukunaX + (yujoX - sukunaX) * 0.45f;
+            yujoRecorderZ = sukunaZ + (yujoZ - sukunaZ) * 0.45f;
+
+            flashPurple = 0.65f;
+            shake = 0.85f;
+            SetSubtitle("狗卷棘（录音机）：「别动（动くな）！！」", 1.8f, 3f);
+            Emit("yujo_recorder_freeze", "咒言「别动」—— 录音机强制冻结！", yujoRecorderX, 1.5f, yujoRecorderZ, 0f, 0f);
+            Emit("sfx", "jjk_domain", yujoRecorderX, 1.4f, yujoRecorderZ, 1.35f, 0f);
+        }
+
+        private void UpdateYujoPurpleClimax(float dt)
+        {
+            yujoPurpleSeqT += dt;
+            if (yujoPurpleStage == 0 && yujoPurpleSeqT >= 1.5f)
+            {
+                yujoPurpleStage = 1;
+                flashPurple = 0.50f;
+                SetSubtitle("乙骨忧太：「九纲、偏光、乌与声明、表里之间——虚式·『茈』！！」", 1.8f, 3f);
+                Emit("yujo_purple_chant", "虚式·「茈」蓄力中！", yujoX, 2.0f, yujoZ, 0f, 0f);
+                Emit("sfx", "jjk_infinity", yujoX, 1.6f, yujoZ, 1.15f, 0f);
+            }
+            else if (yujoPurpleStage == 1 && yujoPurpleSeqT >= 3.1f)
+            {
+                yujoPurpleStage = 2;
+                float dmg = sukunaMaxHp * YUJO_PURPLE_SUKUNA_DMG_PCT;
+                float minHp = sukunaMaxHp * 0.10f;
+                sukunaHp = Math.Max(minHp, sukunaHp - dmg);
+                sukunaHitFlashT = 0.35f;
+                yujoDomainActive = false;
+                yujoBurnoutT = YUJO_POST_PURPLE_BURNOUT;
+                yujoStunT = 2.0f;
+                if (shrineActive)
+                {
+                    shrineActive = false;
+                    Emit("shrine_close", "", 0f, 0f, 0f, 0f, 0f);
+                }
+                flashWhite = 0.90f;
+                flashPurple = 0.95f;
+                shake = 1.60f;
+                SetSubtitle("未完全掌控的「虚式·茈」炸碎双方领域！骨条悟陷入 12 秒术式熔断，趁机终结他！", 3.6f, 3f);
+                Emit("yujo_purple_detonate", "虚式·「茈」炸碎篮球领域！", yujoX, 1.8f, yujoZ, dmg, ARENA_RADIUS);
+                Emit("sfx", "jjk_purple", yujoX, 1.8f, yujoZ, 0.95f, 0f);
+            }
+            if (yujoPurpleSeqT >= 4.2f)
+            {
+                phase = ShinjukuPhase.YujoBattle;
+                phaseT = 0f;
+            }
+        }
+
+        private void TriggerYujoCollapse(string reason)
+        {
+            if (phase == ShinjukuPhase.YujoCollapseOutro) return;
+            yujoCollapseReason = reason;
+            yujoAlive = false;
+            yujoDomainActive = false;
+            yujoClashWarnT = 0f;
+            yujoClashActiveT = 0f;
+            yujoLungeTeleT = 0f;
+            orbs.Clear();
+            slashes.Clear();
+            if (shrineActive)
+            {
+                shrineActive = false;
+                Emit("shrine_close", "", 0f, 0f, 0f, 0f, 0f);
+            }
+            phase = ShinjukuPhase.YujoCollapseOutro;
+            phaseT = 0f;
+            yujoCollapseT = 0f;
+            yujoCollapseStage = 0;
+            flashWhite = 0.45f;
+            shake = 0.70f;
+            SetSubtitle("乙骨忧太：「……身体……动不了了……连羂索的术式都一起熔断了吗……」", 2.8f, 1f);
+            Emit("yujo_collapse", reason, yujoX, 1.0f, yujoZ, 0f, 0f);
+            Emit("sfx", "hurt", yujoX, 1.0f, yujoZ, 0.85f, 0f);
+        }
+
+        private void UpdateYujoCollapseOutro(float dt)
+        {
+            yujoCollapseT += dt;
+            if (yujoCollapseStage == 0 && yujoCollapseT >= 2.6f)
+            {
+                yujoCollapseStage = 1;
+                SetSubtitle("两面宿傩：「看来那副借来的躯壳，终究驾驭不了啊——」", 2.8f, 4f);
+            }
+            if (yujoCollapseT >= 5.5f)
+            {
+                phase = ShinjukuPhase.Victory;
+                phaseT = 0f;
+                Emit("victory", "十连战制霸 · 宿傩胜！", yujoX, 0f, yujoZ, 0f, 0f);
+            }
+        }
+
+        public void DamageSukunaFromR10(float amount, string source)
+        {
+            if (phase != ShinjukuPhase.YujoBattle || amount <= 0f) return;
+            if (sukunaInvulnT > 0f) return;
+            sukunaHp = Math.Max(0f, sukunaHp - amount);
+            sukunaHitFlashT = 0.18f;
+            flashRed = Math.Max(flashRed, 0.42f);
+            shake = Math.Max(shake, 0.50f);
+            Emit("sukuna_dmg", source, sukunaX, sukunaY + 2.0f, sukunaZ, amount, 0f);
+            Emit("sfx", "hurt", sukunaX, sukunaY, sukunaZ, 0.95f, 0f);
+            if (sukunaHp <= 0f)
+            {
+                phase = ShinjukuPhase.Defeat;
+                phaseT = 0f;
+                Emit("defeat", "宿傩败于乙骨忧太（骨条悟）缩壳领域与虚式·「茈」之下……", sukunaX, sukunaY, sukunaZ, 0f, 0f);
+            }
+        }
+
+        private void UpdateYujoBattle(float dt)
+        {
+            if (!yujoAlive) return;
+
+            yujoCopyTimer = Math.Max(0f, yujoCopyTimer - dt);
+            if (yujoCopyTimer <= 0f)
+            {
+                TriggerYujoCollapse("五分钟复制时限耗尽！羂索术式强制熔断！");
+                return;
+            }
+
+            yujoBurnoutT = Math.Max(0f, yujoBurnoutT - dt);
+            yujoStunT = Math.Max(0f, yujoStunT - dt);
+            yujoClumsyT = Math.Max(0f, yujoClumsyT - dt);
+            yujoClashCd = Math.Max(0f, yujoClashCd - dt);
+            yujoAtkCd = Math.Max(0f, yujoAtkCd - dt);
+            yujoBlueCd = Math.Max(0f, yujoBlueCd - dt);
+            yujoRedCd = Math.Max(0f, yujoRedCd - dt);
+
+            // Handle active Domain Clash countdown
+            if (yujoClashActiveT > 0f)
+            {
+                yujoClashActiveT -= dt;
+                if (yujoClashActiveT <= 0f)
+                {
+                    yujoClashActiveT = 0f;
+                    yujoClashCd = YUJO_CLASH_CD;
+                    Emit("feedback", "领域对拼势均力敌，双方结界暂时平息！", 0f, 1.5f, 0f, 0f, 0f);
+                }
+            }
+            else if (yujoClashWarnT > 0f)
+            {
+                yujoClashWarnT -= dt;
+                if (yujoClashWarnT <= 0f)
+                {
+                    yujoClashWarnT = 0f;
+                    yujoClashCd = YUJO_CLASH_CD;
+                    if (hwbActive)
+                    {
+                        hwbDurability = Math.Max(0f, hwbDurability - 55f);
+                        DamageSukunaFromR10(60f, "缩壳·无量空处(葛笼削减)");
+                        Emit("feedback", "弥虚葛笼硬顶住了「缩壳·无量空处」！", sukunaX, sukunaY + 1.5f, sukunaZ, 0f, 0f);
+                        if (hwbDurability <= 0f) hwbActive = false;
+                    }
+                    else
+                    {
+                        playerStunT = 4.5f;
+                        DamageSukunaFromR10(220f, "缩壳·无量空处");
+                        SetSubtitle("大脑信息过载！被「缩壳·无量空处」定身 4.5 秒！", 3.5f, 1f);
+                        Emit("uv_stun", "缩壳·无量空处！定身 4.5s", sukunaX, sukunaY + 1.8f, sukunaZ, 4.5f, 0f);
+                    }
+                }
+            }
+            else if (yujoBurnoutT <= 0f && yujoStunT <= 0f)
+            {
+                float hpRatio = yujoHp / YUJO_MAX_HP;
+                bool m75 = !yujoClashM75 && hpRatio <= 0.75f;
+                bool m45 = !yujoClashM45 && hpRatio <= 0.45f;
+                if (m75 || m45 || yujoClashCd <= 0f)
+                {
+                    if (m75) yujoClashM75 = true;
+                    if (m45) yujoClashM45 = true;
+                    yujoClashWarnT = YUJO_CLASH_WARN;
+                    yujoDomainActive = true;
+                    SetSubtitle("乙骨忧太：「领域展开 · 缩壳无量空处！」（5s 内按 [Q] 御厨子对拼或 [X] 弥虚葛笼保命！）", 4.2f, 1f);
+                    Emit("yujo_clash_warn", "缩壳·无量空处展开！按 [Q] 对拼或 [X] 葛笼！", yujoX, 2.0f, yujoZ, YUJO_CLASH_WARN, 0f);
+                    Emit("sfx", "jjk_domain", yujoX, 1.6f, yujoZ, 0.95f, 0f);
+                }
+            }
+
+            if (yujoStunT > 0f || yujoClumsyT > 0f)
+            {
+                SeparateBodies(ref sukunaX, ref sukunaZ, ref yujoX, ref yujoZ, 1.65f);
+                return;
+            }
+
+            float dx = sukunaX - yujoX, dz = sukunaZ - yujoZ;
+            float dist = GameMath.Hypot(dx, dz);
+            if (dist > 0.05f) yujoYaw = (float)Math.Atan2(dx, dz);
+
+            // Clumsy Blue-Assisted Lunge Punch telegraph & execution
+            if (yujoLungeTeleT > 0f)
+            {
+                yujoLungeTeleT -= dt;
+                if (yujoLungeTeleT <= 0f)
+                {
+                    yujoX += yujoLungeDirX * 8.5f;
+                    yujoZ += yujoLungeDirZ * 8.5f;
+                    ClampToArena(ref yujoX, ref yujoZ, 1.0f);
+                    yujoAnimT = 0.42f;
+                    float postD = GameMath.Hypot(sukunaX - yujoX, sukunaZ - yujoZ);
+                    if (postD <= 3.2f && sukunaDashT <= 0f)
+                    {
+                        DamageSukunaFromR10(82f, "骨条悟·苍加速突进拳");
+                        Emit("sfx", "hurt", sukunaX, 1.4f, sukunaZ, 1.1f, 0f);
+                    }
+                    else
+                    {
+                        yujoClumsyT = YUJO_CLUMSY_DUR;
+                        SetSubtitle("躯壳手长脚长不习惯 · 破绽 1.8s！（捌 / 御厨子 / 世界斩 +25%伤）", 2.0f, 0f);
+                        Emit("yujo_clumsy_open", "躯壳不适应 · 破绽 1.8s！", yujoX, 2.0f, yujoZ, YUJO_CLUMSY_DUR, 0f);
+                        Emit("sfx", "blip", yujoX, 1.2f, yujoZ, 0.72f, 0f);
+                    }
+                }
+                SeparateBodies(ref sukunaX, ref sukunaZ, ref yujoX, ref yujoZ, 1.65f);
+                return;
+            }
+
+            // Orbiting movement trying to hold ~8.5m spacing (Infinity advantage!)
+            float desired = yujoBurnoutT > 0f ? 11.5f : 8.5f;
+            float nx = dist > 0.05f ? dx / dist : 0f;
+            float nz = dist > 0.05f ? dz / dist : 1f;
+            float radial = 0f;
+            if (dist < desired - 1.5f) radial = -1f;
+            else if (dist > desired + 2.5f) radial = 1f;
+            float tx = -nz * _yujoStrafeDir, tz = nx * _yujoStrafeDir;
+            float spd = 8.4f;
+            yujoX += (nx * radial * 0.68f + tx * 0.72f) * spd * dt;
+            yujoZ += (nz * radial * 0.68f + tz * 0.72f) * spd * dt;
+            ClampToArena(ref yujoX, ref yujoZ, 1.1f);
+            if (((int)(phaseT * 0.4f)) % 2 == 0) _yujoStrafeDir = 1f; else _yujoStrafeDir = -1f;
+
+            // Blue Pull Orb
+            if (yujoBlueCd <= 0f)
+            {
+                yujoBlueCd = 4.6f;
+                yujoAnimT = 0.35f;
+                orbs.Add(new ShinjukuOrb
+                {
+                    id = _nextId++,
+                    type = "blue",
+                    x = yujoX + nx * 1.4f,
+                    y = 1.4f,
+                    z = yujoZ + nz * 1.4f,
+                    vx = nx * 18.5f,
+                    vz = nz * 18.5f,
+                    r = 1.35f,
+                    dmg = 72f,
+                    life = 3.2f
+                });
+                Emit("yujo_blue", "苍", yujoX, 1.6f, yujoZ, yujoYaw, 0f);
+                Emit("sfx", "jjk_blue", yujoX, 1.4f, yujoZ, 1.0f, 0f);
+            }
+            // Red Repulsion Orb (knocks Sukuna back to regain Infinity spacing)
+            else if (yujoRedCd <= 0f && dist <= 15.0f)
+            {
+                yujoRedCd = 6.2f;
+                yujoAnimT = 0.38f;
+                orbs.Add(new ShinjukuOrb
+                {
+                    id = _nextId++,
+                    type = "red",
+                    x = yujoX + nx * 1.4f,
+                    y = 1.4f,
+                    z = yujoZ + nz * 1.4f,
+                    vx = nx * 24.0f,
+                    vz = nz * 24.0f,
+                    r = 1.25f,
+                    dmg = 95f,
+                    life = 2.6f
+                });
+                Emit("yujo_red", "赫", yujoX, 1.6f, yujoZ, yujoYaw, 0f);
+                Emit("sfx", "jjk_red", yujoX, 1.4f, yujoZ, 1.0f, 0f);
+            }
+            // Clumsy Blue-Assisted Lunge Punch
+            else if (yujoAtkCd <= 0f && dist <= 12.0f && dist >= 4.0f)
+            {
+                yujoAtkCd = 5.4f;
+                yujoLungeTeleT = 0.65f;
+                yujoLungeDirX = nx;
+                yujoLungeDirZ = nz;
+                Emit("feedback", "骨条悟蓄势「苍加速突进拳」！快用 [Shift] 闪避抓破绽！", yujoX, 2.0f, yujoZ, 0f, 0f);
+                Emit("sfx", "blip", yujoX, 1.5f, yujoZ, 1.35f, 0f);
+            }
+
+            SeparateBodies(ref sukunaX, ref sukunaZ, ref yujoX, ref yujoZ, 1.65f);
+        }
+
+        // -------------------------------------------------------------------
         // Round 9: Awakened Yuji & Aoi Todo (Hardcore 1B 2.5s Boogie Woogie Revised)
         // -------------------------------------------------------------------
         public void DamageTodo(float amount, string source)
@@ -5792,6 +6322,16 @@ namespace WarGod.Core
                         continue;
                     }
                 }
+                else if (phase == ShinjukuPhase.YujoBattle)
+                {
+                    if (yujoAlive && GameMath.Hypot(sl.x - yujoX, sl.z - yujoZ) <= sl.r + 1.15f)
+                    {
+                        if (sl.type == "fuga_arrow") DetonateFuga(sl.x, sl.y, sl.z);
+                        else DamageYujo(sl.dmg, "解");
+                        slashes.RemoveAt(i);
+                        continue;
+                    }
+                }
                 else
                 {
                     float ex = ActiveEnemyX(), ez = ActiveEnemyZ();
@@ -5942,6 +6482,16 @@ namespace WarGod.Core
                     }
                     o.hitCd = o.neverExpires ? 0.9f : 0.45f;
                     DamageSukuna(o.dmg, o.type == "blue" || o.type == "special_blue" ? "苍" : "赫");
+                    if (phase == ShinjukuPhase.YujoBattle && o.type == "red")
+                    {
+                        float kdx = sukunaX - yujoX, kdz = sukunaZ - yujoZ;
+                        float kd = GameMath.Hypot(kdx, kdz);
+                        float knx = kd > 0.05f ? kdx / kd : 0f;
+                        float knz = kd > 0.05f ? kdz / kd : 1f;
+                        sukunaX += knx * 4.5f;
+                        sukunaZ += knz * 4.5f;
+                        ClampToArena(ref sukunaX, ref sukunaZ, 0.7f);
+                    }
                     if (!o.neverExpires)
                     {
                         orbs.RemoveAt(i);
@@ -6037,8 +6587,13 @@ namespace WarGod.Core
 
         public void DamageSukuna(float amount, string source, bool isLightning = false)
         {
-            if ((phase != ShinjukuPhase.Battle && phase != ShinjukuPhase.KashimoBattle) || amount <= 0f) return;
+            if ((phase != ShinjukuPhase.Battle && phase != ShinjukuPhase.KashimoBattle && phase != ShinjukuPhase.YujoBattle) || amount <= 0f) return;
             if (sukunaInvulnT > 0f || finaleLocked1Pct) return;
+            if (phase == ShinjukuPhase.YujoBattle)
+            {
+                DamageSukunaFromR10(amount, source);
+                return;
+            }
             if (paralyzeT > 0f) amount *= 1.30f; // +30% damage taken while paralyzed!
             if (isLightning)
             {

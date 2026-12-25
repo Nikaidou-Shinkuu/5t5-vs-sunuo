@@ -32,6 +32,62 @@ namespace WarGod.Runtime
             return AttachMesh(parent, name, m, pos, scale, mat, rot, castShadow);
         }
 
+        private static readonly Dictionary<string, GameObject> _prefabCache = new Dictionary<string, GameObject>();
+
+        public static bool AttachCharParts(
+            Transform body, Transform head, Transform armL, Transform armR, Transform legL, Transform legR,
+            string modelName, Dictionary<string, Material> matMap,
+            Transform armL2 = null, Transform armR2 = null, Transform leftHandGroup = null, Material fallbackMat = null)
+        {
+            if (!_prefabCache.TryGetValue(modelName, out GameObject prefab))
+            {
+                prefab = Resources.Load<GameObject>("Models/" + modelName);
+                _prefabCache[modelName] = prefab;
+            }
+            if (prefab == null) return false;
+
+            MeshFilter[] filters = prefab.GetComponentsInChildren<MeshFilter>(true);
+            int attached = 0;
+            for (int i = 0; i < filters.Length; i++)
+            {
+                MeshFilter mf = filters[i];
+                if (mf == null || mf.sharedMesh == null) continue;
+                string rawName = mf.gameObject.name;
+                int dotIdx = rawName.IndexOf('.');
+                if (dotIdx > 0) rawName = rawName.Substring(0, dotIdx);
+
+                int sep = rawName.IndexOf("__");
+                string slot = sep > 0 ? rawName.Substring(0, sep) : "Body";
+                string matKey = sep > 0 ? rawName.Substring(sep + 2) : "default";
+
+                Transform parent = body;
+                switch (slot)
+                {
+                    case "Body": parent = body; break;
+                    case "Head": parent = head; break;
+                    case "ArmL": parent = armL; break;
+                    case "ArmR": parent = armR; break;
+                    case "ArmL2": parent = armL2 != null ? armL2 : armL; break;
+                    case "ArmR2": parent = armR2 != null ? armR2 : armR; break;
+                    case "ArmLHand": parent = leftHandGroup != null ? leftHandGroup : armL; break;
+                    case "LegL": parent = legL; break;
+                    case "LegR": parent = legR; break;
+                    default: parent = body; break;
+                }
+                if (parent == null) continue;
+
+                Material mat = null;
+                if (matMap != null) matMap.TryGetValue(matKey, out mat);
+                if (mat == null) mat = fallbackMat;
+                if (mat == null) continue;
+
+                bool castShadow = matKey != "face" && matKey != "glow" && matKey != "heart" && matKey != "eye" && matKey != "emissive";
+                AttachMesh(parent, rawName, mf.sharedMesh, Vector3.zero, Vector3.one, mat, Vector3.zero, castShadow);
+                attached++;
+            }
+            return attached > 0;
+        }
+
         public static Mesh GetSmoothSphere(int lon = 28, int lat = 18)
         {
             string key = $"ssphere|{lon}|{lat}";
