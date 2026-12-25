@@ -58,6 +58,9 @@ namespace WarGod.Runtime
         private string _testR8CapPath;
         private float _testR8Timer = -1f;
         private bool _testR8Entered, _testR8CapDone;
+        private string _testR9CapPath;
+        private float _testR9Timer = -1f;
+        private bool _testR9Entered, _testR9CapDone;
 
 #if UNITY_POST_PROCESSING_STACK_V2
         public PostProcessResources postProcessResources;
@@ -120,6 +123,10 @@ namespace WarGod.Runtime
                 else if (string.Equals(cliArgs[i], "-testR8Capture", StringComparison.OrdinalIgnoreCase) && i + 1 < cliArgs.Length)
                 {
                     _testR8CapPath = cliArgs[i + 1];
+                }
+                else if (string.Equals(cliArgs[i], "-testR9Capture", StringComparison.OrdinalIgnoreCase) && i + 1 < cliArgs.Length)
+                {
+                    _testR9CapPath = cliArgs[i + 1];
                 }
             }
             if (!cliFullscreenOverride) SetDisplayMode(_displayMode, false);
@@ -226,6 +233,12 @@ namespace WarGod.Runtime
                 _testR8Timer = 5.5f;
                 OnEnterAwakenedYujiPreview();
             }
+            if (!_testR9Entered && !string.IsNullOrEmpty(_testR9CapPath) && _shinjuku != null)
+            {
+                _testR9Entered = true;
+                _testR9Timer = 6.5f;
+                OnEnterTodoYujiPreview();
+            }
 
             if (_shinjuku != null && _shinjuku.IsActive)
             {
@@ -321,6 +334,16 @@ namespace WarGod.Runtime
                     Debug.Log("[ShinjukuStandalone] Captured live R8 screenshot -> " + _testR8CapPath);
                 }
             }
+            if (_testR9Timer > 0f && !_testR9CapDone && !string.IsNullOrEmpty(_testR9CapPath))
+            {
+                _testR9Timer -= Time.unscaledDeltaTime;
+                if (_testR9Timer <= 0f)
+                {
+                    _testR9CapDone = true;
+                    ScreenCapture.CaptureScreenshot(_testR9CapPath);
+                    Debug.Log("[ShinjukuStandalone] Captured live R9 screenshot -> " + _testR9CapPath);
+                }
+            }
         }
 
         private void OnEnterBattle()
@@ -377,6 +400,13 @@ namespace WarGod.Runtime
             if (_settingsModal != null) _settingsModal.SetActive(false);
             if (_titlePanel != null) _titlePanel.SetActive(false);
             _shinjuku.EnterAwakenedYujiPreview();
+        }
+
+        private void OnEnterTodoYujiPreview()
+        {
+            if (_settingsModal != null) _settingsModal.SetActive(false);
+            if (_titlePanel != null) _titlePanel.SetActive(false);
+            _shinjuku.EnterTodoYujiPreview();
         }
 
         private void OnExitShinjukuToTitle()
@@ -549,11 +579,11 @@ namespace WarGod.Runtime
             Text mainTitle = MakeLabel(_titlePanel.transform, "咒术回战 · 新宿决战", 46, new Color(1f, 0.96f, 0.88f),
                 TextAnchor.MiddleLeft, new Vector2(0.130f, 0.725f), new Vector2(0.58f, 0.835f));
             AddOutline(mainTitle.gameObject, new Color(0.10f, 0.02f, 0.04f, 0.95f), new Vector2(2.5f, -2.5f));
-            MakeLabel(_titlePanel.transform, "两面宿傩 · 新宿八连战（五条→鹿紫云→日车→乙骨→真希→日下部→米格尔→觉醒虎杖）", 13, new Color(0.72f, 0.92f, 1f),
-                TextAnchor.MiddleLeft, new Vector2(0.062f, 0.642f), new Vector2(0.62f, 0.696f));
+            MakeLabel(_titlePanel.transform, "两面宿傩 · 新宿九连战（五条悟 → 鹿紫云 → 日车 → 乙骨 → 真希 → 日下部 → 米格尔 → 胀相 → 东堂葵）", 12, new Color(0.72f, 0.92f, 1f),
+                TextAnchor.MiddleLeft, new Vector2(0.062f, 0.642f), new Vector2(0.64f, 0.696f));
 
-            // Sleek Hero Button + 2-Column 8-Round Chapter Select Grid
-            MakeMenuBtn(_titlePanel.transform, "开始八连战决战  （五条悟 → 觉醒虎杖 & 胀相）", new Color(0.72f, 0.14f, 0.20f, 0.95f),
+            // Sleek Hero Button + 2-Column 9-Round Chapter Select Grid
+            MakeMenuBtn(_titlePanel.transform, "开始九连战决战  （五条悟 → 东堂葵 & 觉醒虎杖）", new Color(0.72f, 0.14f, 0.20f, 0.95f),
                 new Color(1f, 0.80f, 0.42f, 0.95f), new Vector2(0.062f, 0.562f), new Vector2(0.470f, 0.624f), OnEnterBattle, 15);
             MakeMenuBtn(_titlePanel.transform, "第 2 战 · 鹿紫云一", new Color(0.10f, 0.34f, 0.48f, 0.94f),
                 new Color(0.45f, 0.94f, 1f, 0.95f), new Vector2(0.062f, 0.488f), new Vector2(0.260f, 0.548f), OnEnterKashimoPreview, 13);
@@ -569,10 +599,12 @@ namespace WarGod.Runtime
                 new Color(1f, 0.82f, 0.38f, 0.95f), new Vector2(0.270f, 0.348f), new Vector2(0.470f, 0.406f), OnEnterMiguelLaruePreview, 13);
             MakeMenuBtn(_titlePanel.transform, "第 8 战 · 觉醒虎杖 & 胀相", new Color(0.56f, 0.12f, 0.20f, 0.94f),
                 new Color(1f, 0.56f, 0.56f, 0.95f), new Vector2(0.062f, 0.278f), new Vector2(0.260f, 0.336f), OnEnterAwakenedYujiPreview, 13);
+            MakeMenuBtn(_titlePanel.transform, "第 9 战 · 东堂葵 & 虎杖", new Color(0.12f, 0.40f, 0.54f, 0.94f),
+                new Color(0.52f, 0.96f, 1f, 0.95f), new Vector2(0.270f, 0.278f), new Vector2(0.470f, 0.336f), OnEnterTodoYujiPreview, 13);
             MakeMenuBtn(_titlePanel.transform, "游戏设置", new Color(0.16f, 0.11f, 0.22f, 0.90f),
-                new Color(0.74f, 0.64f, 0.88f, 0.85f), new Vector2(0.270f, 0.278f), new Vector2(0.470f, 0.336f), () => _settingsModal.SetActive(true), 13);
+                new Color(0.74f, 0.64f, 0.88f, 0.85f), new Vector2(0.062f, 0.212f), new Vector2(0.260f, 0.266f), () => _settingsModal.SetActive(true), 13);
             MakeMenuBtn(_titlePanel.transform, "退出游戏", new Color(0.10f, 0.08f, 0.12f, 0.84f),
-                new Color(0.55f, 0.42f, 0.48f, 0.75f), new Vector2(0.062f, 0.212f), new Vector2(0.260f, 0.266f), () => Application.Quit(), 13);
+                new Color(0.55f, 0.42f, 0.48f, 0.75f), new Vector2(0.270f, 0.212f), new Vector2(0.470f, 0.266f), () => Application.Quit(), 13);
 
             // Bottom-Right Compact Frosted Controls Card
             GameObject legend = MakePanel(_titlePanel.transform, "ControlsLegend", new Color(0.04f, 0.04f, 0.09f, 0.82f),

@@ -103,14 +103,14 @@ public class ShinjukuR78Test
             se.DamageYuji(1000f, "捌");
             Assert(Math.Abs((yhp0 - se.yujiHp) - 650f) < 1f, "Blood Shield reduced incoming damage by 35%: " + (yhp0 - se.yujiHp));
 
-            // Dropping Yuji <= 20% auto-triggers Ch. 258-259 Fuga Furnace Climax -> 8-Round Victory!
+            // Dropping Yuji <= 20% auto-triggers Ch. 258-259 Fuga Furnace Climax -> Round 9 Todo rescue!
             se.yujiBloodShieldT = 0f;
             se.DamageYuji(se.yujiHp, "灶「开」");
             Assert(se.phase == ShinjukuPhase.FugaFurnaceClimax && se.shrineActive, "Yuji <= 20% auto-triggered Ch. 258-259 Climax");
             for (int i = 0; i < 460; i++) se.Update(1f / 60f, new ShinjukuInput(), 0f);
-            Assert(se.phase == ShinjukuPhase.Victory && !se.chosoAlive && se.r8Active,
-                "Fuga Furnace Climax sacrificed Choso & achieved 8-Round Victory!");
-            Console.WriteLine("PASS: Round 8 Awakened Yuji, Choso Blood Shield & Auto Fuga Climax verified!");
+            Assert(se.phase == ShinjukuPhase.TodoYujiIntro && !se.chosoAlive && se.r9Active && se.todoAlive,
+                "Fuga Furnace Climax sacrificed Choso & transitioned cleanly into Round 9 Todo rescue!");
+            Console.WriteLine("PASS: Round 8 Awakened Yuji, Choso Blood Shield & Auto Fuga Climax -> R9 verified!");
         }
 
         Console.WriteLine("\nALL R7 & R8 STANDALONE SIMULATION TESTS PASSED!");
