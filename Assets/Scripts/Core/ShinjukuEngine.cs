@@ -155,6 +155,9 @@ namespace WarGod.Core
         public const float KUSAKABE_BROKEN_STUN = 3.5f;
         public const float KUSAKABE_BROKEN_VULN = 1.30f;
         public const float DISMANTLE_DMG = 100f;
+        public const float SUKUNA_DISMANTLE_DMG = DISMANTLE_DMG * 0.80f; // -20% 解 dmg across all 6 rounds
+        public const float SUKUNA_DISMANTLE_LIFE = 0.425f;               // -50% 解 travel range (39.1m -> 19.55m)
+        public const float HEIAN_REGEN_PCT_PER_SEC = 0.01f;              // +1% MaxHP/sec regen for Heian Sukuna
         public const float CLEAVE_DMG = 200f;       // 2x 解
         public const float FUGA_DMG = 500f;         // 5x 解
         public const float CLEAVE_RANGE = 4.2f;
@@ -1752,6 +1755,9 @@ namespace WarGod.Core
                     Emit("feedback", "麻痹状态解除！", sukunaX, sukunaY, sukunaZ, 0f, 0f);
             }
 
+            if (heianForm && !finaleLocked1Pct && sukunaHp > 0f && sukunaHp < sukunaMaxHp)
+                sukunaHp = Math.Min(sukunaMaxHp, sukunaHp + sukunaMaxHp * HEIAN_REGEN_PCT_PER_SEC * dt);
+
             sukunaInvulnT = Math.Max(0f, sukunaInvulnT - dt);
             sukunaHitFlashT = Math.Max(0f, sukunaHitFlashT - dt);
             sukunaAtkAnimT = Math.Max(0f, sukunaAtkAnimT - dt);
@@ -2049,8 +2055,8 @@ namespace WarGod.Core
                     sl.vz = az * 46f;
                     sl.yaw = yaw;
                     sl.r = 1.15f;
-                    sl.dmg = DISMANTLE_DMG * SukunaOutgoingMult();
-                    sl.life = 0.85f;
+                    sl.dmg = SUKUNA_DISMANTLE_DMG * SukunaOutgoingMult();
+                    sl.life = SUKUNA_DISMANTLE_LIFE;
                     slashes.Add(sl);
                     sukunaAtkAnimT = 0.24f;
                     sukunaAtkKind = "dismantle";

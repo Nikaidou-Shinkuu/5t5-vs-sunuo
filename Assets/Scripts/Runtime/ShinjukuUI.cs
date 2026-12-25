@@ -672,7 +672,7 @@ namespace WarGod.Runtime
             }
             if (showHud)
             {
-                _sukunaNameLbl.text = e.heianForm ? "两面宿傩 · 两面四手原身 (2x伤)" : (e.woundedMeguna ? "两面宿傩 · 战损受肉 (1%血)" : "两面宿傩 · 十影受肉");
+                _sukunaNameLbl.text = e.heianForm ? "两面宿傩 · 两面四手原身 (2x伤 · +1%/s回血)" : (e.woundedMeguna ? "两面宿傩 · 战损受肉 (1%血)" : "两面宿傩 · 十影受肉");
                 _sukunaNameLbl.color = e.heianForm ? new Color(1f, 0.42f, 0.46f) : new Color(1f, 0.84f, 0.56f);
                 _sukunaHpFill.anchorMax = new Vector2(Mathf.Clamp01(e.sukunaHp / e.sukunaMaxHp), 1f);
                 _sukunaHpLag.anchorMax = new Vector2(Mathf.Clamp01(e.sukunaHpLag / e.sukunaMaxHp), 1f);

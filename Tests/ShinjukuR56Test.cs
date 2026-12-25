@@ -150,6 +150,38 @@ public class ShinjukuR56Test
             Console.WriteLine("PASS: Kusakabe Simple Domain, Shatter, Phase 2 & X-Slash 6-Round Victory verified!");
         }
 
+        Console.WriteLine("=== 4. Balance Update: Dismantle -20% Dmg, -50% Range & Heian +1%/s Regen ===");
+        {
+            // Non-Heian Meguna: 80 dmg, 0.425s life, NO passive regen
+            ShinjukuEngine sm = new ShinjukuEngine();
+            sm.blackFlashChanceOverride = 0f;
+            sm.EnterBattleDirectlyForTest();
+            sm.sukunaHp = 500f;
+            sm.gojoAtkCd = 999f; sm.gojoMeleeCd = 999f; sm.gojoBlinkCd = 999f;
+            sm.Update(1f / 60f, new ShinjukuInput { dismantle = true }, 0f);
+            Assert(sm.slashes.Count == 1, "Meguna cast Dismantle");
+            Assert(Math.Abs(sm.slashes[0].dmg - 80f) < 0.01f, "Meguna Dismantle dmg should be 80 (-20%): " + sm.slashes[0].dmg);
+            Assert(Math.Abs(sm.slashes[0].life - (0.425f - 1f / 60f)) < 0.005f, "Meguna Dismantle life should start at 0.425s: " + sm.slashes[0].life);
+            for (int i = 0; i < 60; i++) sm.Update(1f / 60f, new ShinjukuInput(), 0f);
+            Assert(Math.Abs(sm.sukunaHp - 500f) < 0.1f, "Non-Heian Meguna should NOT passively regen: " + sm.sukunaHp);
+
+            // Heian Sukuna: 160 dmg (80 * 2x), expires before reaching 26m target, +1%/s (+20 HP) regen
+            ShinjukuEngine sh = new ShinjukuEngine();
+            sh.blackFlashChanceOverride = 0f;
+            sh.StartKusakabePreview();
+            for (int i = 0; i < 210; i++) { sh.Update(1f / 60f, new ShinjukuInput(), 0f); if (sh.phase == ShinjukuPhase.KusakabeBattle) break; }
+            sh.kusaAtkCd = 999f; sh.kusaEveningMoonCd = 999f; sh.kusaSimpleDomainActive = false; sh.kusaSimpleDomainCd = 999f;
+            sh.sukunaX = 0f; sh.sukunaZ = 16f; sh.kusaX = 0f; sh.kusaZ = -10f; // 26m apart
+            sh.sukunaHp = 1000f;
+            float khp0 = sh.kusaHp;
+            sh.Update(1f / 60f, new ShinjukuInput { dismantle = true }, 0f);
+            Assert(sh.slashes.Count == 1 && Math.Abs(sh.slashes[0].dmg - 160f) < 0.01f, "Heian Dismantle dmg should be 160 (2x * 80)");
+            for (int i = 0; i < 59; i++) sh.Update(1f / 60f, new ShinjukuInput(), 0f);
+            Assert(Math.Abs(sh.kusaHp - khp0) < 0.1f, "Halved-range Dismantle should expire before reaching 26m enemy");
+            Assert(Math.Abs((sh.sukunaHp - 1000f) - 20f) < 0.6f, "Heian Sukuna should regen +1% MaxHP/sec (+20 HP): " + (sh.sukunaHp - 1000f));
+            Console.WriteLine("PASS: Dismantle -20% dmg, -50% range & Heian +1%/s regen verified!");
+        }
+
         Console.WriteLine("\nALL R5 & R6 STANDALONE SIMULATION TESTS PASSED!");
     }
 }
