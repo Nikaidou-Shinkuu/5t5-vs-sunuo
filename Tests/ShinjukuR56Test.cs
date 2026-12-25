@@ -24,19 +24,19 @@ public class ShinjukuR56Test
             s4.DamageYuji(99999f, "解");
             Assert(s4.phase == ShinjukuPhase.MakiAmbush && s4.r5Active && s4.makiAlive, "Round 4 end triggered Round 5 Maki Ambush!");
 
-            // Miss ambush -> -20% MaxHP (400) & sukunaHeartWound -> [F] heals only 25% (500)
+            // Miss ambush -> -20% MaxHP (200) & sukunaHeartWound -> [F] heals only 25% (250)
             ShinjukuEngine sm = new ShinjukuEngine();
             sm.blackFlashChanceOverride = 0f;
             sm.StartMakiPreview();
             float hp0 = sm.sukunaHp;
             for (int i = 0; i < 170; i++) { sm.Update(1f / 60f, new ShinjukuInput(), 0f); if (sm.phase == ShinjukuPhase.MakiBattle) break; }
             Assert(sm.phase == ShinjukuPhase.MakiBattle && sm.sukunaHeartWound, "Missed ambush caused Heart Wound");
-            Assert(Math.Abs((hp0 - sm.sukunaHp) - 400f) < 1f, "Missed ambush dealt 20% MaxHP (400): " + (hp0 - sm.sukunaHp));
-            sm.sukunaHp = 500f;
+            Assert(Math.Abs((hp0 - sm.sukunaHp) - 200f) < 1f, "Missed ambush dealt 20% MaxHP (200): " + (hp0 - sm.sukunaHp));
+            sm.sukunaHp = 250f;
             sm.Update(1f / 60f, new ShinjukuInput { rct = true }, 0f);
-            Assert(Math.Abs(sm.sukunaHp - 1000f) < 1f, "Heart Wound capped RCT [F] to 25% (500): " + sm.sukunaHp);
+            Assert(Math.Abs(sm.sukunaHp - 500f) < 1f, "Heart Wound capped RCT [F] to 25% (250): " + sm.sukunaHp);
 
-            // Dodge ambush inside 0.65..1.35s window -> 0 dmg, no Heart Wound, [F] heals full 50% (1000)
+            // Dodge ambush inside 0.65..1.35s window -> 0 dmg, no Heart Wound, [F] heals full 50% (500)
             ShinjukuEngine sd = new ShinjukuEngine();
             sd.blackFlashChanceOverride = 0f;
             sd.StartMakiPreview();
@@ -48,9 +48,9 @@ public class ShinjukuR56Test
                 if (sd.phase == ShinjukuPhase.MakiBattle) break;
             }
             Assert(sd.makiAmbushDodged && !sd.sukunaHeartWound && Math.Abs(sd.sukunaHp - dhp0) < 0.5f, "Dodged ambush cleanly with 0 dmg & no Heart Wound");
-            sd.sukunaHp = 500f;
+            sd.sukunaHp = 250f;
             sd.Update(1f / 60f, new ShinjukuInput { rct = true }, 0f);
-            Assert(Math.Abs(sd.sukunaHp - 1500f) < 1f, "Undamaged heart kept full 50% RCT [F] (1000): " + sd.sukunaHp);
+            Assert(Math.Abs(sd.sukunaHp - 750f) < 1f, "Undamaged heart kept full 50% RCT [F] (500): " + sd.sukunaHp);
             Console.WriteLine("PASS: R4->R5 Transition & Maki 0.7s Ambush verified!");
         }
 
@@ -142,44 +142,49 @@ public class ShinjukuR56Test
             se.DamageKusakabe(800f, "捌");
             Assert(se.kusaPhase2Blade, "40% HP switched Kusakabe to Phase 2 Energy Blade!");
 
-            // <= 12% HP triggers Ch. 254 X-Slash Finisher -> FINAL 6-ROUND VICTORY!
+            // <= 12% HP triggers Ch. 254 X-Slash Finisher -> transitions cleanly into Round 7 Miguel & Larue!
             se.DamageKusakabe(se.kusaHp, "解");
             Assert(se.phase == ShinjukuPhase.KusakabeXSlashFinisher, "Kusakabe <= 12% triggered Ch. 254 X-Slash Finisher");
             for (int i = 0; i < 210; i++) se.Update(1f / 60f, new ShinjukuInput(), 0f);
-            Assert(se.phase == ShinjukuPhase.Victory && !se.kusaAlive && se.r6Active, "Ch. 254 X-Slash achieved final 6-Round Victory!");
-            Console.WriteLine("PASS: Kusakabe Simple Domain, Shatter, Phase 2 & X-Slash 6-Round Victory verified!");
+            Assert(se.phase == ShinjukuPhase.MiguelLarueIntro && se.r7Active && se.miguelAlive && se.larueAlive && !se.kusaAlive,
+                "Ch. 254 X-Slash transitioned cleanly into Round 7 Miguel & Larue!");
+            Console.WriteLine("PASS: Kusakabe Simple Domain, Shatter, Phase 2 & X-Slash -> R7 transition verified!");
         }
 
-        Console.WriteLine("=== 4. Balance Update: Dismantle -20% Dmg, -50% Range & Heian +1%/s Regen ===");
+        Console.WriteLine("=== 4. Balance Update: HP -50%, Move/Dash -30%, Dismantle -20% Dmg / -30% Speed+Width+Range & Heian +1%/s Regen ===");
         {
-            // Non-Heian Meguna: 80 dmg, 0.425s life, NO passive regen
+            // Non-Heian Meguna: 500 HP, 80 dmg, 0.425s life, 32.2 speed, 0.805 radius, NO passive regen
             ShinjukuEngine sm = new ShinjukuEngine();
             sm.blackFlashChanceOverride = 0f;
             sm.EnterBattleDirectlyForTest();
-            sm.sukunaHp = 500f;
+            Assert(Math.Abs(sm.sukunaMaxHp - 500f) < 0.01f, "Meguna MaxHP should be 500 (-50%): " + sm.sukunaMaxHp);
+            sm.sukunaHp = 250f;
             sm.gojoAtkCd = 999f; sm.gojoMeleeCd = 999f; sm.gojoBlinkCd = 999f;
             sm.Update(1f / 60f, new ShinjukuInput { dismantle = true }, 0f);
             Assert(sm.slashes.Count == 1, "Meguna cast Dismantle");
             Assert(Math.Abs(sm.slashes[0].dmg - 80f) < 0.01f, "Meguna Dismantle dmg should be 80 (-20%): " + sm.slashes[0].dmg);
-            Assert(Math.Abs(sm.slashes[0].life - (0.425f - 1f / 60f)) < 0.005f, "Meguna Dismantle life should start at 0.425s: " + sm.slashes[0].life);
+            Assert(Math.Abs(sm.slashes[0].r - 0.805f) < 0.005f, "Dismantle radius should be 0.805 (-30%): " + sm.slashes[0].r);
+            float slSpd = (float)Math.Sqrt(sm.slashes[0].vx * sm.slashes[0].vx + sm.slashes[0].vz * sm.slashes[0].vz);
+            Assert(Math.Abs(slSpd - 32.2f) < 0.05f, "Dismantle speed should be 32.2 (-30%): " + slSpd);
             for (int i = 0; i < 60; i++) sm.Update(1f / 60f, new ShinjukuInput(), 0f);
-            Assert(Math.Abs(sm.sukunaHp - 500f) < 0.1f, "Non-Heian Meguna should NOT passively regen: " + sm.sukunaHp);
+            Assert(Math.Abs(sm.sukunaHp - 250f) < 0.1f, "Non-Heian Meguna should NOT passively regen: " + sm.sukunaHp);
 
-            // Heian Sukuna: 160 dmg (80 * 2x), expires before reaching 26m target, +1%/s (+20 HP) regen
+            // Heian Sukuna: 1000 HP, 160 dmg, expires before reaching 16m target, +1%/s (+10 HP) regen
             ShinjukuEngine sh = new ShinjukuEngine();
             sh.blackFlashChanceOverride = 0f;
             sh.StartKusakabePreview();
             for (int i = 0; i < 210; i++) { sh.Update(1f / 60f, new ShinjukuInput(), 0f); if (sh.phase == ShinjukuPhase.KusakabeBattle) break; }
+            Assert(Math.Abs(sh.sukunaMaxHp - 1000f) < 0.01f, "Heian MaxHP should be 1000 (-50%): " + sh.sukunaMaxHp);
             sh.kusaAtkCd = 999f; sh.kusaEveningMoonCd = 999f; sh.kusaSimpleDomainActive = false; sh.kusaSimpleDomainCd = 999f;
-            sh.sukunaX = 0f; sh.sukunaZ = 16f; sh.kusaX = 0f; sh.kusaZ = -10f; // 26m apart
-            sh.sukunaHp = 1000f;
+            sh.sukunaX = 0f; sh.sukunaZ = 10f; sh.kusaX = 0f; sh.kusaZ = -6f; // 16m apart (> 13.685m nerfed range!)
+            sh.sukunaHp = 500f;
             float khp0 = sh.kusaHp;
             sh.Update(1f / 60f, new ShinjukuInput { dismantle = true }, 0f);
             Assert(sh.slashes.Count == 1 && Math.Abs(sh.slashes[0].dmg - 160f) < 0.01f, "Heian Dismantle dmg should be 160 (2x * 80)");
             for (int i = 0; i < 59; i++) sh.Update(1f / 60f, new ShinjukuInput(), 0f);
-            Assert(Math.Abs(sh.kusaHp - khp0) < 0.1f, "Halved-range Dismantle should expire before reaching 26m enemy");
-            Assert(Math.Abs((sh.sukunaHp - 1000f) - 20f) < 0.6f, "Heian Sukuna should regen +1% MaxHP/sec (+20 HP): " + (sh.sukunaHp - 1000f));
-            Console.WriteLine("PASS: Dismantle -20% dmg, -50% range & Heian +1%/s regen verified!");
+            Assert(Math.Abs(sh.kusaHp - khp0) < 0.1f, "Nerfed-range Dismantle (13.685m) should expire before reaching 16m enemy");
+            Assert(Math.Abs((sh.sukunaHp - 500f) - 10f) < 0.6f, "Heian Sukuna should regen +1% MaxHP/sec (+10 HP): " + (sh.sukunaHp - 500f));
+            Console.WriteLine("PASS: Full balance nerf (HP-50%, Speed-30%, Dismantle-30% range/width/speed) & Heian +1%/s regen verified!");
         }
 
         Console.WriteLine("\nALL R5 & R6 STANDALONE SIMULATION TESTS PASSED!");

@@ -2288,5 +2288,409 @@ namespace WarGod.Runtime
             root.SetActive(false);
             return root;
         }
+
+        // -------------------------------------------------------------------
+        // 25. 米格尔 (Miguel — Dark-skinned athletic rig, white shirt & beret)
+        // -------------------------------------------------------------------
+        public static ShinjukuCharRig CreateMiguel()
+        {
+            ShinjukuCharRig rig = new ShinjukuCharRig();
+            rig.root = new GameObject("Miguel");
+            Material skinM = ProceduralMaterials.Solid(0x523426, 0.50f, 0.06f);
+            Material shirtM = ProceduralMaterials.Solid(0xf4f2ee, 0.68f, 0.04f);
+            Material vestM = ProceduralMaterials.Solid(0x28242c, 0.64f, 0.08f);
+            Material goldM = ProceduralMaterials.Solid(0xf5c84c, 0.30f, 0.72f, 0xffd248, 0.48f);
+            Material beretM = ProceduralMaterials.Solid(0x8c2426, 0.66f, 0.08f);
+
+            rig.body = new GameObject("Body").transform;
+            rig.body.SetParent(rig.root.transform, false);
+            Cap(rig.body, "Chest", new Vector3(0f, 1.24f, 0f), new Vector3(0.50f, 0.38f, 0.29f), shirtM);
+            Box(rig.body, "Vest", new Vector3(0f, 1.18f, 0f), new Vector3(0.46f, 0.40f, 0.28f), vestM);
+            Box(rig.body, "Belt", new Vector3(0f, 0.94f, 0f), new Vector3(0.45f, 0.09f, 0.28f), goldM);
+
+            rig.head = new GameObject("Head").transform;
+            rig.head.SetParent(rig.body, false);
+            rig.head.localPosition = new Vector3(0f, 1.66f, 0f);
+            Sph(rig.head, "Cranium", Vector3.zero, new Vector3(0.32f, 0.36f, 0.31f), skinM);
+            Box(rig.head, "Sunglasses", new Vector3(0f, 0.03f, 0.16f), new Vector3(0.24f, 0.07f, 0.04f), vestM);
+            ProceduralMeshes.AttachModel(rig.head, "MiguelBeretFbx", "jjk_miguel_gear", new Vector3(0f, 0.02f, 0f), Vector3.one * 0.98f, beretM,
+                default, true, ProceduralMeshes.GetSmoothSphere(12, 8));
+
+            rig.armL = new GameObject("ArmL").transform; rig.armL.SetParent(rig.body, false); rig.armL.localPosition = new Vector3(-0.34f, 1.38f, 0f);
+            Cap(rig.armL, "SleeveL", new Vector3(-0.04f, -0.24f, 0f), new Vector3(0.16f, 0.26f, 0.16f), shirtM);
+            Sph(rig.armL, "HandL", new Vector3(-0.04f, -0.52f, 0f), Vector3.one * 0.11f, skinM);
+
+            rig.armR = new GameObject("ArmR").transform; rig.armR.SetParent(rig.body, false); rig.armR.localPosition = new Vector3(0.34f, 1.38f, 0f);
+            Cap(rig.armR, "SleeveR", new Vector3(0.04f, -0.24f, 0f), new Vector3(0.16f, 0.26f, 0.16f), shirtM);
+            Sph(rig.armR, "HandR", new Vector3(0.04f, -0.52f, 0f), Vector3.one * 0.11f, skinM);
+
+            rig.legL = new GameObject("LegL").transform; rig.legL.SetParent(rig.body, false); rig.legL.localPosition = new Vector3(-0.15f, 0.86f, 0f);
+            Cap(rig.legL, "PantL", new Vector3(0f, -0.40f, 0f), new Vector3(0.17f, 0.42f, 0.17f), vestM);
+            Box(rig.legL, "ShoeL", new Vector3(0f, -0.80f, 0.05f), new Vector3(0.14f, 0.11f, 0.26f), vestM);
+
+            rig.legR = new GameObject("LegR").transform; rig.legR.SetParent(rig.body, false); rig.legR.localPosition = new Vector3(0.15f, 0.86f, 0f);
+            Cap(rig.legR, "PantR", new Vector3(0f, -0.40f, 0f), new Vector3(0.17f, 0.42f, 0.17f), vestM);
+            Box(rig.legR, "ShoeR", new Vector3(0f, -0.80f, 0.05f), new Vector3(0.14f, 0.11f, 0.26f), vestM);
+
+            // Golden Prayer Song rhythm aura ring (11m radius indicator when scaled by controller)
+            GameObject ring = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            Object.Destroy(ring.GetComponent<Collider>());
+            ring.transform.SetParent(rig.root.transform, false);
+            ring.transform.localPosition = new Vector3(0f, 0.14f, 0f);
+            ring.transform.localEulerAngles = new Vector3(90f, 0f, 0f);
+            ring.transform.localScale = Vector3.one * 22f;
+            Material rm = ProceduralMaterials.FromShader("Shaders/WarGodShockRing");
+            rm.SetColor("_Color", new Color(1.0f, 0.82f, 0.24f));
+            rm.SetColor("_InnerColor", new Color(1.0f, 0.96f, 0.68f));
+            ring.GetComponent<Renderer>().sharedMaterial = rm;
+            ring.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            ring.SetActive(false);
+            rig.auraRing = ring.transform;
+            rig.dynamicMats.Add(rm);
+
+            GameObject sh = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            Object.Destroy(sh.GetComponent<Collider>());
+            sh.transform.SetParent(rig.root.transform, false);
+            sh.transform.localPosition = new Vector3(0f, 0.02f, 0f);
+            sh.transform.localEulerAngles = new Vector3(90f, 0f, 0f);
+            sh.transform.localScale = Vector3.one * 1.65f;
+            sh.GetComponent<Renderer>().sharedMaterial = ProceduralMaterials.GetBlobShadowMaterial();
+            sh.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+
+            rig.root.SetActive(false);
+            return rig;
+        }
+
+        // -------------------------------------------------------------------
+        // 26. 拉鲁 (Larue — Blonde muscular rig with pink Heart-Catch emblem)
+        // -------------------------------------------------------------------
+        public static ShinjukuCharRig CreateLarue()
+        {
+            ShinjukuCharRig rig = new ShinjukuCharRig();
+            rig.root = new GameObject("Larue");
+            Material skinM = ProceduralMaterials.Solid(0xe8c8b4, 0.52f, 0f);
+            Material jacketM = ProceduralMaterials.Solid(0x2e2636, 0.62f, 0.12f);
+            Material hairM = ProceduralMaterials.Solid(0xf2d268, 0.44f, 0.06f);
+            Material heartM = ProceduralMaterials.Unlit(0xff5ea8, 2.8f);
+
+            rig.body = new GameObject("Body").transform;
+            rig.body.SetParent(rig.root.transform, false);
+            Cap(rig.body, "Chest", new Vector3(0f, 1.24f, 0f), new Vector3(0.54f, 0.40f, 0.30f), jacketM);
+            // Iconic heart cutout chest glow
+            Sph(rig.body, "HeartCutoutL", new Vector3(-0.055f, 1.28f, 0.16f), new Vector3(0.11f, 0.12f, 0.06f), heartM, false);
+            Sph(rig.body, "HeartCutoutR", new Vector3(0.055f, 1.28f, 0.16f), new Vector3(0.11f, 0.12f, 0.06f), heartM, false);
+
+            rig.head = new GameObject("Head").transform;
+            rig.head.SetParent(rig.body, false);
+            rig.head.localPosition = new Vector3(0f, 1.66f, 0f);
+            Sph(rig.head, "Cranium", Vector3.zero, new Vector3(0.32f, 0.36f, 0.31f), skinM);
+            for (int i = 0; i < 9; i++)
+            {
+                float a = (i / 8f - 0.5f) * 2.2f;
+                ProceduralMeshes.AttachMesh(rig.head, "Hair_" + i, ProceduralMeshes.GetCone(0.072f, 0.015f, 0.25f, 7),
+                    new Vector3(Mathf.Sin(a) * 0.14f, 0.17f, -0.02f - Mathf.Abs(a) * 0.05f), Vector3.one, hairM,
+                    new Vector3(-28f, a * 20f, -a * 22f));
+            }
+
+            rig.armL = new GameObject("ArmL").transform; rig.armL.SetParent(rig.body, false); rig.armL.localPosition = new Vector3(-0.36f, 1.38f, 0f);
+            Cap(rig.armL, "SleeveL", new Vector3(-0.04f, -0.24f, 0f), new Vector3(0.17f, 0.26f, 0.17f), jacketM);
+            Sph(rig.armL, "HandL", new Vector3(-0.04f, -0.52f, 0f), Vector3.one * 0.12f, skinM);
+
+            rig.armR = new GameObject("ArmR").transform; rig.armR.SetParent(rig.body, false); rig.armR.localPosition = new Vector3(0.36f, 1.38f, 0f);
+            Cap(rig.armR, "SleeveR", new Vector3(0.04f, -0.24f, 0f), new Vector3(0.17f, 0.26f, 0.17f), jacketM);
+            Sph(rig.armR, "HandR", new Vector3(0.04f, -0.52f, 0f), Vector3.one * 0.12f, skinM);
+
+            rig.legL = new GameObject("LegL").transform; rig.legL.SetParent(rig.body, false); rig.legL.localPosition = new Vector3(-0.15f, 0.86f, 0f);
+            Cap(rig.legL, "PantL", new Vector3(0f, -0.40f, 0f), new Vector3(0.18f, 0.42f, 0.18f), jacketM);
+            Box(rig.legL, "BootL", new Vector3(0f, -0.80f, 0.05f), new Vector3(0.14f, 0.11f, 0.26f), jacketM);
+
+            rig.legR = new GameObject("LegR").transform; rig.legR.SetParent(rig.body, false); rig.legR.localPosition = new Vector3(0.15f, 0.86f, 0f);
+            Cap(rig.legR, "PantR", new Vector3(0f, -0.40f, 0f), new Vector3(0.18f, 0.42f, 0.18f), jacketM);
+            Box(rig.legR, "BootR", new Vector3(0f, -0.80f, 0.05f), new Vector3(0.14f, 0.11f, 0.26f), jacketM);
+
+            GameObject ring = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            Object.Destroy(ring.GetComponent<Collider>());
+            ring.transform.SetParent(rig.root.transform, false);
+            ring.transform.localPosition = new Vector3(0f, 0.10f, 0f);
+            ring.transform.localEulerAngles = new Vector3(90f, 0f, 0f);
+            ring.transform.localScale = Vector3.one * 2.8f;
+            Material rm = ProceduralMaterials.FromShader("Shaders/WarGodShockRing");
+            rm.SetColor("_Color", new Color(1.0f, 0.36f, 0.72f));
+            rm.SetColor("_InnerColor", Color.white);
+            ring.GetComponent<Renderer>().sharedMaterial = rm;
+            ring.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            rig.auraRing = ring.transform;
+            rig.dynamicMats.Add(rm);
+
+            GameObject sh = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            Object.Destroy(sh.GetComponent<Collider>());
+            sh.transform.SetParent(rig.root.transform, false);
+            sh.transform.localPosition = new Vector3(0f, 0.02f, 0f);
+            sh.transform.localEulerAngles = new Vector3(90f, 0f, 0f);
+            sh.transform.localScale = Vector3.one * 1.65f;
+            sh.GetComponent<Renderer>().sharedMaterial = ProceduralMaterials.GetBlobShadowMaterial();
+            sh.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+
+            rig.root.SetActive(false);
+            return rig;
+        }
+
+        // -------------------------------------------------------------------
+        // 27. Larue Giant Spectral Hand (Translucent luminous pink FBX)
+        // -------------------------------------------------------------------
+        public static GameObject CreateLarueSpectralHand()
+        {
+            GameObject root = new GameObject("LarueSpectralHand");
+            Material hm = new Material(Shader.Find("Standard"));
+            hm.SetFloat("_Mode", 3f);
+            hm.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            hm.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            hm.SetInt("_ZWrite", 0);
+            hm.EnableKeyword("_ALPHABLEND_ON");
+            hm.EnableKeyword("_EMISSION");
+            hm.renderQueue = 3075;
+            hm.color = new Color(1.0f, 0.38f, 0.72f, 0.64f);
+            hm.SetColor("_EmissionColor", new Color(1.0f, 0.32f, 0.68f) * 2.2f);
+            ProceduralMeshes.AttachModel(root.transform, "LarueHandFbx", "jjk_larue_hand",
+                new Vector3(0f, 1.4f, 0f), Vector3.one * 1.65f, hm,
+                new Vector3(90f, 0f, 0f), false, ProceduralMeshes.GetSmoothSphere(12, 8));
+
+            GameObject ring = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            Object.Destroy(ring.GetComponent<Collider>());
+            ring.transform.SetParent(root.transform, false);
+            ring.transform.localPosition = new Vector3(0f, 0.14f, 0f);
+            ring.transform.localEulerAngles = new Vector3(90f, 0f, 0f);
+            ring.transform.localScale = Vector3.one * 7.6f;
+            Material rm = ProceduralMaterials.FromShader("Shaders/WarGodShockRing");
+            rm.SetColor("_Color", new Color(1.0f, 0.34f, 0.70f));
+            rm.SetColor("_InnerColor", Color.white);
+            ring.GetComponent<Renderer>().sharedMaterial = rm;
+            ring.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+
+            root.SetActive(false);
+            return root;
+        }
+
+        // -------------------------------------------------------------------
+        // 28. 胀相 (Choso — Pale face w/ red nose mark, twin upright ponytails)
+        // -------------------------------------------------------------------
+        private static Texture2D _chosoFaceTex;
+
+        private static Texture2D GetChosoFaceTexture()
+        {
+            if (_chosoFaceTex != null) return _chosoFaceTex;
+            int w = 256, h = 256;
+            Texture2D tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
+            Color skin = new Color(0.95f, 0.89f, 0.85f);
+            Color ink = new Color(0.10f, 0.08f, 0.12f);
+            Color mark = new Color(0.72f, 0.10f, 0.16f);
+            for (int y = 0; y < h; y++)
+            {
+                for (int x = 0; x < w; x++)
+                {
+                    float u = x / (float)(w - 1) - 0.5f;
+                    float v = y / (float)(h - 1);
+                    Color c = skin;
+                    // Iconic horizontal crimson blood mark across nose bridge!
+                    if (Mathf.Abs(u) < 0.24f && Mathf.Abs(v - 0.45f) < 0.030f) c = mark;
+                    for (int s = -1; s <= 1; s += 2)
+                    {
+                        float eu = (u - s * 0.15f) / 0.082f, ev = (v - 0.56f) / 0.034f;
+                        if (eu * eu + ev * ev < 1f) c = ink;
+                        if (Mathf.Abs(u - s * 0.15f) < 0.082f && Mathf.Abs(v - 0.65f) < 0.012f) c = ink;
+                    }
+                    if (Mathf.Abs(u) < 0.085f && Mathf.Abs(v - 0.27f) < 0.011f) c = ink;
+                    tex.SetPixel(x, y, c);
+                }
+            }
+            tex.Apply();
+            _chosoFaceTex = tex;
+            return tex;
+        }
+
+        public static ShinjukuCharRig CreateChoso()
+        {
+            ShinjukuCharRig rig = new ShinjukuCharRig();
+            rig.root = new GameObject("Choso");
+            Material skinM = ProceduralMaterials.Solid(0xf2e2d8, 0.52f, 0f);
+            Material topM = ProceduralMaterials.Solid(0x2c202a, 0.68f, 0.08f);
+            Material scarfM = ProceduralMaterials.Solid(0xefeae4, 0.74f, 0.02f);
+            Material hairM = ProceduralMaterials.Solid(0x18141c, 0.46f, 0.10f);
+            Material faceM = ProceduralMaterials.Textured("choso_face", GetChosoFaceTexture(), 0xffffff, 0.45f, 0f, false, 1f);
+            rig.dynamicMats.Add(faceM);
+
+            rig.body = new GameObject("Body").transform;
+            rig.body.SetParent(rig.root.transform, false);
+            Cap(rig.body, "Chest", new Vector3(0f, 1.22f, 0f), new Vector3(0.46f, 0.36f, 0.26f), topM);
+            Box(rig.body, "WhiteScarf", new Vector3(0f, 1.40f, 0f), new Vector3(0.42f, 0.13f, 0.30f), scarfM);
+            Box(rig.body, "ScarfTail", new Vector3(-0.14f, 1.18f, -0.18f), new Vector3(0.14f, 0.44f, 0.06f), scarfM, new Vector3(12f, 0f, 8f));
+            Box(rig.body, "Sash", new Vector3(0f, 0.90f, 0f), new Vector3(0.44f, 0.14f, 0.27f), scarfM);
+
+            rig.head = new GameObject("Head").transform;
+            rig.head.SetParent(rig.body, false);
+            rig.head.localPosition = new Vector3(0f, 1.60f, 0f);
+            Sph(rig.head, "Cranium", Vector3.zero, new Vector3(0.31f, 0.35f, 0.30f), skinM);
+            Box(rig.head, "FacePlate", new Vector3(0f, 0f, 0.15f), new Vector3(0.24f, 0.24f, 0.02f), faceM, new Vector3(0f, 180f, 0f), false);
+            ProceduralMeshes.AttachModel(rig.head, "ChosoHairFbx", "jjk_choso_hair", Vector3.zero, Vector3.one * 0.98f, hairM,
+                default, true, ProceduralMeshes.GetSmoothSphere(12, 8));
+
+            rig.armL = new GameObject("ArmL").transform; rig.armL.SetParent(rig.body, false); rig.armL.localPosition = new Vector3(-0.30f, 1.34f, 0f);
+            Cap(rig.armL, "SleeveL", new Vector3(-0.03f, -0.24f, 0f), new Vector3(0.15f, 0.25f, 0.15f), topM);
+            Sph(rig.armL, "HandL", new Vector3(-0.03f, -0.50f, 0f), Vector3.one * 0.10f, skinM);
+
+            rig.armR = new GameObject("ArmR").transform; rig.armR.SetParent(rig.body, false); rig.armR.localPosition = new Vector3(0.30f, 1.34f, 0f);
+            Cap(rig.armR, "SleeveR", new Vector3(0.03f, -0.24f, 0f), new Vector3(0.15f, 0.25f, 0.15f), topM);
+            Sph(rig.armR, "HandR", new Vector3(0.03f, -0.50f, 0f), Vector3.one * 0.10f, skinM);
+
+            rig.legL = new GameObject("LegL").transform; rig.legL.SetParent(rig.body, false); rig.legL.localPosition = new Vector3(-0.13f, 0.84f, 0f);
+            Cap(rig.legL, "PantL", new Vector3(0f, -0.39f, 0f), new Vector3(0.16f, 0.42f, 0.16f), topM);
+            Box(rig.legL, "ShoeL", new Vector3(0f, -0.78f, 0.05f), new Vector3(0.13f, 0.11f, 0.25f), topM);
+
+            rig.legR = new GameObject("LegR").transform; rig.legR.SetParent(rig.body, false); rig.legR.localPosition = new Vector3(0.13f, 0.84f, 0f);
+            Cap(rig.legR, "PantR", new Vector3(0f, -0.39f, 0f), new Vector3(0.16f, 0.42f, 0.16f), topM);
+            Box(rig.legR, "ShoeR", new Vector3(0f, -0.78f, 0.05f), new Vector3(0.13f, 0.11f, 0.25f), topM);
+
+            GameObject ring = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            Object.Destroy(ring.GetComponent<Collider>());
+            ring.transform.SetParent(rig.root.transform, false);
+            ring.transform.localPosition = new Vector3(0f, 0.10f, 0f);
+            ring.transform.localEulerAngles = new Vector3(90f, 0f, 0f);
+            ring.transform.localScale = Vector3.one * 2.6f;
+            Material rm = ProceduralMaterials.FromShader("Shaders/WarGodShockRing");
+            rm.SetColor("_Color", new Color(0.86f, 0.08f, 0.16f));
+            rm.SetColor("_InnerColor", new Color(1.0f, 0.44f, 0.48f));
+            ring.GetComponent<Renderer>().sharedMaterial = rm;
+            ring.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            rig.auraRing = ring.transform;
+            rig.dynamicMats.Add(rm);
+
+            GameObject sh = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            Object.Destroy(sh.GetComponent<Collider>());
+            sh.transform.SetParent(rig.root.transform, false);
+            sh.transform.localPosition = new Vector3(0f, 0.02f, 0f);
+            sh.transform.localEulerAngles = new Vector3(90f, 0f, 0f);
+            sh.transform.localScale = Vector3.one * 1.55f;
+            sh.GetComponent<Renderer>().sharedMaterial = ProceduralMaterials.GetBlobShadowMaterial();
+            sh.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+
+            rig.root.SetActive(false);
+            return rig;
+        }
+
+        // -------------------------------------------------------------------
+        // 29. Round 8 VFX: Scissor Dismantle Line, Supernova, Fuga Pillar & Blood Dome
+        // -------------------------------------------------------------------
+        public static GameObject CreateScissorLineVfx()
+        {
+            GameObject root = new GameObject("YujiScissorLine");
+            Material dashM = ProceduralMaterials.Unlit(0xffffff, 3.8f);
+            Material redEdgeM = ProceduralMaterials.Unlit(0xff2842, 3.2f);
+            for (int i = 0; i < 8; i++)
+            {
+                float z = 0.9f + i * 1.15f;
+                Box(root.transform, "Dash_" + i, new Vector3(0f, 0.16f, z), new Vector3(0.18f, 0.04f, 0.72f), dashM, default, false);
+            }
+            Box(root.transform, "EdgeL", new Vector3(-1.35f, 0.14f, 4.75f), new Vector3(0.08f, 0.04f, 9.5f), redEdgeM, default, false);
+            Box(root.transform, "EdgeR", new Vector3(1.35f, 0.14f, 4.75f), new Vector3(0.08f, 0.04f, 9.5f), redEdgeM, default, false);
+            // Stylized scissor icon at origin
+            Box(root.transform, "BladeA", new Vector3(0f, 0.35f, 0.7f), new Vector3(0.12f, 0.05f, 1.35f), dashM, new Vector3(0f, 18f, 0f), false);
+            Box(root.transform, "BladeB", new Vector3(0f, 0.35f, 0.7f), new Vector3(0.12f, 0.05f, 1.35f), dashM, new Vector3(0f, -18f, 0f), false);
+            root.SetActive(false);
+            return root;
+        }
+
+        public static GameObject CreateSupernovaOrbs()
+        {
+            GameObject root = new GameObject("ChosoSupernovaOrbs");
+            Material bloodM = ProceduralMaterials.Unlit(0xd61428, 3.4f);
+            Material coreM = ProceduralMaterials.Unlit(0xff7888, 3.8f);
+            for (int i = 0; i < 4; i++)
+            {
+                float a = (i / 4f) * Mathf.PI * 2f;
+                Vector3 p = new Vector3(Mathf.Cos(a) * 2.8f, 1.25f, Mathf.Sin(a) * 2.8f);
+                Sph(root.transform, "BloodOrb_" + i, p, Vector3.one * 0.68f, bloodM, false);
+                Sph(root.transform, "BloodCore_" + i, p, Vector3.one * 0.30f, coreM, false);
+            }
+            GameObject ring = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            Object.Destroy(ring.GetComponent<Collider>());
+            ring.transform.SetParent(root.transform, false);
+            ring.transform.localPosition = new Vector3(0f, 0.14f, 0f);
+            ring.transform.localEulerAngles = new Vector3(90f, 0f, 0f);
+            ring.transform.localScale = Vector3.one * 11.0f;
+            Material rm = ProceduralMaterials.FromShader("Shaders/WarGodShockRing");
+            rm.SetColor("_Color", new Color(0.95f, 0.12f, 0.22f));
+            rm.SetColor("_InnerColor", new Color(1.0f, 0.56f, 0.42f));
+            ring.GetComponent<Renderer>().sharedMaterial = rm;
+            ring.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            root.SetActive(false);
+            return root;
+        }
+
+        public static GameObject CreateFugaInfernoPillar()
+        {
+            GameObject root = new GameObject("FugaInfernoPillar");
+            Material coreM = ProceduralMaterials.Unlit(0xfff4c8, 4.6f);
+            Material fireM = new Material(Shader.Find("Standard"));
+            fireM.SetFloat("_Mode", 3f);
+            fireM.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            fireM.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            fireM.SetInt("_ZWrite", 0);
+            fireM.EnableKeyword("_ALPHABLEND_ON");
+            fireM.EnableKeyword("_EMISSION");
+            fireM.renderQueue = 3080;
+            fireM.color = new Color(1.0f, 0.36f, 0.06f, 0.72f);
+            fireM.SetColor("_EmissionColor", new Color(1.0f, 0.46f, 0.08f) * 3.2f);
+
+            GameObject core = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            Object.Destroy(core.GetComponent<Collider>());
+            core.transform.SetParent(root.transform, false);
+            core.transform.localPosition = new Vector3(0f, 20f, 0f);
+            core.transform.localScale = new Vector3(6.8f, 20f, 6.8f);
+            core.GetComponent<Renderer>().sharedMaterial = coreM;
+            core.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+
+            GameObject outer = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            Object.Destroy(outer.GetComponent<Collider>());
+            outer.transform.SetParent(root.transform, false);
+            outer.transform.localPosition = new Vector3(0f, 20f, 0f);
+            outer.transform.localScale = new Vector3(13.5f, 20f, 13.5f);
+            outer.GetComponent<Renderer>().sharedMaterial = fireM;
+            outer.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+
+            GameObject baseRing = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            Object.Destroy(baseRing.GetComponent<Collider>());
+            baseRing.transform.SetParent(root.transform, false);
+            baseRing.transform.localPosition = new Vector3(0f, 0.25f, 0f);
+            baseRing.transform.localEulerAngles = new Vector3(90f, 0f, 0f);
+            baseRing.transform.localScale = Vector3.one * 34f;
+            Material rm = ProceduralMaterials.FromShader("Shaders/WarGodShockRing");
+            rm.SetColor("_Color", new Color(1.0f, 0.45f, 0.10f));
+            rm.SetColor("_InnerColor", new Color(1.0f, 0.96f, 0.72f));
+            baseRing.GetComponent<Renderer>().sharedMaterial = rm;
+            baseRing.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+
+            root.SetActive(false);
+            return root;
+        }
+
+        public static GameObject CreateBloodShieldDome()
+        {
+            GameObject root = new GameObject("ChosoBloodShieldDome");
+            Material dm = new Material(Shader.Find("Standard"));
+            dm.SetFloat("_Mode", 3f);
+            dm.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            dm.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            dm.SetInt("_ZWrite", 0);
+            dm.EnableKeyword("_ALPHABLEND_ON");
+            dm.EnableKeyword("_EMISSION");
+            dm.renderQueue = 3070;
+            dm.color = new Color(0.72f, 0.08f, 0.16f, 0.62f);
+            dm.SetColor("_EmissionColor", new Color(0.95f, 0.16f, 0.24f) * 1.6f);
+            ProceduralMeshes.AttachModel(root.transform, "BloodDomeFbx", "jjk_blood_shield_dome",
+                Vector3.zero, Vector3.one, dm,
+                default, false, ProceduralMeshes.GetSmoothSphere(16, 10));
+            root.SetActive(false);
+            return root;
+        }
     }
 }
