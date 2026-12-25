@@ -37,6 +37,10 @@ namespace WarGod.Runtime
         private float _captureTimer = -1f;
         private bool _captureDone;
 
+        private string _testBattleCapPath;
+        private float _testBattleTimer = -1f;
+        private bool _testBattleEntered, _testBattleCapDone;
+
 #if UNITY_POST_PROCESSING_STACK_V2
         public PostProcessResources postProcessResources;
         private PostProcessLayer _ppLayer;
@@ -70,6 +74,10 @@ namespace WarGod.Runtime
                 {
                     _captureTitlePath = cliArgs[i + 1];
                     _captureTimer = 1.6f;
+                }
+                else if (string.Equals(cliArgs[i], "-testBattleCapture", StringComparison.OrdinalIgnoreCase) && i + 1 < cliArgs.Length)
+                {
+                    _testBattleCapPath = cliArgs[i + 1];
                 }
             }
             if (!cliFullscreenOverride) SetDisplayMode(_displayMode, false);
@@ -134,14 +142,27 @@ namespace WarGod.Runtime
 
         private void Update()
         {
-            if (_titlePanel != null && _titlePanel.activeSelf && _titleWheelRt != null)
+            if (!_testBattleEntered && !string.IsNullOrEmpty(_testBattleCapPath) && _shinjuku != null)
             {
-                _titleWheelRt.Rotate(0f, 0f, -22f * Time.unscaledDeltaTime);
+                _testBattleEntered = true;
+                _testBattleTimer = 10.5f;
+                OnEnterKashimoPreview();
             }
-            if (_shinjuku != null && !_shinjuku.IsActive)
+
+            if (_shinjuku != null && _shinjuku.IsActive)
             {
-                _shinjuku.SetTitleButtonVisible(false);
+                _shinjuku.Tick(Time.deltaTime);
             }
+            else
+            {
+                if (_titlePanel != null && _titlePanel.activeSelf && _titleWheelRt != null)
+                    _titleWheelRt.Rotate(0f, 0f, -22f * Time.unscaledDeltaTime);
+                if (_shinjuku != null)
+                    _shinjuku.SetTitleButtonVisible(false);
+                if (_settingsModal != null && _settingsModal.activeSelf && Input.GetKeyDown(KeyCode.Escape))
+                    _settingsModal.SetActive(false);
+            }
+
             if (_captureTimer > 0f && !_captureDone && !string.IsNullOrEmpty(_captureTitlePath))
             {
                 _captureTimer -= Time.unscaledDeltaTime;
@@ -150,6 +171,16 @@ namespace WarGod.Runtime
                     _captureDone = true;
                     ScreenCapture.CaptureScreenshot(_captureTitlePath);
                     Debug.Log("[ShinjukuStandalone] Captured title screenshot -> " + _captureTitlePath);
+                }
+            }
+            if (_testBattleTimer > 0f && !_testBattleCapDone && !string.IsNullOrEmpty(_testBattleCapPath))
+            {
+                _testBattleTimer -= Time.unscaledDeltaTime;
+                if (_testBattleTimer <= 0f)
+                {
+                    _testBattleCapDone = true;
+                    ScreenCapture.CaptureScreenshot(_testBattleCapPath);
+                    Debug.Log("[ShinjukuStandalone] Captured live battle screenshot -> " + _testBattleCapPath);
                 }
             }
         }
