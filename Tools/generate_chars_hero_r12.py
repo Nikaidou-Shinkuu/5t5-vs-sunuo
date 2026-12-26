@@ -4,7 +4,7 @@ Exports: jjk_char_meguna.fbx, jjk_kamutoke.fbx, jjk_char_heian_sukuna.fbx,
          jjk_char_gojo.fbx, jjk_char_yujo.fbx, jjk_char_kashimo.fbx, jjk_kashimo_staff.fbx
 Coordinate mapping (Blender -> Unity): (-x_bl, +z_bl, -y_bl)
   ArmL = +X (side=+1.0), ArmR = -X (side=-1.0), Front = -Y.
-Run: blender --background --python Tools/generate_chars_hero_r12.py
+Run: E:\\Blender\\blender.exe --background --python E:\\1AAA\\shinjuku-showdown-unity\\Tools\\generate_chars_hero_r12.py
 """
 import math
 import os

@@ -1,7 +1,0 @@
-# Keep binary resources and verbatim upstream notices intact on Windows checkouts.
-*.fbx binary
-*.ttf binary
-*.ogg binary
-*.ico binary
-Desktop/Fonts/OFL-*.txt -text whitespace=-blank-at-eol
-Desktop/LICENSE-raylib.txt -text whitespace=-blank-at-eol

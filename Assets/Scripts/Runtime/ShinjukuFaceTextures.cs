@@ -9,12 +9,6 @@ namespace WarGod.Runtime
     {
         private static readonly Dictionary<string, Texture2D> _cache = new Dictionary<string, Texture2D>();
 
-        // Warm a single texture per frame instead of rasterising all 15 during one scene load.
-        public static readonly System.Func<Texture2D>[] Warmup =
-        {
-            Sukuna, Gojo, Yujo, Kashimo, Yuji, Higuruma, Yuta, Maki, Kusakabe, Choso, Todo, Miguel, Larue, Angel, Nobara
-        };
-
         private static float Smoothstep(float a, float b, float x)
         {
             float t = Mathf.Clamp01((x - a) / (b - a));
@@ -55,10 +49,10 @@ namespace WarGod.Runtime
             if (_cache.TryGetValue(key, out Texture2D cached) && cached != null) return cached;
 
             const int sz = 512;
-            Texture2D tex = new Texture2D(sz, sz, TextureFormat.RGBA32, true);
+            Texture2D tex = new Texture2D(sz, sz, TextureFormat.RGBA32, false);
             tex.wrapMode = TextureWrapMode.Clamp;
-            tex.filterMode = FilterMode.Trilinear;
-            Color32[] px = new Color32[sz * sz];
+            tex.filterMode = FilterMode.Bilinear;
+            Color[] px = new Color[sz * sz];
 
             Color sclera = new Color(0.97f, 0.98f, 1.0f);
             Color ink = new Color(0.08f, 0.07f, 0.11f);
@@ -277,8 +271,8 @@ namespace WarGod.Runtime
                 }
             }
 
-            tex.SetPixels32(px);
-            tex.Apply(true, true);
+            tex.SetPixels(px);
+            tex.Apply();
             _cache[key] = tex;
             return tex;
         }

@@ -3,7 +3,7 @@ Blender 5.x Generator 2/3: Shikigami & Rounds 3-6 Canon-Faithful Character Rigs.
 Exports: jjk_char_mahoraga.fbx, jjk_char_agito.fbx, jjk_char_yuji.fbx,
          jjk_char_higuruma.fbx, jjk_exec_sword.fbx, jjk_char_yuta.fbx,
          jjk_yuta_katana.fbx, jjk_char_maki.fbx, jjk_char_kusakabe.fbx
-Run: blender --background --python Tools/generate_chars_r3456.py
+Run: E:\\Blender\\blender.exe --background --python E:\\1AAA\\shinjuku-showdown-unity\\Tools\\generate_chars_r3456.py
 """
 import math
 import os

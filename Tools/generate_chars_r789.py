@@ -1,7 +1,7 @@
 """
 Blender 5.x Generator 3/3: Rounds 7-9 Canon-Faithful Character Rigs.
 Exports: jjk_char_miguel.fbx, jjk_char_larue.fbx, jjk_char_choso.fbx, jjk_char_todo.fbx
-Run: blender --background --python Tools/generate_chars_r789.py
+Run: E:\\Blender\\blender.exe --background --python E:\\1AAA\\shinjuku-showdown-unity\\Tools\\generate_chars_r789.py
 """
 import math
 import os

@@ -7,7 +7,6 @@ namespace WarGod.Runtime
 {
     public static class ProceduralMeshes
     {
-        public const string LodMarker = "_DistantMesh";
         private static readonly Dictionary<string, Mesh> _cache = new Dictionary<string, Mesh>();
         private static readonly Dictionary<string, Mesh> _fbxCache = new Dictionary<string, Mesh>();
 
@@ -48,13 +47,11 @@ namespace WarGod.Runtime
             if (prefab == null) return false;
 
             MeshFilter[] filters = prefab.GetComponentsInChildren<MeshFilter>(true);
-            var near = new List<Renderer>();
-            var far = new List<Renderer>();
             int attached = 0;
             for (int i = 0; i < filters.Length; i++)
             {
                 MeshFilter mf = filters[i];
-                if (mf == null || mf.sharedMesh == null || mf.name == LodMarker) continue;
+                if (mf == null || mf.sharedMesh == null) continue;
                 string rawName = mf.gameObject.name;
                 int dotIdx = rawName.IndexOf('.');
                 if (dotIdx > 0) rawName = rawName.Substring(0, dotIdx);
@@ -85,25 +82,8 @@ namespace WarGod.Runtime
                 if (mat == null) continue;
 
                 bool castShadow = matKey != "face" && matKey != "glow" && matKey != "heart" && matKey != "eye" && matKey != "emissive";
-                GameObject high = AttachMesh(parent, rawName, mf.sharedMesh, Vector3.zero, Vector3.one, mat, Vector3.zero, castShadow);
-                var lod = mf.transform.Find(LodMarker);
-                if (lod != null && lod.TryGetComponent<MeshFilter>(out var low) && low.sharedMesh != null)
-                {
-                    var distant = AttachMesh(parent, rawName + "_far", low.sharedMesh, Vector3.zero, Vector3.one, mat, Vector3.zero, castShadow);
-                    near.Add(high.GetComponent<Renderer>());
-                    far.Add(distant.GetComponent<Renderer>());
-                }
+                AttachMesh(parent, rawName, mf.sharedMesh, Vector3.zero, Vector3.one, mat, Vector3.zero, castShadow);
                 attached++;
-            }
-            // One LOD group switches all reduced body parts together. Unchanged
-            // parts (especially the face, eyes and emissive details) stay visible.
-            if (far.Count > 0)
-            {
-                Transform origin = body != null ? body : legL != null ? legL.parent : near[0].transform.parent;
-                var group = origin.gameObject.AddComponent<LODGroup>();
-                group.SetLODs(new[] { new LOD(0.145f, near.ToArray()), new LOD(0f, far.ToArray()) });
-                group.localReferencePoint = Vector3.up * 0.95f;
-                group.size = 2.1f;
             }
             return attached > 0;
         }

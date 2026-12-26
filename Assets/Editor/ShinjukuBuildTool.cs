@@ -1,6 +1,5 @@
 // One-click & headless CLI builder for standalone 《咒术回战：新宿决战》 Windows x64 .exe!
 #if UNITY_EDITOR
-using System;
 using System.IO;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -61,7 +60,6 @@ namespace Shinjuku.Editor
         [MenuItem("Shinjuku/1. 生成主场景 (ShinjukuMain.unity)")]
         public static void CreateMainScene()
         {
-            if (!Application.isBatchMode && !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
             EnsureAlwaysIncludedShaders();
             Directory.CreateDirectory("Assets/Scenes");
             var scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
@@ -94,36 +92,14 @@ namespace Shinjuku.Editor
         [MenuItem("Shinjuku/2. 一键打包 Windows x64 (.exe)")]
         public static void BuildWindowsCLI()
         {
-            // Build the checked-in scene as-is. Regeneration is a separate, explicit action.
-            const string scene = "Assets/Scenes/ShinjukuMain.unity";
-            if (!File.Exists(scene)) throw new FileNotFoundException("Missing main scene", scene);
-            if (!Application.isBatchMode && !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
-            EnsureAlwaysIncludedShaders();
-            string root = Directory.GetParent(Application.dataPath).FullName;
-            string target = Path.Combine("Builds", "Windows");
-            string[] args = Environment.GetCommandLineArgs();
-            for (int i = 0; i < args.Length; i++)
-            {
-                if (!string.Equals(args[i], "-shinjukuOutput", StringComparison.OrdinalIgnoreCase)) continue;
-                if (++i >= args.Length || string.IsNullOrWhiteSpace(args[i]) || args[i].StartsWith("-"))
-                    throw new ArgumentException("-shinjukuOutput requires a directory.");
-                target = args[i];
-            }
-            string outDir = Path.GetFullPath(Path.Combine(root, target));
-            string normalized = outDir.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
-            foreach (string reserved in new[] { "Assets", "Packages", "ProjectSettings", "Library" })
-            {
-                if (normalized.StartsWith(Path.Combine(root, reserved) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
-                    throw new ArgumentException("Choose a build folder outside " + reserved);
-            }
-            if (string.Equals(normalized, root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
-                throw new ArgumentException("Use a dedicated build folder, not the project root.");
+            CreateMainScene();
+            string outDir = @"E:\gemini-2\shinjuku-showdown";
             Directory.CreateDirectory(outDir);
             string exePath = Path.Combine(outDir, "新宿决战.exe");
 
             BuildPlayerOptions opts = new BuildPlayerOptions
             {
-                scenes = new[] { scene },
+                scenes = new[] { "Assets/Scenes/ShinjukuMain.unity" },
                 locationPathName = exePath,
                 target = BuildTarget.StandaloneWindows64,
                 options = BuildOptions.None,

@@ -6,7 +6,7 @@ Exports:
   - jjk_nobara_ritual.fbx    (Resonance straw doll + Sukuna's 20th finger + suspended black nail)
   - jjk_blobkuna.fbx         (Canon ending Blobkuna cursed sludge mass with crimson eyes & teeth)
   - jjk_yuji_domain_dome.fbx (Yuji Domain '神秘农家乐' bright misty sky dome + nostalgic wooden fence)
-Run: blender --background --python Tools/generate_chars_finale.py
+Run: E:\\Blender\\blender.exe --background --python E:\\1AAA\\shinjuku-showdown-unity\\Tools\\generate_chars_finale.py
 """
 import math
 import os

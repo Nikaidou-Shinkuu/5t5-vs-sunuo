@@ -1,5 +1,7 @@
-// Standalone Windows entry, menus, staged loading and capture harness.
-using System.Collections;
+// Standalone bootstrap for 《咒术回战：新宿决战》 independent game build.
+// Renders the new 16:9 key art Title Screen with spinning golden Mahoraga wheel,
+// preserves 100% of the original Shinjuku battle / pause / defeat / victory UI,
+// and provides standalone Settings (Quality / Display / Audio / Mouse Sensitivity).
 using System;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -25,20 +27,55 @@ namespace WarGod.Runtime
         private GameObject _titlePanel, _settingsModal;
         private RectTransform _titleWheelRt;
         private Slider _slMaster, _slBgm, _slSfx, _slSens;
-        private Text _sensLbl, _invXLbl, _invYLbl, _assistLabel, _calmLabel;
+        private Text _sensLbl, _invXLbl, _invYLbl;
         private readonly Image[] _qBtns = new Image[4];
         private readonly Image[] _dBtns = new Image[3];
         private string _qualityId = "high";
         private int _displayMode; // 0 = FullScreenWindow, 1 = ExclusiveFullScreen, 2 = Windowed 1280x720
 
-        private string _capturePath;
-        private int _captureChapter, _captureGroup = -1;
-        private bool _exitAfterCapture, _captureChamber, _captureStarted, _loading, _warmed;
-        private float _captureTimer;
-        private GameObject _chapters, _loadingView, _newRunPrompt, _continueButton;
-        private Text _continueText, _saveText, _loadingLabel, _newRunText;
-        private static readonly float[] CaptureDelays =
-            { 1.6f, 14.8f, 10.5f, 8.4f, 11.8f, 7f, 7f, 7f, 5.5f, 6.5f, 6.5f, 5.6f, 4.2f };
+        private string _captureTitlePath;
+        private float _captureTimer = -1f;
+        private bool _captureDone;
+
+        private string _testBattleCapPath;
+        private float _testBattleTimer = -1f;
+        private bool _testBattleEntered, _testBattleCapDone;
+        private string _testR3CapPath;
+        private float _testR3Timer = -1f;
+        private bool _testR3Entered, _testR3CapDone;
+        private string _testR4CapPath;
+        private float _testR4Timer = -1f;
+        private bool _testR4Entered, _testR4CapDone;
+        private string _testR5CapPath;
+        private float _testR5Timer = -1f;
+        private bool _testR5Entered, _testR5CapDone;
+        private string _testR6CapPath;
+        private float _testR6Timer = -1f;
+        private bool _testR6Entered, _testR6CapDone;
+        private string _testR7CapPath;
+        private float _testR7Timer = -1f;
+        private bool _testR7Entered, _testR7CapDone;
+        private string _testR8CapPath;
+        private float _testR8Timer = -1f;
+        private bool _testR8Entered, _testR8CapDone;
+        private string _testR9CapPath;
+        private float _testR9Timer = -1f;
+        private bool _testR9Entered, _testR9CapDone;
+        private string _testR10CapPath;
+        private float _testR10Timer = -1f;
+        private bool _testR10Entered, _testR10CapDone;
+        private string _testR11CapPath;
+        private float _testR11Timer = -1f;
+        private bool _testR11Entered, _testR11CapDone;
+        private string _testR12CapPath;
+        private float _testR12Timer = -1f;
+        private bool _testR12Entered, _testR12CapDone;
+        private string _testNobaraCapPath;
+        private float _testNobaraTimer = -1f;
+        private bool _testNobaraEntered, _testNobaraCapDone;
+        private string _castShow0Path, _castShow1Path, _castShow2Path;
+        private float _castShowTimer = -1f;
+        private bool _castShowEntered, _castShowDone;
 
 #if UNITY_POST_PROCESSING_STACK_V2
         public PostProcessResources postProcessResources;
@@ -65,35 +102,75 @@ namespace WarGod.Runtime
 
             bool cliFullscreenOverride = false;
             string[] cliArgs = Environment.GetCommandLineArgs();
-            // Automated captures should not change a user's saved progress or display mode.
             for (int i = 0; i < cliArgs.Length; i++)
             {
-                string opt = cliArgs[i].ToLowerInvariant();
-                if (opt == "-screen-fullscreen" || opt == "-screen-width" || opt == "-screen-height")
+                if (string.Equals(cliArgs[i], "-screen-fullscreen", StringComparison.OrdinalIgnoreCase))
                     cliFullscreenOverride = true;
-                if (opt == "-exitaftercapture") _exitAfterCapture = true;
-                if (i + 1 == cliArgs.Length) continue;
-                int round = -1;
-                if (opt == "-capturetitle") round = 0;
-                else if (opt == "-testbattlecapture") round = 2;
-                else if (opt == "-testnobaracutscene") { round = 12; _captureChamber = true; }
-                else if (opt == "-testcastshow0" || opt == "-testcastshow1" || opt == "-testcastshow2")
+                else if (string.Equals(cliArgs[i], "-captureTitle", StringComparison.OrdinalIgnoreCase) && i + 1 < cliArgs.Length)
                 {
-                    _captureGroup = opt[opt.Length - 1] - '0';
-                    round = 1;
+                    _captureTitlePath = cliArgs[i + 1];
+                    _captureTimer = 1.6f;
                 }
-                else for (int n = 1; n <= ShinjukuRounds.Count; ++n)
-                    if (opt == "-testr" + n + "capture") round = n;
-                if (round < 0) continue;
-                _capturePath = cliArgs[++i];
-                _captureChapter = round;
-                _captureTimer = _captureChamber ? 0.5f : (_captureGroup >= 0 ? 2f : CaptureDelays[round]);
-                Application.runInBackground = true;
-            }
-            if (_exitAfterCapture && !string.IsNullOrEmpty(_capturePath))
-            {
-                _capturePath = System.IO.Path.GetFullPath(_capturePath);
-                System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(_capturePath));
+                else if (string.Equals(cliArgs[i], "-testBattleCapture", StringComparison.OrdinalIgnoreCase) && i + 1 < cliArgs.Length)
+                {
+                    _testBattleCapPath = cliArgs[i + 1];
+                }
+                else if (string.Equals(cliArgs[i], "-testR3Capture", StringComparison.OrdinalIgnoreCase) && i + 1 < cliArgs.Length)
+                {
+                    _testR3CapPath = cliArgs[i + 1];
+                }
+                else if (string.Equals(cliArgs[i], "-testR4Capture", StringComparison.OrdinalIgnoreCase) && i + 1 < cliArgs.Length)
+                {
+                    _testR4CapPath = cliArgs[i + 1];
+                }
+                else if (string.Equals(cliArgs[i], "-testR5Capture", StringComparison.OrdinalIgnoreCase) && i + 1 < cliArgs.Length)
+                {
+                    _testR5CapPath = cliArgs[i + 1];
+                }
+                else if (string.Equals(cliArgs[i], "-testR6Capture", StringComparison.OrdinalIgnoreCase) && i + 1 < cliArgs.Length)
+                {
+                    _testR6CapPath = cliArgs[i + 1];
+                }
+                else if (string.Equals(cliArgs[i], "-testR7Capture", StringComparison.OrdinalIgnoreCase) && i + 1 < cliArgs.Length)
+                {
+                    _testR7CapPath = cliArgs[i + 1];
+                }
+                else if (string.Equals(cliArgs[i], "-testR8Capture", StringComparison.OrdinalIgnoreCase) && i + 1 < cliArgs.Length)
+                {
+                    _testR8CapPath = cliArgs[i + 1];
+                }
+                else if (string.Equals(cliArgs[i], "-testR9Capture", StringComparison.OrdinalIgnoreCase) && i + 1 < cliArgs.Length)
+                {
+                    _testR9CapPath = cliArgs[i + 1];
+                }
+                else if (string.Equals(cliArgs[i], "-testR10Capture", StringComparison.OrdinalIgnoreCase) && i + 1 < cliArgs.Length)
+                {
+                    _testR10CapPath = cliArgs[i + 1];
+                }
+                else if (string.Equals(cliArgs[i], "-testR11Capture", StringComparison.OrdinalIgnoreCase) && i + 1 < cliArgs.Length)
+                {
+                    _testR11CapPath = cliArgs[i + 1];
+                }
+                else if (string.Equals(cliArgs[i], "-testR12Capture", StringComparison.OrdinalIgnoreCase) && i + 1 < cliArgs.Length)
+                {
+                    _testR12CapPath = cliArgs[i + 1];
+                }
+                else if (string.Equals(cliArgs[i], "-testNobaraCutscene", StringComparison.OrdinalIgnoreCase) && i + 1 < cliArgs.Length)
+                {
+                    _testNobaraCapPath = cliArgs[i + 1];
+                }
+                else if (string.Equals(cliArgs[i], "-testCastShow0", StringComparison.OrdinalIgnoreCase) && i + 1 < cliArgs.Length)
+                {
+                    _castShow0Path = cliArgs[i + 1];
+                }
+                else if (string.Equals(cliArgs[i], "-testCastShow1", StringComparison.OrdinalIgnoreCase) && i + 1 < cliArgs.Length)
+                {
+                    _castShow1Path = cliArgs[i + 1];
+                }
+                else if (string.Equals(cliArgs[i], "-testCastShow2", StringComparison.OrdinalIgnoreCase) && i + 1 < cliArgs.Length)
+                {
+                    _castShow2Path = cliArgs[i + 1];
+                }
             }
             if (!cliFullscreenOverride) SetDisplayMode(_displayMode, false);
             else _displayMode = Screen.fullScreen ? (Screen.fullScreenMode == FullScreenMode.ExclusiveFullScreen ? 1 : 0) : 2;
@@ -153,141 +230,340 @@ namespace WarGod.Runtime
             _shinjuku = gameObject.AddComponent<ShinjukuController>();
             _shinjuku.Init(_cam, _audio, _vfx, _keybinds, _canvas.transform, _uiFont, _dirLight, _fillLight, OnExitShinjukuToTitle);
             _shinjuku.SetTitleButtonVisible(false);
-            _shinjuku.IsCapture = !string.IsNullOrEmpty(_capturePath);
-            RefreshTitle();
         }
 
         private void Update()
         {
-            if (_loading) return;
-            if (_shinjuku.IsCapture && !_captureStarted)
+            if (!_testBattleEntered && !string.IsNullOrEmpty(_testBattleCapPath) && _shinjuku != null)
             {
-                _captureStarted = true;
-                if (_captureChapter > 0)
-                {
-                    RequestRound(_captureChapter, true);
-                    return;
-                }
+                _testBattleEntered = true;
+                _testBattleTimer = 10.5f;
+                OnEnterKashimoPreview();
             }
-            if (_shinjuku.IsActive)
+            if (!_testR3Entered && !string.IsNullOrEmpty(_testR3CapPath) && _shinjuku != null)
+            {
+                _testR3Entered = true;
+                _testR3Timer = 8.4f;
+                OnEnterYujiHigurumaPreview();
+            }
+            if (!_testR4Entered && !string.IsNullOrEmpty(_testR4CapPath) && _shinjuku != null)
+            {
+                _testR4Entered = true;
+                _testR4Timer = 11.8f;
+                OnEnterYutaYujiPreview();
+            }
+            if (!_testR5Entered && !string.IsNullOrEmpty(_testR5CapPath) && _shinjuku != null)
+            {
+                _testR5Entered = true;
+                _testR5Timer = 7.0f;
+                OnEnterMakiPreview();
+            }
+            if (!_testR6Entered && !string.IsNullOrEmpty(_testR6CapPath) && _shinjuku != null)
+            {
+                _testR6Entered = true;
+                _testR6Timer = 7.0f;
+                OnEnterKusakabePreview();
+            }
+            if (!_testR7Entered && !string.IsNullOrEmpty(_testR7CapPath) && _shinjuku != null)
+            {
+                _testR7Entered = true;
+                _testR7Timer = 7.0f;
+                OnEnterMiguelLaruePreview();
+            }
+            if (!_testR8Entered && !string.IsNullOrEmpty(_testR8CapPath) && _shinjuku != null)
+            {
+                _testR8Entered = true;
+                _testR8Timer = 5.5f;
+                OnEnterAwakenedYujiPreview();
+            }
+            if (!_testR9Entered && !string.IsNullOrEmpty(_testR9CapPath) && _shinjuku != null)
+            {
+                _testR9Entered = true;
+                _testR9Timer = 6.5f;
+                OnEnterTodoYujiPreview();
+            }
+            if (!_testR10Entered && !string.IsNullOrEmpty(_testR10CapPath) && _shinjuku != null)
+            {
+                _testR10Entered = true;
+                _testR10Timer = 6.5f;
+                OnEnterYujoPreview();
+            }
+            if (!_testR11Entered && !string.IsNullOrEmpty(_testR11CapPath) && _shinjuku != null)
+            {
+                _testR11Entered = true;
+                _testR11Timer = 5.6f;
+                OnEnterAngelPreview();
+            }
+            if (!_testR12Entered && !string.IsNullOrEmpty(_testR12CapPath) && _shinjuku != null)
+            {
+                _testR12Entered = true;
+                _testR12Timer = 4.2f;
+                OnEnterYujiDomainPreview();
+            }
+            if (!_testNobaraEntered && !string.IsNullOrEmpty(_testNobaraCapPath) && _shinjuku != null)
+            {
+                _testNobaraEntered = true;
+                _testNobaraTimer = 0.5f;
+                if (_settingsModal != null) _settingsModal.SetActive(false);
+                if (_titlePanel != null) _titlePanel.SetActive(false);
+                _shinjuku.EnterNobaraCutscenePreview();
+            }
+            if (!_castShowEntered && (!string.IsNullOrEmpty(_castShow0Path) || !string.IsNullOrEmpty(_castShow1Path) || !string.IsNullOrEmpty(_castShow2Path)) && _shinjuku != null)
+            {
+                _castShowEntered = true;
+                _castShowTimer = 2.0f;
+                if (_settingsModal != null) _settingsModal.SetActive(false);
+                if (_titlePanel != null) _titlePanel.SetActive(false);
+                int g = !string.IsNullOrEmpty(_castShow0Path) ? 0 : (!string.IsNullOrEmpty(_castShow1Path) ? 1 : 2);
+                _shinjuku.EnterCastShowcase(g);
+            }
+
+            if (_shinjuku != null && _shinjuku.IsActive)
+            {
                 _shinjuku.Tick(Time.deltaTime);
+            }
             else
             {
-                if (_titlePanel.activeSelf && _titleWheelRt != null)
-                    _titleWheelRt.Rotate(0f, 0f, -18f * Time.unscaledDeltaTime);
-                if (Input.GetKeyDown(KeyCode.Escape))
-                {
-                    if (_settingsModal.activeSelf) CloseSettings();
-                    else if (_newRunPrompt.activeSelf) _newRunPrompt.SetActive(false);
-                    else _chapters.SetActive(false);
-                }
+                if (_titlePanel != null && _titlePanel.activeSelf && _titleWheelRt != null)
+                    _titleWheelRt.Rotate(0f, 0f, -22f * Time.unscaledDeltaTime);
+                if (_shinjuku != null)
+                    _shinjuku.SetTitleButtonVisible(false);
+                if (_settingsModal != null && _settingsModal.activeSelf && Input.GetKeyDown(KeyCode.Escape))
+                    _settingsModal.SetActive(false);
             }
-            if (_shinjuku.IsCapture && _captureTimer > 0f)
+
+            if (_captureTimer > 0f && !_captureDone && !string.IsNullOrEmpty(_captureTitlePath))
             {
-                _captureTimer -= Mathf.Min(0.1f, Time.unscaledDeltaTime);
+                _captureTimer -= Time.unscaledDeltaTime;
                 if (_captureTimer <= 0f)
                 {
-                    if (_exitAfterCapture) StartCoroutine(WriteCaptureAndQuit());
-                    else ScreenCapture.CaptureScreenshot(_capturePath);
-                    Debug.Log("[ShinjukuStandalone] Capture requested " + _capturePath);
+                    _captureDone = true;
+                    ScreenCapture.CaptureScreenshot(_captureTitlePath);
+                    Debug.Log("[ShinjukuStandalone] Captured title screenshot -> " + _captureTitlePath);
                 }
             }
-        }
-
-        private IEnumerator WriteCaptureAndQuit()
-        {
-            yield return new WaitForEndOfFrame();
-            var screenshot = ScreenCapture.CaptureScreenshotAsTexture();
-            try
+            if (_testBattleTimer > 0f && !_testBattleCapDone && !string.IsNullOrEmpty(_testBattleCapPath))
             {
-                System.IO.File.WriteAllBytes(_capturePath, screenshot.EncodeToPNG());
-                Debug.Log("[ShinjukuStandalone] Capture saved " + _capturePath);
-            }
-            finally { Destroy(screenshot); }
-            Application.Quit(0);
-        }
-
-        private void RefreshTitle()
-        {
-            int n = _shinjuku.Checkpoint;
-            bool canResume = ShinjukuRounds.Valid(n);
-            _continueButton.SetActive(canResume);
-            var newRun = _newRunText.transform.parent.GetComponent<RectTransform>();
-            newRun.anchorMin = new Vector2(0.062f, canResume ? 0.436f : 0.471f);
-            newRun.anchorMax = new Vector2(0.411f, canResume ? 0.517f : 0.590f);
-            newRun.GetComponent<Image>().color = canResume ? new Color(0.06f, 0.085f, 0.14f, 0.94f)
-                : new Color(0.75f, 0.105f, 0.16f, 0.96f);
-            _continueText.text = canResume ? "继续连战    /    " + n.ToString("00") + "  " + ShinjukuRounds.Name(n) : "";
-            _newRunText.text = canResume ? "重新开始" : "开始十二连战";
-            int endings = _shinjuku.Endings;
-            _saveText.text = (canResume ? "已保存至第 " + n + " 战" : "每战开始时自动保存") +
-                "     /     结局  " + ((endings & 1) + ((endings >> 1) & 1)) + " / 2";
-        }
-
-        private void RequestRound(int round, bool practice)
-        {
-            if (_loading || !ShinjukuRounds.Valid(round)) return;
-            StartCoroutine(LoadRound(round, practice));
-        }
-
-        private IEnumerator LoadRound(int round, bool practice)
-        {
-            _loading = true;
-            _settingsModal.SetActive(false);
-            _chapters.SetActive(false);
-            _newRunPrompt.SetActive(false);
-            _loadingView.SetActive(true);
-            _loadingView.transform.SetAsLastSibling();
-            try
-            {
-                _loadingLabel.text = "准备战场     /     " + ShinjukuRounds.Name(round);
-                yield return null;
-                if (!_warmed)
+                _testBattleTimer -= Time.unscaledDeltaTime;
+                if (_testBattleTimer <= 0f)
                 {
-                    var textures = ShinjukuFaceTextures.Warmup;
-                    for (int i = 0; i < textures.Length; ++i)
-                    {
-                        _loadingLabel.text = "准备模型材质     " + (i + 1) + " / " + textures.Length;
-                        textures[i]();
-                        yield return null;
-                    }
-                    _warmed = true;
+                    _testBattleCapDone = true;
+                    ScreenCapture.CaptureScreenshot(_testBattleCapPath);
+                    Debug.Log("[ShinjukuStandalone] Captured live battle screenshot -> " + _testBattleCapPath);
                 }
-                _loadingLabel.text = "第 " + round + " 战     /     " + ShinjukuRounds.Tip(round);
-                yield return null;
-                _titlePanel.SetActive(false);
-                if (_captureChamber) _shinjuku.EnterNobaraCutscenePreview();
-                else if (_captureGroup >= 0) _shinjuku.EnterCastShowcase(_captureGroup);
-                else _shinjuku.OpenRound(round, practice);
             }
-            finally
+            if (_testR3Timer > 0f && !_testR3CapDone && !string.IsNullOrEmpty(_testR3CapPath))
             {
-                _loadingView.SetActive(false);
-                _loading = false;
+                _testR3Timer -= Time.unscaledDeltaTime;
+                if (_testR3Timer <= 0f)
+                {
+                    _testR3CapDone = true;
+                    ScreenCapture.CaptureScreenshot(_testR3CapPath);
+                    Debug.Log("[ShinjukuStandalone] Captured live R3 screenshot -> " + _testR3CapPath);
+                }
+            }
+            if (_testR4Timer > 0f && !_testR4CapDone && !string.IsNullOrEmpty(_testR4CapPath))
+            {
+                _testR4Timer -= Time.unscaledDeltaTime;
+                if (_testR4Timer <= 0f)
+                {
+                    _testR4CapDone = true;
+                    ScreenCapture.CaptureScreenshot(_testR4CapPath);
+                    Debug.Log("[ShinjukuStandalone] Captured live R4 screenshot -> " + _testR4CapPath);
+                }
+            }
+            if (_testR5Timer > 0f && !_testR5CapDone && !string.IsNullOrEmpty(_testR5CapPath))
+            {
+                _testR5Timer -= Time.unscaledDeltaTime;
+                if (_testR5Timer <= 0f)
+                {
+                    _testR5CapDone = true;
+                    ScreenCapture.CaptureScreenshot(_testR5CapPath);
+                    Debug.Log("[ShinjukuStandalone] Captured live R5 screenshot -> " + _testR5CapPath);
+                }
+            }
+            if (_testR6Timer > 0f && !_testR6CapDone && !string.IsNullOrEmpty(_testR6CapPath))
+            {
+                _testR6Timer -= Time.unscaledDeltaTime;
+                if (_testR6Timer <= 0f)
+                {
+                    _testR6CapDone = true;
+                    ScreenCapture.CaptureScreenshot(_testR6CapPath);
+                    Debug.Log("[ShinjukuStandalone] Captured live R6 screenshot -> " + _testR6CapPath);
+                }
+            }
+            if (_testR7Timer > 0f && !_testR7CapDone && !string.IsNullOrEmpty(_testR7CapPath))
+            {
+                _testR7Timer -= Time.unscaledDeltaTime;
+                if (_testR7Timer <= 0f)
+                {
+                    _testR7CapDone = true;
+                    ScreenCapture.CaptureScreenshot(_testR7CapPath);
+                    Debug.Log("[ShinjukuStandalone] Captured live R7 screenshot -> " + _testR7CapPath);
+                }
+            }
+            if (_testR8Timer > 0f && !_testR8CapDone && !string.IsNullOrEmpty(_testR8CapPath))
+            {
+                _testR8Timer -= Time.unscaledDeltaTime;
+                if (_testR8Timer <= 0f)
+                {
+                    _testR8CapDone = true;
+                    ScreenCapture.CaptureScreenshot(_testR8CapPath);
+                    Debug.Log("[ShinjukuStandalone] Captured live R8 screenshot -> " + _testR8CapPath);
+                }
+            }
+            if (_testR9Timer > 0f && !_testR9CapDone && !string.IsNullOrEmpty(_testR9CapPath))
+            {
+                _testR9Timer -= Time.unscaledDeltaTime;
+                if (_testR9Timer <= 0f)
+                {
+                    _testR9CapDone = true;
+                    ScreenCapture.CaptureScreenshot(_testR9CapPath);
+                    Debug.Log("[ShinjukuStandalone] Captured live R9 screenshot -> " + _testR9CapPath);
+                }
+            }
+            if (_testR10Timer > 0f && !_testR10CapDone && !string.IsNullOrEmpty(_testR10CapPath))
+            {
+                _testR10Timer -= Time.unscaledDeltaTime;
+                if (_testR10Timer <= 0f)
+                {
+                    _testR10CapDone = true;
+                    ScreenCapture.CaptureScreenshot(_testR10CapPath);
+                    Debug.Log("[ShinjukuStandalone] Captured live R10 screenshot -> " + _testR10CapPath);
+                }
+            }
+            if (_testR11Timer > 0f && !_testR11CapDone && !string.IsNullOrEmpty(_testR11CapPath))
+            {
+                _testR11Timer -= Time.unscaledDeltaTime;
+                if (_testR11Timer <= 0f)
+                {
+                    _testR11CapDone = true;
+                    ScreenCapture.CaptureScreenshot(_testR11CapPath);
+                    Debug.Log("[ShinjukuStandalone] Captured live R11 screenshot -> " + _testR11CapPath);
+                }
+            }
+            if (_testR12Timer > 0f && !_testR12CapDone && !string.IsNullOrEmpty(_testR12CapPath))
+            {
+                _testR12Timer -= Time.unscaledDeltaTime;
+                if (_testR12Timer <= 0f)
+                {
+                    _testR12CapDone = true;
+                    ScreenCapture.CaptureScreenshot(_testR12CapPath);
+                    Debug.Log("[ShinjukuStandalone] Captured live R12 screenshot -> " + _testR12CapPath);
+                }
+            }
+            if (_testNobaraTimer > 0f && !_testNobaraCapDone && !string.IsNullOrEmpty(_testNobaraCapPath))
+            {
+                _testNobaraTimer -= Time.unscaledDeltaTime;
+                if (_testNobaraTimer <= 0f)
+                {
+                    _testNobaraCapDone = true;
+                    ScreenCapture.CaptureScreenshot(_testNobaraCapPath);
+                    Debug.Log("[ShinjukuStandalone] Captured live Nobara cutscene -> " + _testNobaraCapPath);
+                }
+            }
+            if (_castShowTimer > 0f && !_castShowDone)
+            {
+                _castShowTimer -= Time.unscaledDeltaTime;
+                if (_castShowTimer <= 0f)
+                {
+                    _castShowDone = true;
+                    string p = !string.IsNullOrEmpty(_castShow0Path) ? _castShow0Path : (!string.IsNullOrEmpty(_castShow1Path) ? _castShow1Path : _castShow2Path);
+                    ScreenCapture.CaptureScreenshot(p);
+                    Debug.Log("[ShinjukuStandalone] Captured cast showcase -> " + p);
+                }
             }
         }
 
-        private void ShowSettings()
+        private void OnEnterBattle()
         {
-            _slMaster.SetValueWithoutNotify(_audio.volMaster);
-            _slBgm.SetValueWithoutNotify(_audio.volBgm);
-            _slSfx.SetValueWithoutNotify(_audio.volSfx);
-            RefreshSettingsVisuals();
-            _settingsModal.SetActive(true);
+            if (_settingsModal != null) _settingsModal.SetActive(false);
+            if (_titlePanel != null) _titlePanel.SetActive(false);
+            _shinjuku.Enter();
         }
 
-        private void CloseSettings()
+        private void OnEnterKashimoPreview()
         {
-            PlayerPrefs.Save();
-            _settingsModal.SetActive(false);
+            if (_settingsModal != null) _settingsModal.SetActive(false);
+            if (_titlePanel != null) _titlePanel.SetActive(false);
+            _shinjuku.EnterKashimoPreview();
+        }
+
+        private void OnEnterYujiHigurumaPreview()
+        {
+            if (_settingsModal != null) _settingsModal.SetActive(false);
+            if (_titlePanel != null) _titlePanel.SetActive(false);
+            _shinjuku.EnterYujiHigurumaPreview();
+        }
+
+        private void OnEnterYutaYujiPreview()
+        {
+            if (_settingsModal != null) _settingsModal.SetActive(false);
+            if (_titlePanel != null) _titlePanel.SetActive(false);
+            _shinjuku.EnterYutaYujiPreview();
+        }
+
+        private void OnEnterMakiPreview()
+        {
+            if (_settingsModal != null) _settingsModal.SetActive(false);
+            if (_titlePanel != null) _titlePanel.SetActive(false);
+            _shinjuku.EnterMakiPreview();
+        }
+
+        private void OnEnterKusakabePreview()
+        {
+            if (_settingsModal != null) _settingsModal.SetActive(false);
+            if (_titlePanel != null) _titlePanel.SetActive(false);
+            _shinjuku.EnterKusakabePreview();
+        }
+
+        private void OnEnterMiguelLaruePreview()
+        {
+            if (_settingsModal != null) _settingsModal.SetActive(false);
+            if (_titlePanel != null) _titlePanel.SetActive(false);
+            _shinjuku.EnterMiguelLaruePreview();
+        }
+
+        private void OnEnterAwakenedYujiPreview()
+        {
+            if (_settingsModal != null) _settingsModal.SetActive(false);
+            if (_titlePanel != null) _titlePanel.SetActive(false);
+            _shinjuku.EnterAwakenedYujiPreview();
+        }
+
+        private void OnEnterTodoYujiPreview()
+        {
+            if (_settingsModal != null) _settingsModal.SetActive(false);
+            if (_titlePanel != null) _titlePanel.SetActive(false);
+            _shinjuku.EnterTodoYujiPreview();
+        }
+
+        private void OnEnterYujoPreview()
+        {
+            if (_settingsModal != null) _settingsModal.SetActive(false);
+            if (_titlePanel != null) _titlePanel.SetActive(false);
+            _shinjuku.EnterYujoPreview();
+        }
+
+        private void OnEnterAngelPreview()
+        {
+            if (_settingsModal != null) _settingsModal.SetActive(false);
+            if (_titlePanel != null) _titlePanel.SetActive(false);
+            _shinjuku.EnterAngelPreview();
+        }
+
+        private void OnEnterYujiDomainPreview()
+        {
+            if (_settingsModal != null) _settingsModal.SetActive(false);
+            if (_titlePanel != null) _titlePanel.SetActive(false);
+            _shinjuku.EnterYujiDomainPreview();
         }
 
         private void OnExitShinjukuToTitle()
         {
-            _titlePanel.SetActive(true);
-            _settingsModal.SetActive(false);
-            _shinjuku.SetTitleButtonVisible(false);
-            RefreshTitle();
+            if (_titlePanel != null) _titlePanel.SetActive(true);
+            if (_settingsModal != null) _settingsModal.SetActive(false);
+            if (_shinjuku != null) _shinjuku.SetTitleButtonVisible(false);
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
         }
@@ -318,11 +594,9 @@ namespace WarGod.Runtime
 
         private void ApplyQuality(string qid)
         {
-            if (qid != "low" && qid != "med" && qid != "ultra") qid = "high";
             _qualityId = qid;
-            if (PlayerPrefs.GetString("jjk_quality", "high") != qid)
-                PlayerPrefs.SetString("jjk_quality", qid);
-            QualitySettings.lodBias = qid == "ultra" ? 1.45f : qid == "low" ? 0.70f : 1f;
+            PlayerPrefs.SetString("jjk_quality", qid);
+            PlayerPrefs.Save();
             if (qid == "low")
             {
                 QualitySettings.shadows = ShadowQuality.Disable;
@@ -396,11 +670,12 @@ namespace WarGod.Runtime
             CanvasScaler cs = cGo.AddComponent<CanvasScaler>();
             cs.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             cs.referenceResolution = new Vector2(1280f, 720f);
-            cs.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
+            cs.matchWidthOrHeight = 0.5f;
             cGo.AddComponent<GraphicRaycaster>();
 
-            _uiFont = Font.CreateDynamicFontFromOSFont(new[] { "Microsoft YaHei UI", "Microsoft YaHei", "SimHei", "Noto Sans CJK SC", "Arial" }, 24);
+            _uiFont = Font.CreateDynamicFontFromOSFont(new[] { "Microsoft YaHei", "SimHei", "Arial" }, 24);
             if (_uiFont == null) _uiFont = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            if (_uiFont == null) _uiFont = Resources.GetBuiltinResource<Font>("Arial.ttf");
         }
 
         private void BuildTitleScreen()
@@ -432,7 +707,7 @@ namespace WarGod.Runtime
             vigRaw.texture = CreateHorizontalFadeTexture();
             vigRaw.raycastTarget = false;
             RectTransform vigRt = vigRaw.rectTransform;
-            vigRt.anchorMin = new Vector2(0f, 0f); vigRt.anchorMax = new Vector2(0.71f, 1f);
+            vigRt.anchorMin = new Vector2(0f, 0f); vigRt.anchorMax = new Vector2(0.56f, 1f);
             vigRt.offsetMin = Vector2.zero; vigRt.offsetMax = Vector2.zero;
 
             MakePanel(_titlePanel.transform, "LeftEdgeAccent", new Color(0.88f, 0.16f, 0.24f, 0.85f),
@@ -449,63 +724,58 @@ namespace WarGod.Runtime
             _titleWheelRt.anchorMax = new Vector2(0.088f, 0.785f);
             _titleWheelRt.sizeDelta = new Vector2(78f, 78f);
 
-            Color gold = new Color(1f, 0.80f, 0.47f), red = new Color(0.75f, 0.105f, 0.16f, 0.96f);
-            Color normal = new Color(0.06f, 0.085f, 0.14f, 0.94f), dim = new Color(0.50f, 0.58f, 0.68f);
-            Transform root = _titlePanel.transform;
-            MakeLabel(root, "SHINJUKU    /    12.24", 15, gold, TextAnchor.MiddleLeft,
-                new Vector2(0.133f, 0.808f), new Vector2(0.48f, 0.873f));
-            var heading = MakeLabel(root, "新宿决战", 51, Color.white, TextAnchor.MiddleLeft,
-                new Vector2(0.13f, 0.711f), new Vector2(0.54f, 0.82f));
-            AddOutline(heading.gameObject, new Color(0.04f, 0.02f, 0.05f, 0.95f), new Vector2(2f, -2f));
-            _saveText = MakeLabel(root, "", 16, gold, TextAnchor.MiddleLeft,
-                new Vector2(0.062f, 0.625f), new Vector2(0.495f, 0.693f));
-            _continueButton = MakeMenuBtn(root, "", red, gold, new Vector2(0.062f, 0.53f), new Vector2(0.411f, 0.611f),
-                () => RequestRound(_shinjuku.Checkpoint, false), 19);
-            _continueText = _continueButton.GetComponentInChildren<Text>();
-            GameObject newGame = MakeMenuBtn(root, "开始十二连战", normal, gold, new Vector2(0.062f, 0.436f),
-                new Vector2(0.411f, 0.517f), () =>
-                {
-                    if (_shinjuku.Checkpoint > 1) _newRunPrompt.SetActive(true);
-                    else RequestRound(1, false);
-                }, 19);
-            _newRunText = newGame.GetComponentInChildren<Text>();
-            MakeMenuBtn(root, "选择关卡", normal, dim, new Vector2(0.062f, 0.342f), new Vector2(0.411f, 0.423f),
-                () => _chapters.SetActive(true), 18);
-            MakeMenuBtn(root, "游戏设置", normal, dim, new Vector2(0.062f, 0.248f), new Vector2(0.232f, 0.329f), ShowSettings, 17);
-            MakeMenuBtn(root, "退出游戏", normal, dim, new Vector2(0.241f, 0.248f), new Vector2(0.411f, 0.329f), () => Application.Quit(), 17);
-            MakeLabel(root, "空格 跳过开场    /    Shift 闪避    /    Esc 暂停", 14, Color.white,
-                TextAnchor.MiddleLeft, new Vector2(0.062f, 0.157f), new Vector2(0.495f, 0.216f));
-            var legend = MakePanel(root, "Controls", normal, new Vector2(0.529f, 0.042f), new Vector2(0.976f, 0.225f), Vector2.zero, Vector2.zero);
-            MakeLabel(legend.transform, "战斗操作", 17, gold, TextAnchor.MiddleLeft, new Vector2(0.04f, 0.64f), new Vector2(0.94f, 0.94f));
-            MakeLabel(legend.transform, "WASD 移动    左键 解    右键 捌    E 灶开    Q 领域    C 召唤\nF 治疗    Z 世界斩    X 结印    V 切换视角    Tab 锁定",
-                15, Color.white, TextAnchor.MiddleLeft, new Vector2(0.04f, 0.09f), new Vector2(0.98f, 0.62f));
+            MakeLabel(_titlePanel.transform, "12月24日 · 新宿人外魔境 · 独立版", 14, new Color(1f, 0.76f, 0.42f),
+                TextAnchor.MiddleLeft, new Vector2(0.132f, 0.82f), new Vector2(0.48f, 0.875f));
+            Text mainTitle = MakeLabel(_titlePanel.transform, "咒术回战 · 新宿决战", 46, new Color(1f, 0.96f, 0.88f),
+                TextAnchor.MiddleLeft, new Vector2(0.130f, 0.725f), new Vector2(0.58f, 0.835f));
+            AddOutline(mainTitle.gameObject, new Color(0.10f, 0.02f, 0.04f, 0.95f), new Vector2(2.5f, -2.5f));
+            MakeLabel(_titlePanel.transform, "两面宿傩 · 新宿十二连战（五条悟 → 骨条悟 → 天使 · 雅各布天梯 → 神秘农家乐 · 野蔷薇共鸣大结局）", 12, new Color(0.72f, 0.92f, 1f),
+                TextAnchor.MiddleLeft, new Vector2(0.062f, 0.642f), new Vector2(0.68f, 0.696f));
 
-            Color veil = new Color(0.015f, 0.021f, 0.045f, 0.95f);
-            _chapters = MakePanel(root, "Chapters", veil, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
-            Transform ch = _chapters.transform;
-            MakeLabel(ch, "关卡练习", 34, Color.white, TextAnchor.MiddleLeft, new Vector2(0.153f, 0.793f), new Vector2(0.70f, 0.90f));
-            MakeLabel(ch, "可从任意一战开始练习，连战进度和结局记录保持不变。", 17, gold, TextAnchor.MiddleLeft,
-                new Vector2(0.153f, 0.712f), new Vector2(0.90f, 0.79f));
-            for (int i = 0; i < ShinjukuRounds.Count; ++i)
-            {
-                int n = i + 1;
-                float x = 0.154f + i % 3 * 0.236f, y = 0.59f - i / 3 * 0.12f;
-                MakeMenuBtn(ch, n.ToString("00") + "     " + ShinjukuRounds.Name(n), new Color(0.12f, 0.15f, 0.22f), gold,
-                    new Vector2(x, y), new Vector2(x + 0.218f, y + 0.096f), () => RequestRound(n, true), 18);
-            }
-            MakePlainBtn(ch, "返回    Esc", red, new Vector2(0.154f, 0.10f), new Vector2(0.37f, 0.18f), () => _chapters.SetActive(false), 17);
-            _chapters.SetActive(false);
+            // Sleek Hero Button + 3-Column 12-Round Chapter Select Grid (zero overlap with ControlsLegend!)
+            MakeMenuBtn(_titlePanel.transform, "开始十二连战决战  （五条悟 → 最终章 · 神秘农家乐）", new Color(0.72f, 0.14f, 0.20f, 0.95f),
+                new Color(1f, 0.80f, 0.42f, 0.95f), new Vector2(0.062f, 0.562f), new Vector2(0.495f, 0.624f), OnEnterBattle, 15);
+            MakeMenuBtn(_titlePanel.transform, "第 2 战 · 鹿紫云", new Color(0.10f, 0.34f, 0.48f, 0.94f),
+                new Color(0.45f, 0.94f, 1f, 0.95f), new Vector2(0.062f, 0.490f), new Vector2(0.200f, 0.548f), OnEnterKashimoPreview, 12);
+            MakeMenuBtn(_titlePanel.transform, "第 3 战 · 日车", new Color(0.48f, 0.20f, 0.10f, 0.94f),
+                new Color(1f, 0.84f, 0.32f, 0.95f), new Vector2(0.210f, 0.490f), new Vector2(0.348f, 0.548f), OnEnterYujiHigurumaPreview, 12);
+            MakeMenuBtn(_titlePanel.transform, "第 4 战 · 乙骨", new Color(0.46f, 0.16f, 0.38f, 0.94f),
+                new Color(1f, 0.62f, 0.84f, 0.95f), new Vector2(0.358f, 0.490f), new Vector2(0.495f, 0.548f), OnEnterYutaYujiPreview, 12);
+            MakeMenuBtn(_titlePanel.transform, "第 5 战 · 真希", new Color(0.14f, 0.32f, 0.28f, 0.94f),
+                new Color(0.62f, 1f, 0.88f, 0.95f), new Vector2(0.062f, 0.422f), new Vector2(0.200f, 0.480f), OnEnterMakiPreview, 12);
+            MakeMenuBtn(_titlePanel.transform, "第 6 战 · 日下部", new Color(0.18f, 0.28f, 0.44f, 0.94f),
+                new Color(0.60f, 0.92f, 1f, 0.95f), new Vector2(0.210f, 0.422f), new Vector2(0.348f, 0.480f), OnEnterKusakabePreview, 12);
+            MakeMenuBtn(_titlePanel.transform, "第 7 战 · 米格尔", new Color(0.48f, 0.30f, 0.10f, 0.94f),
+                new Color(1f, 0.82f, 0.38f, 0.95f), new Vector2(0.358f, 0.422f), new Vector2(0.495f, 0.480f), OnEnterMiguelLaruePreview, 12);
+            MakeMenuBtn(_titlePanel.transform, "第 8 战 · 胀相", new Color(0.56f, 0.12f, 0.20f, 0.94f),
+                new Color(1f, 0.56f, 0.56f, 0.95f), new Vector2(0.062f, 0.354f), new Vector2(0.200f, 0.412f), OnEnterAwakenedYujiPreview, 12);
+            MakeMenuBtn(_titlePanel.transform, "第 9 战 · 东堂葵", new Color(0.12f, 0.40f, 0.54f, 0.94f),
+                new Color(0.52f, 0.96f, 1f, 0.95f), new Vector2(0.210f, 0.354f), new Vector2(0.348f, 0.412f), OnEnterTodoYujiPreview, 12);
+            MakeMenuBtn(_titlePanel.transform, "第 10 战 · 骨条悟", new Color(0.30f, 0.16f, 0.56f, 0.95f),
+                new Color(0.76f, 0.62f, 1f, 0.95f), new Vector2(0.358f, 0.354f), new Vector2(0.495f, 0.412f), OnEnterYujoPreview, 12);
+            MakeMenuBtn(_titlePanel.transform, "第 11 战 · 天使", new Color(0.62f, 0.44f, 0.12f, 0.95f),
+                new Color(1f, 0.88f, 0.46f, 0.95f), new Vector2(0.062f, 0.286f), new Vector2(0.272f, 0.344f), OnEnterAngelPreview, 12);
+            MakeMenuBtn(_titlePanel.transform, "第 12 战 · 神秘农家乐", new Color(0.18f, 0.44f, 0.66f, 0.95f),
+                new Color(0.78f, 0.94f, 1f, 0.95f), new Vector2(0.285f, 0.286f), new Vector2(0.495f, 0.344f), OnEnterYujiDomainPreview, 12);
+            MakeMenuBtn(_titlePanel.transform, "游戏设置", new Color(0.16f, 0.11f, 0.22f, 0.90f),
+                new Color(0.74f, 0.64f, 0.88f, 0.85f), new Vector2(0.062f, 0.214f), new Vector2(0.272f, 0.272f), () => _settingsModal.SetActive(true), 13);
+            MakeMenuBtn(_titlePanel.transform, "退出游戏", new Color(0.10f, 0.08f, 0.12f, 0.84f),
+                new Color(0.55f, 0.42f, 0.48f, 0.75f), new Vector2(0.285f, 0.214f), new Vector2(0.495f, 0.272f), () => Application.Quit(), 13);
 
-            _newRunPrompt = MakePanel(root, "ConfirmNewCampaign", veil, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
-            Transform prompt = _newRunPrompt.transform;
-            MakeLabel(prompt, "从第一战重新开始？", 32, Color.white, TextAnchor.MiddleCenter, new Vector2(0.15f, 0.59f), new Vector2(0.85f, 0.73f));
-            MakeLabel(prompt, "将覆盖当前关卡存档，已达成的结局会保留。", 17, gold, TextAnchor.MiddleCenter, new Vector2(0.15f, 0.47f), new Vector2(0.85f, 0.58f));
-            MakePlainBtn(prompt, "取消", normal, new Vector2(0.30f, 0.32f), new Vector2(0.49f, 0.414f), () => _newRunPrompt.SetActive(false), 18);
-            MakePlainBtn(prompt, "重新开始", red, new Vector2(0.51f, 0.32f), new Vector2(0.70f, 0.414f), () => RequestRound(1, false), 18);
-            _newRunPrompt.SetActive(false);
-            _loadingView = MakePanel(_canvas.transform, "Loading", veil, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
-            _loadingLabel = MakeLabel(_loadingView.transform, "", 20, gold, TextAnchor.MiddleCenter, new Vector2(0.02f, 0.44f), new Vector2(0.98f, 0.56f));
-            _loadingView.SetActive(false);
+            // Bottom-Right Compact Frosted Controls Card
+            GameObject legend = MakePanel(_titlePanel.transform, "ControlsLegend", new Color(0.04f, 0.04f, 0.09f, 0.82f),
+                new Vector2(0.515f, 0.035f), new Vector2(0.975f, 0.175f), Vector2.zero, Vector2.zero);
+            legend.GetComponent<Image>().raycastTarget = false;
+            MakePanel(legend.transform, "TopRim", new Color(0.42f, 0.88f, 1f, 0.75f), new Vector2(0f, 0.96f), Vector2.one, Vector2.zero, Vector2.zero).GetComponent<Image>().raycastTarget = false;
+            MakeLabel(legend.transform, "操作指南", 14, new Color(1f, 0.86f, 0.44f), TextAnchor.MiddleLeft,
+                new Vector2(0.028f, 0.68f), new Vector2(0.97f, 0.94f));
+            Text legendBody = MakeLabel(legend.transform,
+                "WASD 移动  |  左键 解  |  右键 捌  |  E 灶「开」  |  Q 伏魔御厨子  |  C 十种影法术\n" +
+                "F 反转术式  |  Shift 闪避  |  Z 世界斩  |  X 弥虚葛笼  |  V 视角  |  Tab 锁定  |  Esc 暂停",
+                12, new Color(0.86f, 0.92f, 0.98f), TextAnchor.MiddleLeft,
+                new Vector2(0.028f, 0.10f), new Vector2(0.972f, 0.70f));
+            legendBody.horizontalOverflow = HorizontalWrapMode.Wrap;
+            legendBody.lineSpacing = 1.25f;
         }
 
         private static Texture2D CreateHorizontalFadeTexture()
@@ -516,7 +786,7 @@ namespace WarGod.Runtime
             for (int x = 0; x < w; x++)
             {
                 float u = x / (float)(w - 1);
-                float a = (1f - Mathf.SmoothStep(0f, 1f, u)) * 0.90f;
+                float a = Mathf.Pow(1f - u, 1.85f) * 0.62f;
                 Color c = new Color(0.025f, 0.025f, 0.07f, a);
                 for (int y = 0; y < h; y++) tex.SetPixel(x, y, c);
             }
@@ -573,7 +843,7 @@ namespace WarGod.Runtime
                 new Vector2(0.76f, 0.21f), new Vector2(0.94f, 0.28f));
 
             GameObject ix = MakePlainBtn(card.transform, "水平反转: 关", new Color(0.22f, 0.18f, 0.30f),
-                new Vector2(0.06f, 0.13f), new Vector2(0.263f, 0.20f), () =>
+                new Vector2(0.06f, 0.13f), new Vector2(0.48f, 0.20f), () =>
                 {
                     _keybinds.invertMouseX = !_keybinds.invertMouseX;
                     _keybinds.Save();
@@ -582,7 +852,7 @@ namespace WarGod.Runtime
             _invXLbl = ix.GetComponentInChildren<Text>();
 
             GameObject iy = MakePlainBtn(card.transform, "垂直反转: 关", new Color(0.22f, 0.18f, 0.30f),
-                new Vector2(0.284f, 0.13f), new Vector2(0.487f, 0.20f), () =>
+                new Vector2(0.52f, 0.13f), new Vector2(0.94f, 0.20f), () =>
                 {
                     _keybinds.invertMouseY = !_keybinds.invertMouseY;
                     _keybinds.Save();
@@ -590,20 +860,10 @@ namespace WarGod.Runtime
                 }, 13);
             _invYLbl = iy.GetComponentInChildren<Text>();
 
-            _assistLabel = MakePlainBtn(card.transform, "", new Color(0.26f, 0.16f, 0.21f),
-                new Vector2(0.508f, 0.13f), new Vector2(0.711f, 0.20f), () => ToggleOption("sj_assist"), 13).GetComponentInChildren<Text>();
-            _calmLabel = MakePlainBtn(card.transform, "", new Color(0.22f, 0.18f, 0.30f),
-                new Vector2(0.732f, 0.13f), new Vector2(0.94f, 0.20f), () => ToggleOption("sj_calm"), 13).GetComponentInChildren<Text>();
             MakePlainBtn(card.transform, "完 成", new Color(0.76f, 0.20f, 0.24f),
-                new Vector2(0.32f, 0.03f), new Vector2(0.68f, 0.105f), CloseSettings, 16);
+                new Vector2(0.32f, 0.03f), new Vector2(0.68f, 0.105f), () => _settingsModal.SetActive(false), 16);
 
             _settingsModal.SetActive(false);
-            RefreshSettingsVisuals();
-        }
-
-        private void ToggleOption(string id)
-        {
-            PlayerPrefs.SetInt(id, PlayerPrefs.GetInt(id, 0) == 1 ? 0 : 1);
             RefreshSettingsVisuals();
         }
 
@@ -616,8 +876,6 @@ namespace WarGod.Runtime
             for (int i = 0; i < 3; i++)
                 if (_dBtns[i] != null)
                     _dBtns[i].color = (_displayMode == i) ? new Color(0.16f, 0.48f, 0.68f) : new Color(0.18f, 0.16f, 0.24f);
-            if (_assistLabel != null) _assistLabel.text = PlayerPrefs.GetInt("sj_assist", 0) == 1 ? "难度   辅助" : "难度   标准";
-            if (_calmLabel != null) _calmLabel.text = PlayerPrefs.GetInt("sj_calm", 0) == 1 ? "减震弱闪   开" : "减震弱闪   关";
             if (_sensLbl != null && _keybinds != null) _sensLbl.text = $"{_keybinds.mouseSensitivity:F2}x";
             if (_invXLbl != null && _keybinds != null) _invXLbl.text = _keybinds.invertMouseX ? "水平反转: 开" : "水平反转: 关";
             if (_invYLbl != null && _keybinds != null) _invYLbl.text = _keybinds.invertMouseY ? "垂直反转: 开" : "垂直反转: 关";
@@ -691,7 +949,7 @@ namespace WarGod.Runtime
             rt.anchorMax = new Vector2(0.74f, yCenter + 0.024f);
             rt.offsetMin = Vector2.zero; rt.offsetMax = Vector2.zero;
 
-            MakePanel(go.transform, "Bg", new Color(0.18f, 0.14f, 0.24f), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero).GetComponent<Image>().raycastTarget = true;
+            MakePanel(go.transform, "Bg", new Color(0.18f, 0.14f, 0.24f), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero).GetComponent<Image>().raycastTarget = false;
             GameObject fillArea = new GameObject("FillArea"); fillArea.transform.SetParent(go.transform, false);
             RectTransform faRt = fillArea.AddComponent<RectTransform>(); faRt.anchorMin = Vector2.zero; faRt.anchorMax = Vector2.one; faRt.offsetMin = Vector2.zero; faRt.offsetMax = Vector2.zero;
             GameObject fill = MakePanel(fillArea.transform, "Fill", new Color(0.92f, 0.30f, 0.34f), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);

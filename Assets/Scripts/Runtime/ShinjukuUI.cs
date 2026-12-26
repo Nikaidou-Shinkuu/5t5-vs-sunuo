@@ -88,7 +88,6 @@ namespace WarGod.Runtime
         private readonly FloatItem[] _floatPool = new FloatItem[18];
         private int _floatCursor;
 
-        public bool ReduceFlashes { get; set; }
         public Action onEnterShinjuku;
         public Action onWorldSlash;
         public Action onTogglePause;
@@ -96,10 +95,17 @@ namespace WarGod.Runtime
         public Action onToggleLock;
         public Action onRestart;
         public Action onExitTitle;
-        public Action<int> onChapter;
-        private Text _pauseTitle, _pauseHint, _skipHint;
-        private int _round = 1;
-        private bool _practice;
+        public Action onPreviewKashimo;
+        public Action onPreviewYujiHiguruma;
+        public Action onPreviewYutaYuji;
+        public Action onPreviewMaki;
+        public Action onPreviewKusakabe;
+        public Action onPreviewMiguelLarue;
+        public Action onPreviewAwakenedYuji;
+        public Action onPreviewTodoYuji;
+        public Action onPreviewYujo;
+        public Action onPreviewAngel;
+        public Action onPreviewYujiDomain;
         public Action<int> onTrialChoice;
         public Action<float, float, float> onVolumesChanged;
 
@@ -443,43 +449,35 @@ namespace WarGod.Runtime
             _worldSlashBtnGo.SetActive(false);
 
             // Pause Modal
-            _skipHint = MakeLabel(_root.transform, "空格  跳过开场    /    Shift  闪避", 16, new Color(1f, 0.90f, 0.72f),
-                TextAnchor.MiddleRight, new Vector2(0.50f, 0.04f), new Vector2(0.94f, 0.11f));
-            _pauseModal = MakePanel(_root.transform, "ShinjukuPause", new Color(0.012f, 0.018f, 0.045f, 0.82f), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
-            Color surface = new Color(0.062f, 0.078f, 0.12f, 0.99f), ink = new Color(1f, 0.92f, 0.78f);
-            Color action = new Color(0.77f, 0.165f, 0.19f), normal = new Color(0.14f, 0.17f, 0.23f);
-            var pc = MakePanel(_pauseModal.transform, "Session", surface, new Vector2(0.10f, 0.13f), new Vector2(0.485f, 0.87f), Vector2.zero, Vector2.zero);
-            _pauseTitle = MakeLabel(pc.transform, "", 24, ink, TextAnchor.MiddleLeft, new Vector2(0.065f, 0.82f), new Vector2(0.945f, 0.95f));
-            _pauseHint = MakeLabel(pc.transform, "", 16, Color.white, TextAnchor.MiddleLeft, new Vector2(0.065f, 0.665f), new Vector2(0.94f, 0.82f));
-            _slMaster = MakeSlider(pc.transform, "总音量", 0.56f, audio.volMaster);
-            _slBgm = MakeSlider(pc.transform, "音乐", 0.465f, audio.volBgm);
-            _slSfx = MakeSlider(pc.transform, "音效", 0.37f, audio.volSfx);
-            MakeBtn(pc.transform, "继续战斗     Esc", action, new Vector2(0.065f, 0.210f), new Vector2(0.935f, 0.313f), Vector2.zero, Vector2.zero, () => onTogglePause?.Invoke(), 18);
-            MakeBtn(pc.transform, "重试本战", normal, new Vector2(0.065f, 0.076f), new Vector2(0.49f, 0.179f), Vector2.zero, Vector2.zero, () => onRestart?.Invoke(), 16);
-            MakeBtn(pc.transform, "返回标题", normal, new Vector2(0.51f, 0.076f), new Vector2(0.935f, 0.179f), Vector2.zero, Vector2.zero, () => onExitTitle?.Invoke(), 16);
-            var cc = MakePanel(_pauseModal.transform, "Chapters", surface, new Vector2(0.50f, 0.13f), new Vector2(0.90f, 0.87f), Vector2.zero, Vector2.zero);
-            MakeLabel(cc.transform, "关卡练习", 24, ink, TextAnchor.MiddleLeft, new Vector2(0.06f, 0.82f), new Vector2(0.94f, 0.95f));
-            MakeLabel(cc.transform, "切换后从所选战斗开始，保留连战进度。", 15, Color.white, TextAnchor.MiddleLeft, new Vector2(0.06f, 0.745f), new Vector2(0.94f, 0.83f));
-            for (int i = 0; i < ShinjukuRounds.Count; ++i)
-            {
-                int n = i + 1;
-                float x = 0.06f + i % 2 * 0.45f, y = 0.626f - i / 2 * 0.11f;
-                MakeBtn(cc.transform, n.ToString("00") + "   " + ShinjukuRounds.Name(n), normal,
-                    new Vector2(x, y), new Vector2(x + 0.43f, y + 0.09f), Vector2.zero, Vector2.zero, () => onChapter?.Invoke(n), 15);
-            }
+            _pauseModal = MakePanel(_root.transform, "ShinjukuPause", new Color(0.02f, 0.01f, 0.04f, 0.82f), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            GameObject pc = MakePanel(_pauseModal.transform, "Card", new Color(0.10f, 0.06f, 0.12f, 0.96f), new Vector2(0.24f, 0.20f), new Vector2(0.76f, 0.80f), Vector2.zero, Vector2.zero);
+            MakeLabel(pc.transform, "新宿决战 · 暂 停", 28, new Color(1f, 0.84f, 0.38f), TextAnchor.MiddleCenter, new Vector2(0f, 0.80f), new Vector2(1f, 0.96f));
+            _slMaster = MakeSlider(pc.transform, "主音量", 0.66f, audio.volMaster);
+            _slBgm = MakeSlider(pc.transform, "BGM", 0.54f, audio.volBgm);
+            _slSfx = MakeSlider(pc.transform, "音效", 0.42f, audio.volSfx);
+            MakeBtn(pc.transform, "鹿紫云一", new Color(0.16f, 0.44f, 0.62f), new Vector2(0.05f, 0.340f), new Vector2(0.265f, 0.402f), Vector2.zero, Vector2.zero, () => onPreviewKashimo?.Invoke(), 11);
+            MakeBtn(pc.transform, "虎杖 & 日车", new Color(0.56f, 0.18f, 0.24f), new Vector2(0.278f, 0.340f), new Vector2(0.493f, 0.402f), Vector2.zero, Vector2.zero, () => onPreviewYujiHiguruma?.Invoke(), 11);
+            MakeBtn(pc.transform, "虎杖 & 乙骨", new Color(0.58f, 0.22f, 0.46f), new Vector2(0.507f, 0.340f), new Vector2(0.722f, 0.402f), Vector2.zero, Vector2.zero, () => onPreviewYutaYuji?.Invoke(), 11);
+            MakeBtn(pc.transform, "禅院真希", new Color(0.16f, 0.40f, 0.34f), new Vector2(0.735f, 0.340f), new Vector2(0.95f, 0.402f), Vector2.zero, Vector2.zero, () => onPreviewMaki?.Invoke(), 11);
+            MakeBtn(pc.transform, "日下部笃也", new Color(0.20f, 0.34f, 0.52f), new Vector2(0.05f, 0.268f), new Vector2(0.265f, 0.330f), Vector2.zero, Vector2.zero, () => onPreviewKusakabe?.Invoke(), 11);
+            MakeBtn(pc.transform, "米格尔 & 拉鲁", new Color(0.54f, 0.34f, 0.12f), new Vector2(0.278f, 0.268f), new Vector2(0.493f, 0.330f), Vector2.zero, Vector2.zero, () => onPreviewMiguelLarue?.Invoke(), 11);
+            MakeBtn(pc.transform, "觉醒虎杖 & 胀相", new Color(0.62f, 0.12f, 0.20f), new Vector2(0.507f, 0.268f), new Vector2(0.722f, 0.330f), Vector2.zero, Vector2.zero, () => onPreviewAwakenedYuji?.Invoke(), 11);
+            MakeBtn(pc.transform, "东堂葵 & 虎杖", new Color(0.14f, 0.44f, 0.58f), new Vector2(0.735f, 0.268f), new Vector2(0.95f, 0.330f), Vector2.zero, Vector2.zero, () => onPreviewTodoYuji?.Invoke(), 11);
+            MakeBtn(pc.transform, "骨条悟 (第10战)", new Color(0.34f, 0.20f, 0.60f), new Vector2(0.05f, 0.196f), new Vector2(0.335f, 0.258f), Vector2.zero, Vector2.zero, () => onPreviewYujo?.Invoke(), 11);
+            MakeBtn(pc.transform, "天使 (第11战)", new Color(0.66f, 0.48f, 0.14f), new Vector2(0.355f, 0.196f), new Vector2(0.645f, 0.258f), Vector2.zero, Vector2.zero, () => onPreviewAngel?.Invoke(), 11);
+            MakeBtn(pc.transform, "神秘农家乐 (终章)", new Color(0.20f, 0.46f, 0.66f), new Vector2(0.665f, 0.196f), new Vector2(0.95f, 0.258f), Vector2.zero, Vector2.zero, () => onPreviewYujiDomain?.Invoke(), 11);
+            MakeBtn(pc.transform, "继续战斗 [Esc]", new Color(0.84f, 0.36f, 0.12f), new Vector2(0.06f, 0.05f), new Vector2(0.36f, 0.17f), Vector2.zero, Vector2.zero, () => onTogglePause?.Invoke(), 15);
+            MakeBtn(pc.transform, "重新决战", new Color(0.34f, 0.22f, 0.52f), new Vector2(0.38f, 0.05f), new Vector2(0.64f, 0.17f), Vector2.zero, Vector2.zero, () => onRestart?.Invoke(), 15);
+            MakeBtn(pc.transform, "返回标题", new Color(0.56f, 0.16f, 0.22f), new Vector2(0.66f, 0.05f), new Vector2(0.94f, 0.17f), Vector2.zero, Vector2.zero, () => onExitTitle?.Invoke(), 15);
             _pauseModal.SetActive(false);
 
             // Victory / Defeat Modal
             _endModal = MakePanel(_root.transform, "ShinjukuEnd", new Color(0.02f, 0.01f, 0.04f, 0.84f), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             GameObject ec = MakePanel(_endModal.transform, "Card", new Color(0.10f, 0.05f, 0.10f, 0.96f), new Vector2(0.24f, 0.24f), new Vector2(0.76f, 0.76f), Vector2.zero, Vector2.zero);
-            _endTitleLbl = MakeLabel(ec.transform, "", 30, new Color(1f, 0.86f, 0.38f), TextAnchor.MiddleCenter, new Vector2(0.04f, 0.58f), new Vector2(0.96f, 0.88f));
+            _endTitleLbl = MakeLabel(ec.transform, "", 38, new Color(1f, 0.86f, 0.38f), TextAnchor.MiddleCenter, new Vector2(0.04f, 0.58f), new Vector2(0.96f, 0.88f));
             _endSubLbl = MakeLabel(ec.transform, "", 18, Color.white, TextAnchor.MiddleCenter, new Vector2(0.06f, 0.34f), new Vector2(0.94f, 0.58f));
-            MakeBtn(ec.transform, "重试本战  [Enter]", new Color(0.84f, 0.32f, 0.14f), new Vector2(0.14f, 0.10f), new Vector2(0.46f, 0.26f), Vector2.zero, Vector2.zero, () => onRestart?.Invoke(), 16);
-            MakeBtn(ec.transform, "返回标题  [Esc]", new Color(0.32f, 0.26f, 0.38f), new Vector2(0.54f, 0.10f), new Vector2(0.86f, 0.26f), Vector2.zero, Vector2.zero, () => onExitTitle?.Invoke(), 16);
-            _endSubLbl.horizontalOverflow = HorizontalWrapMode.Wrap;
-            _endSubLbl.resizeTextForBestFit = true;
-            _endSubLbl.resizeTextMinSize = 13;
-            _endSubLbl.resizeTextMaxSize = 18;
+            MakeBtn(ec.transform, "再战新宿", new Color(0.84f, 0.32f, 0.14f), new Vector2(0.14f, 0.10f), new Vector2(0.46f, 0.26f), Vector2.zero, Vector2.zero, () => onRestart?.Invoke(), 16);
+            MakeBtn(ec.transform, "返回标题", new Color(0.32f, 0.26f, 0.38f), new Vector2(0.54f, 0.10f), new Vector2(0.86f, 0.26f), Vector2.zero, Vector2.zero, () => onExitTitle?.Invoke(), 16);
             _endModal.SetActive(false);
 
             // Pooled floating damage / status combat texts (18 slots)
@@ -514,32 +512,6 @@ namespace WarGod.Runtime
             if (_titleBtnGo != null) _titleBtnGo.SetActive(visible);
             if (visible && _titleWheelRt != null)
                 _titleWheelRt.Rotate(0f, 0f, -24f * Time.unscaledDeltaTime);
-        }
-
-        public void SyncVolume(AudioManager audio)
-        {
-            _slMaster.SetValueWithoutNotify(audio.volMaster);
-            _slBgm.SetValueWithoutNotify(audio.volBgm);
-            _slSfx.SetValueWithoutNotify(audio.volSfx);
-        }
-
-        public void BeginRound(int round, bool practice, AudioManager audio)
-        {
-            SetRound(round, practice);
-            SyncVolume(audio);
-            _toastTimer = 0f;
-            _toastBox.SetActive(false);
-            _endModal.SetActive(false);
-            _pauseModal.SetActive(false);
-            _trialModal.SetActive(false);
-        }
-
-        public void SetRound(int round, bool practice)
-        {
-            _round = round;
-            _practice = practice;
-            _pauseTitle.text = (practice ? "练习" : "连战") + "   /   " + round.ToString("00") + "   " + ShinjukuRounds.Name(round);
-            _pauseHint.text = ShinjukuRounds.Tip(round);
         }
 
         public void SetActive(bool active)
@@ -628,17 +600,16 @@ namespace WarGod.Runtime
         {
             if (e == null || _root == null) return;
 
-            _skipHint.gameObject.SetActive(e.phase == ShinjukuPhase.IntroBlack || e.phase == ShinjukuPhase.IntroOrbit);
-            if (!paused && _toastTimer > 0f)
+            if (_toastTimer > 0f)
             {
                 _toastTimer -= Time.unscaledDeltaTime;
                 if (_toastTimer <= 0f && _toastBox != null) _toastBox.SetActive(false);
             }
 
             // Full-screen flashes
-            _flashPurpleImg.color = new Color(0.68f, 0.16f, 1.0f, (ReduceFlashes ? 0f : Mathf.Clamp01(e.flashPurple)) * 0.68f);
-            _flashRedImg.color = new Color(0.95f, 0.08f, 0.14f, (ReduceFlashes ? 0f : Mathf.Clamp01(e.flashRed)) * 0.45f);
-            _flashWhiteImg.color = new Color(1f, 0.98f, 1f, (ReduceFlashes ? 0f : Mathf.Clamp01(e.flashWhite)) * 0.72f);
+            _flashPurpleImg.color = new Color(0.68f, 0.16f, 1.0f, Mathf.Clamp01(e.flashPurple) * 0.68f);
+            _flashRedImg.color = new Color(0.95f, 0.08f, 0.14f, Mathf.Clamp01(e.flashRed) * 0.45f);
+            _flashWhiteImg.color = new Color(1f, 0.98f, 1f, Mathf.Clamp01(e.flashWhite) * 0.72f);
 
             // World-slash spatial cut line (Gojo climax + Yuta finisher + Kusakabe X-slash)
             bool showGojoSlash = e.phase == ShinjukuPhase.WorldSlash && e.worldSlashT >= 0.72f && e.worldSlashT <= 1.35f;
@@ -1404,13 +1375,124 @@ namespace WarGod.Runtime
             _endModal.SetActive(isEnd);
             if (isEnd)
             {
-                bool win = e.phase == ShinjukuPhase.Victory;
-                _endTitleLbl.text = win
-                    ? (e.finaleEndingKind == 1 ? "原著真结局 · 诅咒之王的落幕" : "IF 隐藏结局 · 天上天下唯我独尊")
-                    : "第 " + _round + " 战   /   挑战失败";
-                _endTitleLbl.color = win ? new Color(1f, 0.86f, 0.34f) : new Color(1f, 0.38f, 0.40f);
-                _endSubLbl.text = win ? (_practice ? "练习结束 · 连战记录未变" : "十二连战完成 · 结局已记录，可重试终章")
-                    : ShinjukuRounds.Tip(_round);
+                if (e.phase == ShinjukuPhase.Victory)
+                {
+                    if (e.finaleEndingKind == 1)
+                    {
+                        _endTitleLbl.text = "原著真结局 · 诅咒之王的落幕";
+                        _endSubLbl.text = "钉崎野蔷薇「共鸣」贯穿灵魂，虎杖悠仁在「神秘农家乐」以终极黑闪剥离伏黑惠。\n两面宿傩化作黑泥嘶吼消散——《新宿决战》十二连战全章完结！";
+                    }
+                    else if (e.finaleEndingKind == 2)
+                    {
+                        _endTitleLbl.text = "IF 隐藏结局 · 天上天下唯我独尊";
+                        _endSubLbl.text = "宿傩强撑野蔷薇「共鸣」重创，极限闪避终极黑闪并碾碎「神秘农家乐」领域！\n十二连战全员败北——诅咒之王君临新宿！";
+                    }
+                    else if (e.r10Active)
+                    {
+                        _endTitleLbl.text = "十连战制霸 · 宿傩胜";
+                        _endSubLbl.text = "五条悟至乙骨忧太（骨条悟）十连战全员击破！新宿决战阶段制霸达成！";
+                    }
+                    else if (e.r9Active)
+                    {
+                        _endTitleLbl.text = "九连战制霸 · 宿傩胜";
+                        _endSubLbl.text = "五条悟至东堂葵全员败北！第 10 战：乙骨忧太（骨条悟）即将降临！";
+                    }
+                    else if (e.r8Active)
+                    {
+                        _endTitleLbl.text = "八连战制霸 · 宿傩胜";
+                        _endSubLbl.text = "99 秒伏魔御厨子与究极「灶·开」焚城！第 9 战：东堂葵「不义游戏·改」即将上线！";
+                    }
+                    else if (e.r6Active)
+                    {
+                        _endTitleLbl.text = "六连战制霸 · 宿傩胜";
+                        _endSubLbl.text = "五条悟、鹿紫云一、日车宽见、乙骨忧太、虎杖悠仁、禅院真希与日下部笃也尽数败北！";
+                    }
+                    else if (e.r4Active)
+                    {
+                        _endTitleLbl.text = "四连战制霸 · 宿傩胜";
+                        _endSubLbl.text = "五条悟、鹿紫云一、日车宽见、乙骨忧太与虎杖悠仁尽数败北！";
+                    }
+                    else if (e.r3Active)
+                    {
+                        _endTitleLbl.text = "三连战制霸 · 宿傩胜";
+                        _endSubLbl.text = "五条悟、鹿紫云一、虎杖悠仁与日车宽见尽数败北！";
+                    }
+                    else if (e.kashimoActive && e.kashimoHp <= 0f)
+                    {
+                        _endTitleLbl.text = "连战制霸 · 宿傩胜";
+                        _endSubLbl.text = "击败五条悟与雷神鹿紫云一，新宿决战连战全胜！";
+                    }
+                    else
+                    {
+                        _endTitleLbl.text = "没能让宿傩大人尽兴";
+                        _endSubLbl.text = "五条悟败北 · 空间斩「龙鳞、反发、成双之流星」终结了新宿决战";
+                    }
+                    _endTitleLbl.color = new Color(1f, 0.86f, 0.34f);
+                }
+                else
+                {
+                    if (e.r12Active)
+                    {
+                        _endTitleLbl.text = "败 北 · 陨落于「神秘农家乐」";
+                        _endSubLbl.text = "灵魂境界的斩击与伏黑惠影潭联手终结了两面宿傩……点击再战新宿重试！";
+                    }
+                    else if (e.r11Active)
+                    {
+                        _endTitleLbl.text = "败 北 · 败于雅各布天梯下";
+                        _endSubLbl.text = "来栖华（天使）的雅各布天梯与虎杖东堂连携终结了两面宿傩……点击再战新宿重试！";
+                    }
+                    else if (e.r10Active)
+                    {
+                        _endTitleLbl.text = "败 北 · 败于乙骨忧太（骨条悟）";
+                        _endSubLbl.text = "缩壳无量空处与未完全掌控的虚式·「茈」终结了两面宿傩……点击再战新宿重试！";
+                    }
+                    else if (e.r9Active)
+                    {
+                        _endTitleLbl.text = "败 北 · 败于不义游戏兄弟连携";
+                        _endSubLbl.text = "东堂葵颤音琴换位与觉醒虎杖的黑闪终结了两面宿傩……点击再战新宿重试！";
+                    }
+                    else if (e.r8Active)
+                    {
+                        _endTitleLbl.text = "败 北 · 败于兄弟连携之下";
+                        _endSubLbl.text = "觉醒虎杖的七连黑闪与胀相赤血操术终结了两面宿傩……点击再战新宿重试！";
+                    }
+                    else if (e.r7Active)
+                    {
+                        _endTitleLbl.text = "败 北 · 败于祈祷歌与心抓";
+                        _endSubLbl.text = "米格尔与拉鲁的硬核控场联手终结了两面宿傩……点击再战新宿重试！";
+                    }
+                    else if (e.r6Active)
+                    {
+                        _endTitleLbl.text = "败 北 · 败于最强一级之手";
+                        _endSubLbl.text = "日下部笃也的新阴流居合终结了两面宿傩……点击再战新宿重试！";
+                    }
+                    else if (e.r5Active)
+                    {
+                        _endTitleLbl.text = "败 北 · 陨落于释魂刀下";
+                        _endSubLbl.text = "零咒力天与咒缚・禅院真希斩落了宿傩……点击再战新宿重试！";
+                    }
+                    else if (e.r4Active)
+                    {
+                        _endTitleLbl.text = "败 北 · 败于真赝相爱围剿";
+                        _endSubLbl.text = "雅各布天梯与乙骨、虎杖、里香的连携攻势终结了两面宿傩……点击再战新宿重试！";
+                    }
+                    else if (e.r3Active)
+                    {
+                        _endTitleLbl.text = "败 北 · 败于高专双雄之手";
+                        _endSubLbl.text = "虎杖悠仁与日车宽见的联手攻势终结了两面宿傩……点击再战新宿重试！";
+                    }
+                    else if (e.kashimoActive)
+                    {
+                        _endTitleLbl.text = "败 北 · 陨落于雷神之手";
+                        _endSubLbl.text = "幻兽琥珀的雷电吞没了原身宿傩……点击再战新宿重试！";
+                    }
+                    else
+                    {
+                        _endTitleLbl.text = "败 北 · 宿傩陨落";
+                        _endSubLbl.text = "无量空处与虚式·「茈」吞没了一切。点击再战新宿重试！";
+                    }
+                    _endTitleLbl.color = new Color(0.95f, 0.26f, 0.34f);
+                }
             }
         }
 
@@ -1528,7 +1610,7 @@ namespace WarGod.Runtime
             MakePanel(slGo.transform, "BG", new Color(0.24f, 0.16f, 0.24f), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             GameObject fill = MakePanel(slGo.transform, "Fill", new Color(1f, 0.76f, 0.26f), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             Slider sl = slGo.AddComponent<Slider>();
-            sl.minValue = 0f; sl.maxValue = 1f; sl.value = val; sl.fillRect = fill.GetComponent<RectTransform>();
+            sl.minValue = 0f; sl.maxValue = 1.5f; sl.value = val; sl.fillRect = fill.GetComponent<RectTransform>();
             sl.onValueChanged.AddListener(delegate
             {
                 if (_slMaster != null && _slBgm != null && _slSfx != null)
