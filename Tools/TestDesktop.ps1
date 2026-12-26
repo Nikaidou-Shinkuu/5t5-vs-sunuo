@@ -14,7 +14,7 @@ if (!(Test-Path -LiteralPath (Join-Path (Split-Path $exe -Parent) 'raylib.dll'))
     throw 'Keep raylib.dll next to Nightfall.exe.'
 }
 if (!$Directory) { $Directory = Join-Path $root 'Logs' }
-$Directory = [IO.Path]::GetFullPath($Directory)
+$Directory = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Directory)
 $dir = Join-Path $Directory ('desktop-' + $Check + '-' + [DateTime]::Now.ToString('yyyyMMdd-HHmmss-fff'))
 New-Item -Path $dir -ItemType Directory -Force | Out-Null
 $argsList = @('--qa',('"' + $dir + '"'),$Check)

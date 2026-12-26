@@ -3,7 +3,7 @@ param([string]$Out, [string]$Raylib, [switch]$SkipTests, [switch]$Validation)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 if (!$Out) { $Out = Join-Path $root 'Builds\Desktop' }
-$Out = [IO.Path]::GetFullPath($Out)
+$Out = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Out)
 if (!$SkipTests) { & "$PSScriptRoot\Test.ps1" }
 $compiler = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 if (!(Test-Path -LiteralPath $compiler)) { throw 'The Windows .NET Framework 4.x compiler is required.' }
@@ -26,7 +26,10 @@ if (!$Raylib) {
 }
 if ((Get-FileHash -LiteralPath $Raylib).Hash -ne 'C8D29FBDA31417B900BB0220CFB6C288544264A93764F5EA7CF5727FEEC76994') { throw 'Expected raylib 5.5 MSVC16 x64.' }
 New-Item -ItemType Directory -Path $Out -Force | Out-Null
-Copy-Item -LiteralPath $Raylib -Destination (Join-Path $Out 'raylib.dll') -Force
+$dllTarget = Join-Path $Out 'raylib.dll'
+if ((Resolve-Path -LiteralPath $Raylib).Path -ne $dllTarget) {
+    Copy-Item -LiteralPath $Raylib -Destination $dllTarget -Force
+}
 Copy-Item -LiteralPath (Join-Path $root 'Desktop\LICENSE-raylib.txt') -Destination $Out -Force
 Copy-Item -LiteralPath (Join-Path $root 'Desktop\Quickstart.txt') -Destination $Out -Force
 Copy-Item -Path (Join-Path $root 'Desktop\Fonts\OFL-*.txt') -Destination $Out -Force

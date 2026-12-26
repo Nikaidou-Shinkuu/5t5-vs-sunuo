@@ -23,7 +23,7 @@ if (!$Unity -or !(Test-Path -LiteralPath $Unity -PathType Leaf)) {
     throw "Unity $version editor not found. Set UNITY_EDITOR or provide -Unity with the path to an activated Unity.exe."
 }
 if (!$Out) { $Out = Join-Path $root 'Builds\Windows' }
-$Out = [IO.Path]::GetFullPath($Out).TrimEnd('\')
+$Out = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Out).TrimEnd('\')
 $logDir = Join-Path $root 'Logs'
 New-Item -ItemType Directory -Path $logDir -Force | Out-Null
 if (!$SkipTests) { & "$PSScriptRoot\Test.ps1" }
