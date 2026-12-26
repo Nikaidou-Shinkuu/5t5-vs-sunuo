@@ -1,7 +1,7 @@
 """
 Standalone Blender 5.x generator for Rounds 5 & 6 FBX assets (Maki Zenin & Atsuya Kusakabe).
-Exports directly into E:\1AAA\shinjuku-showdown-unity\Assets\Resources\Models\.
-Run via: E:\Blender\blender.exe --background --python Tools/generate_r56_assets.py
+Exports directly into the project Assets/Resources/Models folder.
+Run: blender --background --python Tools/generate_r56_assets.py
 """
 import math
 import os
@@ -9,7 +9,7 @@ import bpy
 import bmesh
 from mathutils import Vector, Matrix, Euler
 
-OUT_DIR = r"E:\1AAA\shinjuku-showdown-unity\Assets\Resources\Models"
+OUT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "Assets", "Resources", "Models"))
 os.makedirs(OUT_DIR, exist_ok=True)
 
 

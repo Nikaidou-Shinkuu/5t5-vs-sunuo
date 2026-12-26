@@ -51,9 +51,9 @@ namespace WarGod.Runtime
 
         public void Init()
         {
-            volMaster = PlayerPrefs.GetFloat("wgb_vol_master", 1f);
-            volBgm = PlayerPrefs.GetFloat("wgb_vol_bgm", 1f);
-            volSfx = PlayerPrefs.GetFloat("wgb_vol_sfx", 1f);
+            volMaster = Mathf.Clamp01(PlayerPrefs.GetFloat("wgb_vol_master", 1f));
+            volBgm = Mathf.Clamp01(PlayerPrefs.GetFloat("wgb_vol_bgm", 1f));
+            volSfx = Mathf.Clamp01(PlayerPrefs.GetFloat("wgb_vol_sfx", 1f));
 
             GameObject bgmGo = new GameObject("BgmChannel");
             bgmGo.transform.SetParent(transform, false);
@@ -89,16 +89,18 @@ namespace WarGod.Runtime
             }
 
             _lecturerClip = Resources.Load<AudioClip>("Audio/lecturer_bgm");
-            _bossClip = Resources.Load<AudioClip>("Audio/boss_bgm");
+            _bossClip = Resources.Load<AudioClip>("Audio/night_arena");
+            if (_bossClip == null) _bossClip = Resources.Load<AudioClip>("Audio/boss_bgm");
             _deathClip = Resources.Load<AudioClip>("Audio/death_bgm");
-            _exploreClip = MakeGothicExploreClip();
+            _exploreClip = Resources.Load<AudioClip>("Audio/night_menu");
+            if (_exploreClip == null) _exploreClip = MakeGothicExploreClip();
             BuildProceduralSfx();
             ApplyMix();
         }
 
         private void Update()
         {
-            if (isDeathPlaying && !_deathSource.isPlaying && _deathSource.time > 0.1f)
+            if (isDeathPlaying && !_deathSource.isPlaying && !AudioListener.pause)
             {
                 isDeathPlaying = false;
                 ApplySongRouting(_activeSong, false);
@@ -108,9 +110,9 @@ namespace WarGod.Runtime
 
         public void SetVolumes(float master, float bgm, float sfx)
         {
-            volMaster = Mathf.Clamp(master, 0f, 1.5f);
-            volBgm = Mathf.Clamp(bgm, 0f, 1.5f);
-            volSfx = Mathf.Clamp(sfx, 0f, 1.5f);
+            volMaster = Mathf.Clamp01(master);
+            volBgm = Mathf.Clamp01(bgm);
+            volSfx = Mathf.Clamp01(sfx);
             PlayerPrefs.SetFloat("wgb_vol_master", volMaster);
             PlayerPrefs.SetFloat("wgb_vol_bgm", volBgm);
             PlayerPrefs.SetFloat("wgb_vol_sfx", volSfx);
@@ -142,6 +144,11 @@ namespace WarGod.Runtime
 
         public void PlayDeathMusic(bool forceRestart = true)
         {
+            if (_deathClip == null || !musicOn)
+            {
+                PlaySfx("die");
+                return;
+            }
             if (!forceRestart && isDeathPlaying) return;
             isDeathPlaying = true;
             _bgmSource.Pause();
@@ -159,7 +166,7 @@ namespace WarGod.Runtime
         {
             isDeathPlaying = false;
             _deathSource.Stop();
-            _deathSource.time = 0f;
+            if (_deathSource.clip != null) _deathSource.time = 0f;
             if (!string.IsNullOrEmpty(_activeSong)) ApplySongRouting(_activeSong, false);
             ApplyMix();
         }
@@ -173,7 +180,7 @@ namespace WarGod.Runtime
 
             if (want == null) { _bgmSource.Stop(); return; }
             bool changed = _bgmSource.clip != want;
-            _bgmSource.clip = want;
+            if (changed) _bgmSource.clip = want;
             if (restart || changed) _bgmSource.time = 0f;
             if (musicOn && !isDeathPlaying && !_bgmSource.isPlaying) _bgmSource.Play();
         }
@@ -190,7 +197,7 @@ namespace WarGod.Runtime
                 }
                 else if (_activeSong == "shinjuku_boss")
                 {
-                    float eff = 2.45f * volBgm;
+                    float eff = 0.75f * volBgm;
                     _bgmSource.volume = Mathf.Clamp01(eff);
                     if (_bgmGain != null) _bgmGain.gain = eff > 1f ? Mathf.Min(eff, 3.4f) : 1f;
                 }

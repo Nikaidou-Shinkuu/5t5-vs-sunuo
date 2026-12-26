@@ -978,7 +978,8 @@ namespace WarGod.Runtime
             string key = "blob_shadow_mat";
             if (_cache.TryGetValue(key, out Material m) && m != null) return m;
             Shader sh = Shader.Find("Sprites/Default");
-            if (sh == null) sh = Shader.Find("Particles/Alpha Blended");
+            if (sh == null) sh = Shader.Find("Unlit/Color");
+            if (sh == null) sh = StdShader;
             m = new Material(sh);
             m.mainTexture = GetBlobShadowTexture();
             m.color = new Color(0.02f, 0.01f, 0.04f, 0.58f);
@@ -989,8 +990,9 @@ namespace WarGod.Runtime
         public static Material FromShader(string resourcePath)
         {
             Shader sh = Resources.Load<Shader>(resourcePath);
-            if (sh == null) sh = Shader.Find("Particles/Additive");
-            return new Material(sh);
+            if (sh == null) sh = Shader.Find("Legacy Shaders/Particles/Additive");
+            if (sh == null) sh = Shader.Find("Unlit/Color");
+            return new Material(sh != null ? sh : StdShader);
         }
     }
 }

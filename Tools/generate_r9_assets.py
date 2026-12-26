@@ -1,7 +1,7 @@
 """
 Standalone Blender 5.x generator for Round 9 FBX assets (Aoi Todo & Cursed Energy Swap Rocks).
-Exports directly into E:\\1AAA\\shinjuku-showdown-unity\\Assets\\Resources\\Models\\.
-Run via: E:\\Blender\\blender.exe --background --python E:\\1AAA\\shinjuku-showdown-unity\\Tools\\generate_r9_assets.py
+Exports directly into the project Assets/Resources/Models folder.
+Run: blender --background --python Tools/generate_r9_assets.py
 """
 import math
 import os
@@ -9,7 +9,7 @@ import bpy
 import bmesh
 from mathutils import Vector, Matrix, Euler
 
-OUT_DIR = r"E:\1AAA\shinjuku-showdown-unity\Assets\Resources\Models"
+OUT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "Assets", "Resources", "Models"))
 os.makedirs(OUT_DIR, exist_ok=True)
 
 

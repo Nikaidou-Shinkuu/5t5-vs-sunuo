@@ -72,7 +72,7 @@ namespace WarGod.Core
         public bool worldSlash;     // Final button / R / Space (Gojo climax)
         public bool worldSlashZ;    // Z key (Heian Sukuna 2s chant World Slash)
         public bool hwb;            // X key (Hollow Wicker Basket 「弥虚葛笼」)
-        public bool skipCutscene;   // Space to skip YujiDomainIntro (3B)
+        public bool skipCutscene;   // Space skips cinematic lead-ins, never a dodge window.
     }
 
     public class ShinjukuEvent
@@ -265,6 +265,9 @@ namespace WarGod.Core
         public const float R12_YUJI_FINAL_BF_TELE = 0.85f;
         public const float R12_YUJI_FINAL_BF_DMG = 260f;
         public const float BLACK_FLASH_CHANCE = 0.01f;
+        // Optional accessibility preset. Normal difficulty and scripted chapter
+        // thresholds, resource costs, cooldowns and endings are unchanged.
+        public bool assistMode;
         public float blackFlashChanceOverride = -1f;
 
         // Phase state
@@ -745,12 +748,23 @@ namespace WarGod.Core
             Emit("subtitle", txt, 0f, 0f, 0f, dur, colorKind);
         }
 
+        // Existing callers may keep independent snapshots. Renderers can instead
+        // supply a persistent buffer and avoid allocating one list per event tick.
         public List<ShinjukuEvent> DrainEvents()
         {
             if (_events.Count == 0) return null;
-            List<ShinjukuEvent> copy = new List<ShinjukuEvent>(_events);
-            _events.Clear();
+            var copy = new List<ShinjukuEvent>(_events.Count);
+            DrainEvents(copy);
             return copy;
+        }
+
+        public void DrainEvents(List<ShinjukuEvent> destination)
+        {
+            if (destination == null) throw new ArgumentNullException("destination");
+            destination.Clear();
+            if (_events.Count == 0) return;
+            destination.AddRange(_events);
+            _events.Clear();
         }
 
         public float DistSukunaGojo()
@@ -1898,6 +1912,14 @@ namespace WarGod.Core
             if (kusaHpLag > kusaHp) kusaHpLag = Math.Max(kusaHp, kusaHpLag - KUSAKABE_MAX_HP * 0.25f * dt);
             else kusaHpLag = kusaHp;
 
+            if (input.skipCutscene && (phase == ShinjukuPhase.IntroBlack || phase == ShinjukuPhase.IntroOrbit))
+            {
+                // Jump to the telegraph, keeping the full warning and the player's choice.
+                phase = ShinjukuPhase.IntroOrbit;
+                phaseT = 5.0f;
+                subtitleText = "";
+                subtitleTimer = 0f;
+            }
             if (phase == ShinjukuPhase.IntroBlack)
             {
                 if (phaseT >= 2.8f)
@@ -2766,8 +2788,9 @@ namespace WarGod.Core
                 UpdateGojo(dt);
                 SeparateBodies(ref sukunaX, ref sukunaZ, ref gojoX, ref gojoZ, 1.65f);
             }
+            if (phase == ShinjukuPhase.Defeat || phase == ShinjukuPhase.Victory) return;
             UpdateSlashes(dt);
-            UpdateOrbs(dt);
+            if (phase != ShinjukuPhase.Defeat && phase != ShinjukuPhase.Victory) UpdateOrbs(dt);
         }
 
         private void UpdateTimers(float dt)
@@ -2908,7 +2931,7 @@ namespace WarGod.Core
 
         private float SukunaOutgoingMult()
         {
-            float m = damageMult;
+            float m = damageMult * (assistMode ? 1.5f : 1f);
             if (paralyzeT > 0f) m *= 0.50f;
             if (r3Active || r4Active || r5Active || r6Active || r7Active || r8Active || r9Active || r11Active || r12Active) m *= sukunaOutput;
             if (r11Active && r11SukunaWoundedArms) m *= 0.85f;
@@ -2979,7 +3002,7 @@ namespace WarGod.Core
                 }
             }
 
-            // [Z] World Slash 3-second chant: CANNOT move/act, AND STILL TAKES DAMAGE!
+            // [Z] World Slash 2-second chant: CANNOT move/act, AND STILL TAKES DAMAGE!
             if (worldSlashChantT > 0f)
             {
                 sukunaVx = 0f; sukunaVz = 0f;
@@ -3064,7 +3087,7 @@ namespace WarGod.Core
             sukunaZ += sukunaVz * dt;
             ClampToArena(ref sukunaX, ref sukunaZ, 0.7f);
 
-            // Z — Heian Sukuna World Slash (3s helpless chant, 10% enemy MaxHP damage!)
+            // Z — Heian Sukuna World Slash (2s helpless chant, 10% enemy MaxHP damage!)
             if (input.worldSlashZ)
             {
                 if (!heianForm)
@@ -3594,7 +3617,7 @@ namespace WarGod.Core
                 // Adaptation +3% / sec
                 if (adaptProgress < 100f)
                 {
-                    adaptProgress = Math.Min(100f, adaptProgress + 3.0f * dt);
+                    adaptProgress = Math.Min(100f, adaptProgress + (assistMode ? 4.5f : 3.0f) * dt);
                     int step = (int)Math.Floor(adaptProgress / 12.5f);
                     if (step > 8) step = 8;
                     if (step > adaptWheelStep)
@@ -4638,6 +4661,7 @@ namespace WarGod.Core
                 source = "黑闪·" + source;
             }
 
+            if (assistMode) amount *= 0.5f;
             sukunaHp = Math.Max(0f, sukunaHp - amount);
             sukunaHitFlashT = 0.18f;
             flashRed = Math.Max(flashRed, 0.42f);
@@ -4947,6 +4971,7 @@ namespace WarGod.Core
         {
             if ((phase != ShinjukuPhase.MakiBattle && phase != ShinjukuPhase.KusakabeBattle) || amount <= 0f) return;
             if (sukunaInvulnT > 0f) return;
+            if (assistMode) amount *= 0.5f;
             sukunaHp = Math.Max(0f, sukunaHp - amount);
             sukunaHitFlashT = 0.18f;
             flashRed = Math.Max(flashRed, 0.42f);
@@ -5147,6 +5172,7 @@ namespace WarGod.Core
         {
             if (phase != ShinjukuPhase.MiguelLarueBattle || amount <= 0f) return;
             if (!ignoreInvuln && sukunaInvulnT > 0f) return;
+            if (assistMode) amount *= 0.5f;
             sukunaHp = Math.Max(0f, sukunaHp - amount);
             sukunaHitFlashT = 0.18f;
             flashRed = Math.Max(flashRed, 0.42f);
@@ -5358,6 +5384,7 @@ namespace WarGod.Core
                 source = "黑闪·" + source;
             }
 
+            if (assistMode) amount *= 0.5f;
             sukunaHp = Math.Max(0f, sukunaHp - amount);
             sukunaHitFlashT = 0.18f;
             flashRed = Math.Max(flashRed, 0.42f);
@@ -5965,6 +5992,7 @@ namespace WarGod.Core
                     Emit("feedback", "「弥虚葛笼」被虎杖强攻震碎！", sukunaX, 1.6f, sukunaZ, 0f, 0f);
                 }
             }
+            if (assistMode) amount *= 0.5f;
             sukunaHp = Math.Max(0f, sukunaHp - amount);
             sukunaHitFlashT = 0.18f;
             flashRed = Math.Max(flashRed, 0.42f);
@@ -5979,9 +6007,10 @@ namespace WarGod.Core
                 }
                 else
                 {
+                    bool angelDefeat = phase == ShinjukuPhase.AngelBattle;
                     phase = ShinjukuPhase.Defeat;
                     phaseT = 0f;
-                    Emit("defeat", phase == ShinjukuPhase.AngelBattle ? "宿傩败于雅各布天梯与虎杖东堂联手……" : "宿傩败于「神秘农家乐」……", sukunaX, sukunaY, sukunaZ, 0f, 0f);
+                    Emit("defeat", angelDefeat ? "宿傩败于雅各布天梯与虎杖东堂联手……" : "宿傩败于「神秘农家乐」……", sukunaX, sukunaY, sukunaZ, 0f, 0f);
                 }
             }
         }
@@ -6115,6 +6144,7 @@ namespace WarGod.Core
         {
             if (phase != ShinjukuPhase.YujoBattle || amount <= 0f) return;
             if (sukunaInvulnT > 0f) return;
+            if (assistMode) amount *= 0.5f;
             sukunaHp = Math.Max(0f, sukunaHp - amount);
             sukunaHitFlashT = 0.18f;
             flashRed = Math.Max(flashRed, 0.42f);
@@ -6572,6 +6602,7 @@ namespace WarGod.Core
                 source = "黑闪·" + source;
             }
 
+            if (assistMode) amount *= 0.5f;
             sukunaHp = Math.Max(0f, sukunaHp - amount);
             sukunaHitFlashT = 0.18f;
             flashRed = Math.Max(flashRed, 0.42f);
@@ -6611,6 +6642,7 @@ namespace WarGod.Core
                 source = "黑闪·" + source;
             }
 
+            if (assistMode) amount *= 0.5f;
             sukunaHp = Math.Max(0f, sukunaHp - amount);
             sukunaHitFlashT = 0.18f;
             flashRed = Math.Max(flashRed, 0.42f);
@@ -7133,6 +7165,15 @@ namespace WarGod.Core
             Emit("sfx", type == "blue" ? "magic" : "heavyhit", o.x, o.y, o.z, type == "blue" ? 1.15f : 0.9f, 0f);
         }
 
+        // Damage callbacks can clear the entire projectile list when a hit
+        // triggers a finisher. Never erase another projectile at a stale index.
+        private bool ConsumeSlash(int index, ShinjukuSlash current)
+        {
+            if (index >= slashes.Count || slashes[index] != current) return false;
+            slashes.RemoveAt(index);
+            return true;
+        }
+
         private void UpdateSlashes(float dt)
         {
             for (int i = slashes.Count - 1; i >= 0; i--)
@@ -7157,7 +7198,7 @@ namespace WarGod.Core
                 {
                     if (sl.type == "fuga_arrow") DetonateFuga(sl.x, sl.y, sl.z);
                     else Emit("building_cut", "", sl.x, sl.y, sl.z, sl.yaw, 0f);
-                    slashes.RemoveAt(i);
+                    if (!ConsumeSlash(i, sl)) return;
                     continue;
                 }
 
@@ -7168,14 +7209,14 @@ namespace WarGod.Core
                     {
                         if (sl.type == "fuga_arrow") DetonateFuga(sl.x, sl.y, sl.z);
                         else DamageYuji(sl.dmg, "解");
-                        slashes.RemoveAt(i);
+                        if (!ConsumeSlash(i, sl)) return;
                         continue;
                     }
                     if (higurumaAlive && GameMath.Hypot(sl.x - higuX, sl.z - higuZ) <= sl.r + 1.15f)
                     {
                         if (sl.type == "fuga_arrow") DetonateFuga(sl.x, sl.y, sl.z);
                         else DamageHiguruma(sl.dmg, "解");
-                        slashes.RemoveAt(i);
+                        if (!ConsumeSlash(i, sl)) return;
                         continue;
                     }
                 }
@@ -7185,14 +7226,14 @@ namespace WarGod.Core
                     {
                         if (sl.type == "fuga_arrow") DetonateFuga(sl.x, sl.y, sl.z);
                         else DamageYuji(sl.dmg, "解");
-                        slashes.RemoveAt(i);
+                        if (!ConsumeSlash(i, sl)) return;
                         continue;
                     }
                     if (yutaAlive && GameMath.Hypot(sl.x - yutaX, sl.z - yutaZ) <= sl.r + 1.15f)
                     {
                         if (sl.type == "fuga_arrow") DetonateFuga(sl.x, sl.y, sl.z);
                         else DamageYuta(sl.dmg, "解");
-                        slashes.RemoveAt(i);
+                        if (!ConsumeSlash(i, sl)) return;
                         continue;
                     }
                 }
@@ -7213,13 +7254,13 @@ namespace WarGod.Core
                                     ClampToArena(ref makiX, ref makiZ, 0.9f);
                                     Emit("maki_parry_dismantle", "看穿斩击！", makiX, 1.5f, makiZ, makiYaw, 0f);
                                     Emit("sfx", "block", makiX, 1.4f, makiZ, 1.25f, 0f);
-                                    slashes.RemoveAt(i);
+                                    if (!ConsumeSlash(i, sl)) return;
                                     continue;
                                 }
                             }
                             DamageMaki(sl.dmg, "解");
                         }
-                        slashes.RemoveAt(i);
+                        if (!ConsumeSlash(i, sl)) return;
                         continue;
                     }
                 }
@@ -7234,14 +7275,14 @@ namespace WarGod.Core
                         kusaAnimT = 0.32f;
                         Emit("kusa_auto_intercept", "简易领域·迎击弹开！", kusaX, 1.5f, kusaZ, kusaYaw, 0f);
                         Emit("sfx", "block", kusaX, 1.4f, kusaZ, 1.3f, 0f);
-                        slashes.RemoveAt(i);
+                        if (!ConsumeSlash(i, sl)) return;
                         continue;
                     }
                     if (kusaAlive && GameMath.Hypot(sl.x - kusaX, sl.z - kusaZ) <= sl.r + 1.15f)
                     {
                         if (sl.type == "fuga_arrow") DetonateFuga(sl.x, sl.y, sl.z);
                         else DamageKusakabe(sl.dmg, "解");
-                        slashes.RemoveAt(i);
+                        if (!ConsumeSlash(i, sl)) return;
                         continue;
                     }
                 }
@@ -7262,20 +7303,20 @@ namespace WarGod.Core
                                     ClampToArena(ref miguelX, ref miguelZ, 0.9f);
                                     Emit("miguel_dance_dodge", "祈祷歌 · 舞步回避！", miguelX, 1.5f, miguelZ, miguelYaw, 0f);
                                     Emit("sfx", "dash", miguelX, 1.2f, miguelZ, 1.25f, 0f);
-                                    slashes.RemoveAt(i);
+                                    if (!ConsumeSlash(i, sl)) return;
                                     continue;
                                 }
                             }
                             DamageMiguel(sl.dmg, "解");
                         }
-                        slashes.RemoveAt(i);
+                        if (!ConsumeSlash(i, sl)) return;
                         continue;
                     }
                     if (larueAlive && GameMath.Hypot(sl.x - larueX, sl.z - larueZ) <= sl.r + 1.15f)
                     {
                         if (sl.type == "fuga_arrow") DetonateFuga(sl.x, sl.y, sl.z);
                         else DamageLarue(sl.dmg, "解");
-                        slashes.RemoveAt(i);
+                        if (!ConsumeSlash(i, sl)) return;
                         continue;
                     }
                 }
@@ -7285,14 +7326,14 @@ namespace WarGod.Core
                     {
                         if (sl.type == "fuga_arrow") DetonateFuga(sl.x, sl.y, sl.z);
                         else DamageYuji(sl.dmg, "解");
-                        slashes.RemoveAt(i);
+                        if (!ConsumeSlash(i, sl)) return;
                         continue;
                     }
                     if (chosoAlive && GameMath.Hypot(sl.x - chosoX, sl.z - chosoZ) <= sl.r + 1.15f)
                     {
                         if (sl.type == "fuga_arrow") DetonateFuga(sl.x, sl.y, sl.z);
                         else DamageChoso(sl.dmg, "解");
-                        slashes.RemoveAt(i);
+                        if (!ConsumeSlash(i, sl)) return;
                         continue;
                     }
                 }
@@ -7308,7 +7349,7 @@ namespace WarGod.Core
                             todoRockX[0] = tx; todoRockZ[0] = tz;
                             todoSwapCd = TODO_SWAP_CD_HARDCORE;
                             RegisterTodoSwap("todo_projectile_dodge", "不义游戏 · 咒力石换位闪避！", yujiX, yujiZ);
-                            slashes.RemoveAt(i);
+                            if (!ConsumeSlash(i, sl)) return;
                             continue;
                         }
                         if (todoAlive && GameMath.Hypot(sl.x - todoX, sl.z - todoZ) <= 3.4f)
@@ -7318,7 +7359,7 @@ namespace WarGod.Core
                             todoRockX[0] = tx; todoRockZ[0] = tz;
                             todoSwapCd = TODO_SWAP_CD_HARDCORE;
                             RegisterTodoSwap("todo_projectile_dodge", "不义游戏 · 咒力石换位闪避！", todoX, todoZ);
-                            slashes.RemoveAt(i);
+                            if (!ConsumeSlash(i, sl)) return;
                             continue;
                         }
                     }
@@ -7326,14 +7367,14 @@ namespace WarGod.Core
                     {
                         if (sl.type == "fuga_arrow") DetonateFuga(sl.x, sl.y, sl.z);
                         else DamageYuji(sl.dmg, "解");
-                        slashes.RemoveAt(i);
+                        if (!ConsumeSlash(i, sl)) return;
                         continue;
                     }
                     if (todoAlive && GameMath.Hypot(sl.x - todoX, sl.z - todoZ) <= sl.r + 1.15f)
                     {
                         if (sl.type == "fuga_arrow") DetonateFuga(sl.x, sl.y, sl.z);
                         else DamageTodo(sl.dmg, "解");
-                        slashes.RemoveAt(i);
+                        if (!ConsumeSlash(i, sl)) return;
                         continue;
                     }
                 }
@@ -7343,7 +7384,7 @@ namespace WarGod.Core
                     {
                         if (sl.type == "fuga_arrow") DetonateFuga(sl.x, sl.y, sl.z);
                         else DamageYujo(sl.dmg, "解");
-                        slashes.RemoveAt(i);
+                        if (!ConsumeSlash(i, sl)) return;
                         continue;
                     }
                 }
@@ -7353,21 +7394,21 @@ namespace WarGod.Core
                     {
                         if (sl.type == "fuga_arrow") DetonateFuga(sl.x, sl.y, sl.z);
                         else DamageAngel(sl.dmg, "解");
-                        slashes.RemoveAt(i);
+                        if (!ConsumeSlash(i, sl)) return;
                         continue;
                     }
                     if (yujiAlive && GameMath.Hypot(sl.x - yujiX, sl.z - yujiZ) <= sl.r + 1.15f)
                     {
                         if (sl.type == "fuga_arrow") DetonateFuga(sl.x, sl.y, sl.z);
                         else DamageYuji(sl.dmg, "解");
-                        slashes.RemoveAt(i);
+                        if (!ConsumeSlash(i, sl)) return;
                         continue;
                     }
                     if (todoAlive && GameMath.Hypot(sl.x - todoX, sl.z - todoZ) <= sl.r + 1.15f)
                     {
                         if (sl.type == "fuga_arrow") DetonateFuga(sl.x, sl.y, sl.z);
                         else DamageTodo(sl.dmg, "解");
-                        slashes.RemoveAt(i);
+                        if (!ConsumeSlash(i, sl)) return;
                         continue;
                     }
                 }
@@ -7377,7 +7418,7 @@ namespace WarGod.Core
                     {
                         if (sl.type == "fuga_arrow") DetonateFuga(sl.x, sl.y, sl.z);
                         else DamageYuji(sl.dmg, "解");
-                        slashes.RemoveAt(i);
+                        if (!ConsumeSlash(i, sl)) return;
                         continue;
                     }
                 }
@@ -7388,7 +7429,7 @@ namespace WarGod.Core
                     {
                         if (sl.type == "fuga_arrow") DetonateFuga(sl.x, sl.y, sl.z);
                         else DamageActiveEnemy(sl.dmg, "解");
-                        slashes.RemoveAt(i);
+                        if (!ConsumeSlash(i, sl)) return;
                         continue;
                     }
                 }
@@ -7396,7 +7437,7 @@ namespace WarGod.Core
                 if (sl.life <= 0f || GameMath.Hypot(sl.x, sl.z) > ARENA_RADIUS + 4f)
                 {
                     if (sl.type == "fuga_arrow") DetonateFuga(sl.x, sl.y, sl.z);
-                    slashes.RemoveAt(i);
+                    if (!ConsumeSlash(i, sl)) return;
                 }
             }
         }
@@ -7683,6 +7724,7 @@ namespace WarGod.Core
                 Emit("sfx", "jjk_black_flash", sukunaX, sukunaY + 1.5f, sukunaZ, 0.92f, 0f);
                 source = "黑闪·" + source;
             }
+            if (assistMode) amount *= 0.5f;
             sukunaHp = Math.Max(0f, sukunaHp - amount);
             sukunaHitFlashT = 0.18f;
             flashRed = Math.Max(flashRed, 0.38f);

@@ -8,4 +8,7 @@ Logs/
 *.csproj
 *.sln
 UserSettings/
-
+Tests/*.exe
+**/__pycache__/
+*.pyc
+Desktop/cache/

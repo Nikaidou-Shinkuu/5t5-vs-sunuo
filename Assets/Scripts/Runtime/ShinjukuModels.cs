@@ -363,7 +363,6 @@ namespace WarGod.Runtime
             Material hairM = ProceduralMaterials.Solid(0x111015, 0.88f, 0.15f);
             Material crimsonM = ProceduralMaterials.Solid(0xc41c28, 0.35f, 0.1f, 0xe82030, 0.9f);
             Material faceM = ProceduralMaterials.Textured("sukuna_face", ShinjukuFaceTextures.Sukuna(), 0xffffff, 0.90f, 0f, false, 0f);
-            rig.dynamicMats.Add(faceM);
 
             rig.body = new GameObject("Body").transform; rig.body.SetParent(rig.root.transform, false);
             rig.head = new GameObject("Head").transform; rig.head.SetParent(rig.body, false); rig.head.localPosition = new Vector3(0f, 1.56f, 0f);
@@ -465,7 +464,6 @@ namespace WarGod.Runtime
             Material whitePants = ProceduralMaterials.Solid(0xf4f6fa, 0.88f, 0.05f);
             Material whiteHair = ProceduralMaterials.Solid(0xeef3ff, 0.88f, 0.08f);
             Material faceM = ProceduralMaterials.Textured("gojo_face", ShinjukuFaceTextures.Gojo(), 0xffffff, 0.90f, 0f, false, 0f);
-            rig.dynamicMats.Add(faceM);
 
             rig.body = new GameObject("Body").transform; rig.body.SetParent(rig.root.transform, false);
             rig.head = new GameObject("Head").transform; rig.head.SetParent(rig.body, false); rig.head.localPosition = new Vector3(0f, 1.62f, 0f);
@@ -974,7 +972,6 @@ namespace WarGod.Runtime
             Material staffGoldM = ProceduralMaterials.Solid(0xdba840, 0.28f, 0.85f);
             Material elecM = ProceduralMaterials.Unlit(0x78f6ff, 3.0f);
             Material faceM = ProceduralMaterials.Textured("kashimo_face", ShinjukuFaceTextures.Kashimo(), 0xffffff, 0.90f, 0f, false, 0f);
-            rig.dynamicMats.Add(faceM);
 
             rig.body = new GameObject("Body").transform; rig.body.SetParent(rig.root.transform, false);
             rig.head = new GameObject("Head").transform; rig.head.SetParent(rig.body, false); rig.head.localPosition = new Vector3(0f, 1.60f, 0f);
@@ -1091,7 +1088,6 @@ namespace WarGod.Runtime
             Material mawM = ProceduralMaterials.Solid(0x3a060e, 0.88f, 0.1f);
             Material teethM = ProceduralMaterials.Solid(0xf8f4ec, 0.88f, 0.1f);
             Material faceM = ProceduralMaterials.Textured("heian_sukuna_face", ShinjukuFaceTextures.Sukuna(), 0xffffff, 0.90f, 0f, false, 0f);
-            rig.dynamicMats.Add(faceM);
 
             rig.body = new GameObject("Body").transform; rig.body.SetParent(rig.root.transform, false);
             rig.head = new GameObject("Head").transform; rig.head.SetParent(rig.body, false); rig.head.localPosition = new Vector3(0f, 1.98f, 0f);
@@ -1249,7 +1245,6 @@ namespace WarGod.Runtime
             Material whiteM = ProceduralMaterials.Solid(0xf2f4f8, 0.88f, 0.04f);
             Material gauntletM = ProceduralMaterials.Solid(0x9e1824, 0.28f, 0.48f, 0xff2838, 0.35f);
             Material faceM = ProceduralMaterials.Textured("yuji_face", ShinjukuFaceTextures.Yuji(), 0xffffff, 0.90f, 0f, false, 0f);
-            rig.dynamicMats.Add(faceM);
 
             rig.body = new GameObject("Body").transform; rig.body.SetParent(rig.root.transform, false);
             rig.head = new GameObject("Head").transform; rig.head.SetParent(rig.body, false); rig.head.localPosition = new Vector3(0f, 1.56f, 0f);
@@ -1313,7 +1308,6 @@ namespace WarGod.Runtime
             Material execGlowM = ProceduralMaterials.Unlit(0xffe066, 3.8f);
             Material execCoreM = ProceduralMaterials.Unlit(0xffffff, 4.2f);
             Material faceM = ProceduralMaterials.Textured("higu_face", ShinjukuFaceTextures.Higuruma(), 0xffffff, 0.90f, 0f, false, 0f);
-            rig.dynamicMats.Add(faceM);
 
             rig.body = new GameObject("Body").transform; rig.body.SetParent(rig.root.transform, false);
             rig.head = new GameObject("Head").transform; rig.head.SetParent(rig.body, false); rig.head.localPosition = new Vector3(0f, 1.60f, 0f);
@@ -1501,7 +1495,6 @@ namespace WarGod.Runtime
             Material goldM = ProceduralMaterials.Solid(0xf0c64c, 0.25f, 0.85f, 0xffd858, 0.4f);
             Material bladeGlowM = ProceduralMaterials.Unlit(0x88f4ff, 2.8f);
             Material faceM = ProceduralMaterials.Textured("yuta_face", ShinjukuFaceTextures.Yuta(), 0xffffff, 0.90f, 0f, false, 0f);
-            rig.dynamicMats.Add(faceM);
 
             rig.body = new GameObject("Body").transform; rig.body.SetParent(rig.root.transform, false);
             rig.head = new GameObject("Head").transform; rig.head.SetParent(rig.body, false); rig.head.localPosition = new Vector3(0f, 1.58f, 0f);
@@ -1838,7 +1831,6 @@ namespace WarGod.Runtime
             Material hairM = ProceduralMaterials.Solid(0x101c16, 0.88f, 0.10f);
             Material sskM = ProceduralMaterials.Solid(0xdce6ea, 0.22f, 0.80f, 0x8cf4e0, 0.42f);
             Material faceM = ProceduralMaterials.Textured("maki_face", ShinjukuFaceTextures.Maki(), 0xffffff, 0.90f, 0f, false, 0f);
-            rig.dynamicMats.Add(faceM);
 
             rig.body = new GameObject("Body").transform; rig.body.SetParent(rig.root.transform, false);
             rig.head = new GameObject("Head").transform; rig.head.SetParent(rig.body, false); rig.head.localPosition = new Vector3(0f, 1.54f, 0f);
@@ -1903,7 +1895,6 @@ namespace WarGod.Runtime
             Material steelM = ProceduralMaterials.Solid(0xd6dde6, 0.24f, 0.85f);
             Material energyM = ProceduralMaterials.Unlit(0x6cf4ff, 3.8f);
             Material faceM = ProceduralMaterials.Textured("kusa_face", ShinjukuFaceTextures.Kusakabe(), 0xffffff, 0.90f, 0f, false, 0f);
-            rig.dynamicMats.Add(faceM);
 
             rig.body = new GameObject("Body").transform; rig.body.SetParent(rig.root.transform, false);
             rig.head = new GameObject("Head").transform; rig.head.SetParent(rig.body, false); rig.head.localPosition = new Vector3(0f, 1.60f, 0f);
@@ -2023,7 +2014,6 @@ namespace WarGod.Runtime
             Material goldM = ProceduralMaterials.Solid(0xf5c84c, 0.30f, 0.72f, 0xffd248, 0.48f);
             Material beretM = ProceduralMaterials.Solid(0x8c2426, 0.88f, 0.08f);
             Material faceM = ProceduralMaterials.Textured("miguel_face", ShinjukuFaceTextures.Miguel(), 0xffffff, 0.90f, 0f, false, 0f);
-            rig.dynamicMats.Add(faceM);
 
             rig.body = new GameObject("Body").transform; rig.body.SetParent(rig.root.transform, false);
             rig.head = new GameObject("Head").transform; rig.head.SetParent(rig.body, false); rig.head.localPosition = new Vector3(0f, 1.66f, 0f);
@@ -2080,7 +2070,6 @@ namespace WarGod.Runtime
             Material hairM = ProceduralMaterials.Solid(0xf2d268, 0.88f, 0.06f);
             Material heartM = ProceduralMaterials.Unlit(0xff5ea8, 2.8f);
             Material faceM = ProceduralMaterials.Textured("larue_face", ShinjukuFaceTextures.Larue(), 0xffffff, 0.90f, 0f, false, 0f);
-            rig.dynamicMats.Add(faceM);
 
             rig.body = new GameObject("Body").transform; rig.body.SetParent(rig.root.transform, false);
             rig.head = new GameObject("Head").transform; rig.head.SetParent(rig.body, false); rig.head.localPosition = new Vector3(0f, 1.66f, 0f);
@@ -2204,7 +2193,6 @@ namespace WarGod.Runtime
             Material scarfM = ProceduralMaterials.Solid(0xefeae4, 0.88f, 0.02f);
             Material hairM = ProceduralMaterials.Solid(0x18141c, 0.88f, 0.10f);
             Material faceM = ProceduralMaterials.Textured("choso_face", ShinjukuFaceTextures.Choso(), 0xffffff, 0.90f, 0f, false, 0f);
-            rig.dynamicMats.Add(faceM);
 
             rig.body = new GameObject("Body").transform; rig.body.SetParent(rig.root.transform, false);
             rig.head = new GameObject("Head").transform; rig.head.SetParent(rig.body, false); rig.head.localPosition = new Vector3(0f, 1.58f, 0f);
@@ -2412,7 +2400,6 @@ namespace WarGod.Runtime
             Material vibraWoodM = ProceduralMaterials.Solid(0xb07232, 0.46f, 0.14f, 0xffc844, 0.36f);
             Material vibraGlowM = ProceduralMaterials.Unlit(0xffe04c, 3.0f);
             Material faceM = ProceduralMaterials.Textured("todo_face", ShinjukuFaceTextures.Todo(), 0xffffff, 0.90f, 0f, false, 0f);
-            rig.dynamicMats.Add(faceM);
 
             rig.body = new GameObject("Body").transform; rig.body.SetParent(rig.root.transform, false);
             rig.head = new GameObject("Head").transform; rig.head.SetParent(rig.body, false); rig.head.localPosition = new Vector3(0f, 1.66f, 0f);
@@ -2555,7 +2542,6 @@ namespace WarGod.Runtime
             Material whiteHair = ProceduralMaterials.Solid(0xeef6ff, 0.88f, 0.08f, 0xd8ecff, 0.25f);
             Material stitchM = ProceduralMaterials.Solid(0x0a0810, 0.88f, 0.05f);
             Material faceM = ProceduralMaterials.Textured("yujo_face", ShinjukuFaceTextures.Yujo(), 0xffffff, 0.90f, 0f, false, 0f);
-            rig.dynamicMats.Add(faceM);
 
             rig.body = new GameObject("Body").transform; rig.body.SetParent(rig.root.transform, false);
             rig.head = new GameObject("Head").transform; rig.head.SetParent(rig.body, false); rig.head.localPosition = new Vector3(0f, 1.64f, 0f);
@@ -2711,7 +2697,6 @@ namespace WarGod.Runtime
             Material goldM = ProceduralMaterials.Solid(0xf0be3e, 0.30f, 0.84f, 0xf2c856, 0.25f);
             Material shoeM = ProceduralMaterials.Solid(0xd4c3ac, 0.88f, 0.04f);
             Material faceM = ProceduralMaterials.Textured("angel_face", ShinjukuFaceTextures.Angel(), 0xffffff, 0.92f, 0f, false, 0f);
-            rig.dynamicMats.Add(faceM);
 
             rig.body = new GameObject("Body").transform; rig.body.SetParent(rig.root.transform, false);
             rig.head = new GameObject("Head").transform; rig.head.SetParent(rig.body, false); rig.head.localPosition = new Vector3(0f, 1.56f, 0f);
@@ -2768,7 +2753,6 @@ namespace WarGod.Runtime
             Material tightsM = ProceduralMaterials.Solid(0x1a1a22, 0.90f, 0.02f);
             Material shoeM = ProceduralMaterials.Solid(0x2d1e18, 0.78f, 0.10f);
             Material faceM = ProceduralMaterials.Textured("nobara_face", ShinjukuFaceTextures.Nobara(), 0xffffff, 0.94f, 0f, false, 0f);
-            rig.dynamicMats.Add(faceM);
 
             rig.body = new GameObject("Body").transform; rig.body.SetParent(rig.root.transform, false);
             rig.head = new GameObject("Head").transform; rig.head.SetParent(rig.body, false); rig.head.localPosition = new Vector3(0f, 1.56f, 0f);

@@ -20,7 +20,7 @@ import bpy
 import bmesh
 from mathutils import Vector, Matrix, Euler
 
-OUT_DIR = r"E:\1AAA\shinjuku-showdown-unity\Assets\Resources\Models"
+OUT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "Assets", "Resources", "Models"))
 os.makedirs(OUT_DIR, exist_ok=True)
 
 

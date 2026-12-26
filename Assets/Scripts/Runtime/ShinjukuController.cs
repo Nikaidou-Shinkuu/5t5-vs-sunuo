@@ -24,10 +24,22 @@ namespace WarGod.Runtime
 
         private ShinjukuEngine _engine;
         private ShinjukuUI _ui;
-        private bool _paused, _isFps;
-        private float _camYaw = GameMath.PI, _camPitch = -0.10f;
-        private float _acc;
-        private float _bufCleave;
+        private bool _paused, _isFps, _calm;
+        private float _camYaw = GameMath.PI, _camPitch = -0.10f, _followHeight;
+        private readonly ShinjukuSteps _steps = new ShinjukuSteps();
+        private readonly ShinjukuInput _input = new ShinjukuInput();
+        private ShinjukuProgress _progress;
+        private readonly HashSet<int> _aliveIds = new HashSet<int>();
+        private readonly List<ShinjukuEvent> _eventBuffer = new List<ShinjukuEvent>(24);
+        private readonly List<int> _expiredIds = new List<int>();
+        private Material _lightningShell;
+        private readonly Material[] _lightningRing = new Material[2];
+        private Transform _handL, _handR;
+        public int Checkpoint => _progress.SavedRound;
+        public int Endings => _progress.Endings;
+        public bool IsCapture { get; set; }
+        private int _blockInputFrame = -1;
+
         private float _infTxtCd, _invTxtCd, _shrineDmgTxtCd, _fbTxtCd;
 
         // 3D roots & rigs
@@ -65,7 +77,6 @@ namespace WarGod.Runtime
         private class FxBolt
         {
             public GameObject go;
-            public Material mat;
             public float t, dur;
         }
 
@@ -87,26 +98,17 @@ namespace WarGod.Runtime
             _fillLight = fillLight;
             _onExitToTitle = onExitToTitle;
 
+            _progress = new ShinjukuProgress(PlayerPrefs.GetInt("sj_checkpoint", 0), PlayerPrefs.GetInt("sj_endings", 0));
             _ui = gameObject.AddComponent<ShinjukuUI>();
             _ui.Init(canvasTransform, font, _audio);
             _ui.onEnterShinjuku = Enter;
             _ui.onWorldSlash = () => { if (_engine != null) _engine.TriggerWorldSlash(); };
             _ui.onTogglePause = TogglePause;
             _ui.onToggleFps = () => { _isFps = !_isFps; _camPitch = _isFps ? 0f : -0.10f; };
-            _ui.onToggleLock = () => { if (_engine != null) _engine.lockOn = !_engine.lockOn; };
+            _ui.onToggleLock = () => { if (!_paused) _steps.Queue(0, new ShinjukuInput { lockOn = true }); };
             _ui.onRestart = Restart;
             _ui.onExitTitle = ExitToTitle;
-            _ui.onPreviewKashimo = PreviewKashimoGauntlet;
-            _ui.onPreviewYujiHiguruma = EnterYujiHigurumaPreview;
-            _ui.onPreviewYutaYuji = EnterYutaYujiPreview;
-            _ui.onPreviewMaki = EnterMakiPreview;
-            _ui.onPreviewKusakabe = EnterKusakabePreview;
-            _ui.onPreviewMiguelLarue = EnterMiguelLaruePreview;
-            _ui.onPreviewAwakenedYuji = EnterAwakenedYujiPreview;
-            _ui.onPreviewTodoYuji = EnterTodoYujiPreview;
-            _ui.onPreviewYujo = EnterYujoPreview;
-            _ui.onPreviewAngel = EnterAngelPreview;
-            _ui.onPreviewYujiDomain = EnterYujiDomainPreview;
+            _ui.onChapter = n => OpenRound(n, true);
             _ui.onTrialChoice = (c) => { if (_engine != null) _engine.SubmitTrialChoice(c); };
             _ui.onVolumesChanged = (m, b, s) => _audio.SetVolumes(m, b, s);
         }
@@ -116,7 +118,9 @@ namespace WarGod.Runtime
             if (_ui != null) _ui.SetTitleButtonVisible(!IsActive && visible);
         }
 
-        public void Enter()
+        public void Enter() { OpenRound(1, false); }
+
+        private void LoadScene()
         {
             if (IsActive) return;
             IsActive = true;
@@ -124,7 +128,7 @@ namespace WarGod.Runtime
             _isFps = false;
             _camYaw = GameMath.PI;
             _camPitch = -0.10f;
-            _acc = 0f;
+            _steps.Clear();
 
             // Backup lighting
             _savedFog = RenderSettings.fog;
@@ -137,280 +141,74 @@ namespace WarGod.Runtime
 
             _audio.StopDeathMusic();
             if (_vfx != null) _vfx.ClearDynamicViews();
-            _bufCleave = _infTxtCd = _invTxtCd = _shrineDmgTxtCd = _fbTxtCd = 0f;
+            _infTxtCd = _invTxtCd = _shrineDmgTxtCd = _fbTxtCd = 0f;
             _audio.PlaySfx("jjk_wheel", 1.0f);
             _audio.PlayMusic("shinjuku_boss", true);
 
             _engine = new ShinjukuEngine();
-            BuildSceneObjects();
+            if (_root == null) BuildSceneObjects();
+            else _root.SetActive(true);
             ApplyShinjukuLighting(false, false, false);
             _ui.SetActive(true);
             SetCursorLocked(false);
         }
 
+        private void SaveProgress()
+        {
+            if (IsCapture) return;
+            PlayerPrefs.SetInt("sj_checkpoint", _progress.SavedRound);
+            PlayerPrefs.SetInt("sj_endings", _progress.Endings);
+            PlayerPrefs.Save();
+        }
+
         public void Restart()
         {
-            if (!IsActive) return;
-            _paused = false;
-            _camYaw = GameMath.PI;
-            _camPitch = -0.10f;
-            _acc = 0f;
-            _bufCleave = _infTxtCd = _invTxtCd = _shrineDmgTxtCd = _fbTxtCd = 0f;
-            ClearDynamicObjects();
-            if (_vfx != null) _vfx.ClearDynamicViews();
-            if (_ui != null) _ui.ClearFloatTexts();
-            _audio.StopDeathMusic();
-            _engine.Reset();
-            if (_rooftopView != null) _rooftopView.root.SetActive(true);
-            if (_ruinsRoot != null) _ruinsRoot.SetActive(false);
-            if (_shrineGo != null) _shrineGo.SetActive(false);
-            if (_uvSphereGo != null) _uvSphereGo.SetActive(false);
-            if (_uvBlackHoleGo != null) _uvBlackHoleGo.SetActive(false);
-            if (_worldSlashBladeGo != null) _worldSlashBladeGo.SetActive(false);
-            if (_gojoRig != null) _gojoRig.root.SetActive(false);
-            if (_gojoCorpseGo != null) _gojoCorpseGo.SetActive(false);
-            if (_waffleGridGo != null) _waffleGridGo.SetActive(false);
+            if (IsActive) OpenRound(_progress.Round, _progress.Practice);
+        }
+
+        public void OpenRound(int round, bool practice)
+        {
+            if (!ShinjukuRounds.Valid(round)) throw new ArgumentOutOfRangeException(nameof(round));
+            if (!IsActive) LoadScene();
+            _showcaseMode = false;
+            PreparePreviewArena();
+            _ui.SetActive(true);
+            _engine.assistMode = PlayerPrefs.GetInt("sj_assist", 0) == 1;
+            _calm = PlayerPrefs.GetInt("sj_calm", 0) == 1;
+            _ui.ReduceFlashes = _calm;
+            ShinjukuRounds.Start(_engine, round);
+            if (_progress.Begin(round, practice || IsCapture)) SaveProgress();
+            _blockInputFrame = Time.frameCount;
+            _camYaw = round == 1 ? GameMath.PI : 0f;
+            _followHeight = 0f;
+            _mbaSparkCd = 0f;
+            if (_rooftopView != null) _rooftopView.root.SetActive(round == 1);
+            if (_ruinsRoot != null) _ruinsRoot.SetActive(round != 1);
+            if (_gojoRig != null) _gojoRig.root.SetActive(round == 2);
+            if (_gojoCorpseGo != null) _gojoCorpseGo.SetActive(round >= 3);
+            if (_waffleScarsGo != null) _waffleScarsGo.SetActive(round >= 3);
+            if (_mahoRig != null) _mahoRig.root.SetActive(false);
+            if (_agitoRig != null) _agitoRig.root.SetActive(false);
             if (_heianRig != null) _heianRig.root.SetActive(false);
-            if (_kashimoRig != null) _kashimoRig.root.SetActive(false);
-            if (_yujiRig != null) _yujiRig.root.SetActive(false);
-            if (_higuRig != null) _higuRig.root.SetActive(false);
-            if (_yutaRig != null) _yutaRig.root.SetActive(false);
-            if (_rikaRig != null) _rikaRig.root.SetActive(false);
-            if (_yutaDomainGo != null) _yutaDomainGo.SetActive(false);
-            if (_hwbSphereGo != null) _hwbSphereGo.SetActive(false);
-            if (_jacobPillarGo != null) _jacobPillarGo.SetActive(false);
-            if (_makiRig != null) _makiRig.root.SetActive(false);
-            if (_kusaRig != null) _kusaRig.root.SetActive(false);
-            if (_simpleDomainGo != null) _simpleDomainGo.SetActive(false);
-            if (_xSlashGo != null) _xSlashGo.SetActive(false);
-            if (_miguelRig != null) _miguelRig.root.SetActive(false);
-            if (_larueRig != null) _larueRig.root.SetActive(false);
-            if (_chosoRig != null) _chosoRig.root.SetActive(false);
-            if (_larueHandGo != null) _larueHandGo.SetActive(false);
-            if (_scissorLineGo != null) _scissorLineGo.SetActive(false);
-            if (_supernovaGo != null) _supernovaGo.SetActive(false);
-            if (_fugaPillarGo != null) _fugaPillarGo.SetActive(false);
-            if (_bloodDomeGo != null) _bloodDomeGo.SetActive(false);
-            if (_todoRig != null) _todoRig.root.SetActive(false);
-            if (_yujoRig != null) _yujoRig.root.SetActive(false);
-            if (_boogieRingGo != null) _boogieRingGo.SetActive(false);
-            if (_yujoDomainDomeGo != null) _yujoDomainDomeGo.SetActive(false);
-            if (_angelRig != null) _angelRig.root.SetActive(false);
-            if (_nobaraChamberGo != null) _nobaraChamberGo.SetActive(false);
-            if (_blobkunaGo != null) _blobkunaGo.SetActive(false);
-            if (_yujiDomainEnvGo != null) _yujiDomainEnvGo.SetActive(false);
-            if (_megumiPuddleGo != null) _megumiPuddleGo.SetActive(false);
-            if (_resonanceNailsGo != null) _resonanceNailsGo.SetActive(false);
-            if (_jacobStonesGo != null) _jacobStonesGo.SetActive(false);
-            if (_inumakiRecorderGo != null) _inumakiRecorderGo.SetActive(false);
-            if (_yujoPurpleOrbGo != null) _yujoPurpleOrbGo.SetActive(false);
-            for (int r = 0; r < _cursedRocks.Length; r++) if (_cursedRocks[r] != null) _cursedRocks[r].SetActive(false);
-            _jacobStrikeFlashT = 0f;
-            if (_courtroomGo != null) _courtroomGo.SetActive(false);
+            if (_worldSlashBladeGo != null) _worldSlashBladeGo.SetActive(false);
             if (_lockReticleGo != null) _lockReticleGo.SetActive(false);
-            if (_waffleScarsGo != null) _waffleScarsGo.SetActive(false);
-            if (_mahoRig != null) _mahoRig.root.SetActive(false);
-            if (_agitoRig != null) _agitoRig.root.SetActive(false);
-            _audio.PlayMusic("shinjuku_boss", true);
-            ApplyShinjukuLighting(false, false, false);
-            SetCursorLocked(false);
-        }
-
-        public void EnterYujiHigurumaPreview()
-        {
-            if (!IsActive) Enter();
-            _paused = false;
-            _isFps = false;
-            _camYaw = 0f; _camPitch = -0.10f;
-            _acc = 0f;
-            _bufCleave = _infTxtCd = _invTxtCd = _shrineDmgTxtCd = _fbTxtCd = 0f;
-            ClearDynamicObjects();
-            if (_vfx != null) _vfx.ClearDynamicViews();
-            if (_ui != null) _ui.ClearFloatTexts();
-            _audio.StopDeathMusic();
-            if (_rooftopView != null) _rooftopView.root.SetActive(false);
-            if (_ruinsRoot != null) _ruinsRoot.SetActive(true);
-            if (_shrineGo != null) _shrineGo.SetActive(false);
-            if (_uvSphereGo != null) _uvSphereGo.SetActive(false);
-            if (_uvBlackHoleGo != null) _uvBlackHoleGo.SetActive(false);
-            if (_waffleGridGo != null) _waffleGridGo.SetActive(false);
-            if (_gojoRig != null) _gojoRig.root.SetActive(false);
-            if (_kashimoRig != null) _kashimoRig.root.SetActive(false);
-            if (_mahoRig != null) _mahoRig.root.SetActive(false);
-            if (_agitoRig != null) _agitoRig.root.SetActive(false);
-            if (_courtroomGo != null) _courtroomGo.SetActive(false);
-            if (_yutaRig != null) _yutaRig.root.SetActive(false);
-            if (_rikaRig != null) _rikaRig.root.SetActive(false);
-            if (_yutaDomainGo != null) _yutaDomainGo.SetActive(false);
-            if (_hwbSphereGo != null) _hwbSphereGo.SetActive(false);
-            if (_jacobPillarGo != null) _jacobPillarGo.SetActive(false);
-            if (_makiRig != null) _makiRig.root.SetActive(false);
-            if (_kusaRig != null) _kusaRig.root.SetActive(false);
-            if (_simpleDomainGo != null) _simpleDomainGo.SetActive(false);
-            if (_xSlashGo != null) _xSlashGo.SetActive(false);
-            _jacobStrikeFlashT = 0f;
-            if (_gojoCorpseGo != null) _gojoCorpseGo.SetActive(true);
-            if (_waffleScarsGo != null) _waffleScarsGo.SetActive(true);
-            _engine.StartYujiHigurumaPreview();
-            ApplyShinjukuLighting(true, false, false);
+            if (_healTetherLr != null) _healTetherLr.enabled = false;
+            if (_fpHands != null) _fpHands.SetActive(false);
+            if (_openingPurpleOrb != null) _openingPurpleOrb.SetActive(false);
+            if (_mahoRig != null) _mahoRig.wheelTargetAngle = _mahoRig.wheelCurrentAngle = 0f;
+            ApplyShinjukuLighting(round != 1, false, false, false, round == 12);
             _audio.PlayMusic("shinjuku_boss", false);
-            SetCursorLocked(false);
-        }
-
-        public void EnterYutaYujiPreview()
-        {
-            if (!IsActive) Enter();
-            _paused = false;
-            _isFps = false;
-            _camYaw = 0f; _camPitch = -0.10f;
-            _acc = 0f;
-            _bufCleave = _infTxtCd = _invTxtCd = _shrineDmgTxtCd = _fbTxtCd = 0f;
-            _jacobStrikeFlashT = 0f;
-            ClearDynamicObjects();
-            if (_vfx != null) _vfx.ClearDynamicViews();
-            if (_ui != null) _ui.ClearFloatTexts();
-            _audio.StopDeathMusic();
-            if (_rooftopView != null) _rooftopView.root.SetActive(false);
-            if (_ruinsRoot != null) _ruinsRoot.SetActive(true);
-            if (_shrineGo != null) _shrineGo.SetActive(false);
-            if (_uvSphereGo != null) _uvSphereGo.SetActive(false);
-            if (_uvBlackHoleGo != null) _uvBlackHoleGo.SetActive(false);
-            if (_waffleGridGo != null) _waffleGridGo.SetActive(false);
-            if (_gojoRig != null) _gojoRig.root.SetActive(false);
-            if (_kashimoRig != null) _kashimoRig.root.SetActive(false);
-            if (_higuRig != null) _higuRig.root.SetActive(false);
-            if (_mahoRig != null) _mahoRig.root.SetActive(false);
-            if (_agitoRig != null) _agitoRig.root.SetActive(false);
-            if (_courtroomGo != null) _courtroomGo.SetActive(false);
-            if (_yutaDomainGo != null) _yutaDomainGo.SetActive(false);
-            if (_hwbSphereGo != null) _hwbSphereGo.SetActive(false);
-            if (_jacobPillarGo != null) _jacobPillarGo.SetActive(false);
-            if (_makiRig != null) _makiRig.root.SetActive(false);
-            if (_kusaRig != null) _kusaRig.root.SetActive(false);
-            if (_simpleDomainGo != null) _simpleDomainGo.SetActive(false);
-            if (_xSlashGo != null) _xSlashGo.SetActive(false);
-            if (_miguelRig != null) _miguelRig.root.SetActive(false);
-            if (_larueRig != null) _larueRig.root.SetActive(false);
-            if (_chosoRig != null) _chosoRig.root.SetActive(false);
-            if (_larueHandGo != null) _larueHandGo.SetActive(false);
-            if (_scissorLineGo != null) _scissorLineGo.SetActive(false);
-            if (_supernovaGo != null) _supernovaGo.SetActive(false);
-            if (_fugaPillarGo != null) _fugaPillarGo.SetActive(false);
-            if (_bloodDomeGo != null) _bloodDomeGo.SetActive(false);
-            if (_todoRig != null) _todoRig.root.SetActive(false);
-            if (_yujoRig != null) _yujoRig.root.SetActive(false);
-            if (_boogieRingGo != null) _boogieRingGo.SetActive(false);
-            if (_yujoDomainDomeGo != null) _yujoDomainDomeGo.SetActive(false);
-            if (_angelRig != null) _angelRig.root.SetActive(false);
-            if (_nobaraChamberGo != null) _nobaraChamberGo.SetActive(false);
-            if (_blobkunaGo != null) _blobkunaGo.SetActive(false);
-            if (_yujiDomainEnvGo != null) _yujiDomainEnvGo.SetActive(false);
-            if (_megumiPuddleGo != null) _megumiPuddleGo.SetActive(false);
-            if (_resonanceNailsGo != null) _resonanceNailsGo.SetActive(false);
-            if (_jacobStonesGo != null) _jacobStonesGo.SetActive(false);
-            if (_inumakiRecorderGo != null) _inumakiRecorderGo.SetActive(false);
-            if (_yujoPurpleOrbGo != null) _yujoPurpleOrbGo.SetActive(false);
-            for (int r = 0; r < _cursedRocks.Length; r++) if (_cursedRocks[r] != null) _cursedRocks[r].SetActive(false);
-            if (_gojoCorpseGo != null) _gojoCorpseGo.SetActive(true);
-            if (_waffleScarsGo != null) _waffleScarsGo.SetActive(true);
-            _engine.StartYutaYujiPreview();
-            ApplyShinjukuLighting(true, false, false, false);
-            _audio.PlayMusic("shinjuku_boss", false);
-            SetCursorLocked(false);
-        }
-
-        public void EnterMakiPreview()
-        {
-            if (!IsActive) Enter();
-            PreparePreviewArena();
-            _engine.StartMakiPreview();
-            ApplyShinjukuLighting(true, false, false, false);
-            _audio.PlayMusic("shinjuku_boss", false);
-            SetCursorLocked(false);
-        }
-
-        public void EnterKusakabePreview()
-        {
-            if (!IsActive) Enter();
-            PreparePreviewArena();
-            _engine.StartKusakabePreview();
-            ApplyShinjukuLighting(true, false, false, false);
-            _audio.PlayMusic("shinjuku_boss", false);
-            SetCursorLocked(false);
-        }
-
-        public void EnterMiguelLaruePreview()
-        {
-            if (!IsActive) Enter();
-            PreparePreviewArena();
-            _engine.StartMiguelLaruePreview();
-            ApplyShinjukuLighting(true, false, false, false);
-            _audio.PlayMusic("shinjuku_boss", false);
-            SetCursorLocked(false);
-        }
-
-        public void EnterAwakenedYujiPreview()
-        {
-            if (!IsActive) Enter();
-            PreparePreviewArena();
-            _engine.StartAwakenedYujiPreview();
-            ApplyShinjukuLighting(true, false, false, false);
-            _audio.PlayMusic("shinjuku_boss", false);
-            SetCursorLocked(false);
-        }
-
-        public void EnterTodoYujiPreview()
-        {
-            if (!IsActive) Enter();
-            PreparePreviewArena();
-            _engine.StartTodoYujiPreview();
-            ApplyShinjukuLighting(true, false, false, false);
-            _audio.PlayMusic("shinjuku_boss", false);
-            SetCursorLocked(false);
-        }
-
-        public void EnterYujoPreview()
-        {
-            if (!IsActive) Enter();
-            _showcaseMode = false;
-            PreparePreviewArena();
-            _engine.StartYujoPreview();
-            ApplyShinjukuLighting(true, false, false, false);
-            _audio.PlayMusic("shinjuku_boss", false);
-            SetCursorLocked(false);
-            if (_cam != null)
-            {
-                _camYaw = 0f; _camPitch = -0.10f;
-                _cam.transform.position = new Vector3(_engine.sukunaX + 1.8f, 3.8f, _engine.sukunaZ + 9.2f);
-                _cam.transform.LookAt(new Vector3(_engine.yujoX, 1.55f, _engine.yujoZ));
-            }
-        }
-
-        public void EnterAngelPreview()
-        {
-            if (!IsActive) Enter();
-            _showcaseMode = false;
-            PreparePreviewArena();
-            _engine.StartAngelPreview();
-            ApplyShinjukuLighting(true, false, false, false, false);
-            _audio.PlayMusic("shinjuku_boss", false);
-            SetCursorLocked(false);
-        }
-
-        public void EnterYujiDomainPreview()
-        {
-            if (!IsActive) Enter();
-            _showcaseMode = false;
-            PreparePreviewArena();
-            _engine.StartYujiDomainPreview();
-            ApplyShinjukuLighting(true, false, false, false, true);
-            _audio.PlayMusic("shinjuku_boss", false);
-            SetCursorLocked(false);
+            if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(null);
+            _ui.BeginRound(round, practice, _audio);
+            SyncVisuals(0f);
+            UpdateCamera(1f);
+            _ui.Sync(_engine, false, _isFps, false);
+            SetCursorLocked(ShouldLockCursor());
         }
 
         public void EnterNobaraCutscenePreview()
         {
-            if (!IsActive) Enter();
+            if (!IsActive) LoadScene();
             _showcaseMode = false;
             PreparePreviewArena();
             _engine.StartYujiDomainPreview();
@@ -424,7 +222,7 @@ namespace WarGod.Runtime
 
         public void EnterCastShowcase(int group)
         {
-            if (!IsActive) Enter();
+            if (!IsActive) LoadScene();
             _showcaseMode = true;
             PreparePreviewArena();
             if (_gojoCorpseGo != null) _gojoCorpseGo.SetActive(false);
@@ -517,8 +315,8 @@ namespace WarGod.Runtime
 
         private void PreparePreviewArena()
         {
-            _paused = false; _isFps = false; _camYaw = 0f; _camPitch = -0.10f; _acc = 0f;
-            _bufCleave = _infTxtCd = _invTxtCd = _shrineDmgTxtCd = _fbTxtCd = 0f; _jacobStrikeFlashT = 0f;
+            _paused = false; _isFps = false; _camYaw = 0f; _camPitch = -0.10f; _steps.Clear();
+            _infTxtCd = _invTxtCd = _shrineDmgTxtCd = _fbTxtCd = 0f; _jacobStrikeFlashT = 0f;
             ClearDynamicObjects();
             if (_vfx != null) _vfx.ClearDynamicViews();
             if (_ui != null) _ui.ClearFloatTexts();
@@ -571,52 +369,20 @@ namespace WarGod.Runtime
             if (_waffleScarsGo != null) _waffleScarsGo.SetActive(true);
         }
 
-        public void EnterKashimoPreview()
-        {
-            if (!IsActive) Enter();
-            PreviewKashimoGauntlet();
-        }
-
-        private void PreviewKashimoGauntlet()
-        {
-            if (!IsActive || _engine == null) return;
-            _paused = false;
-            _isFps = false;
-            _camYaw = 0f; _camPitch = -0.10f;
-            _acc = 0f;
-            _bufCleave = _infTxtCd = _invTxtCd = _shrineDmgTxtCd = _fbTxtCd = 0f;
-            ClearDynamicObjects();
-            if (_vfx != null) _vfx.ClearDynamicViews();
-            if (_ui != null) _ui.ClearFloatTexts();
-            _audio.StopDeathMusic();
-            if (_rooftopView != null) _rooftopView.root.SetActive(false);
-            if (_ruinsRoot != null) _ruinsRoot.SetActive(true);
-            if (_shrineGo != null) _shrineGo.SetActive(false);
-            if (_uvSphereGo != null) _uvSphereGo.SetActive(false);
-            if (_uvBlackHoleGo != null) _uvBlackHoleGo.SetActive(false);
-            if (_gojoCorpseGo != null) _gojoCorpseGo.SetActive(false);
-            if (_waffleGridGo != null) _waffleGridGo.SetActive(false);
-            if (_heianRig != null) _heianRig.root.SetActive(false);
-            if (_kashimoRig != null) _kashimoRig.root.SetActive(false);
-            if (_mahoRig != null) _mahoRig.root.SetActive(false);
-            if (_agitoRig != null) _agitoRig.root.SetActive(false);
-            if (_gojoRig != null) _gojoRig.root.SetActive(true);
-            _engine.StartKashimoGauntletPreview();
-            ApplyShinjukuLighting(true, false, false);
-            _audio.PlayMusic("shinjuku_boss", false);
-            SetCursorLocked(false);
-        }
-
         public void ExitToTitle()
         {
             if (!IsActive) return;
             IsActive = false;
             _paused = false;
-            _bufCleave = 0f;
-            ClearSceneObjects();
+            _steps.Clear();
+            // Reuse the static arena, rig hierarchies and GPU resources between
+            // visits to the title. Transient projectiles and FX are never retained.
+            ClearDynamicObjects();
+            if (_root != null) _root.SetActive(false);
+            if (_fpHands != null) _fpHands.SetActive(false);
             if (_vfx != null) _vfx.ClearDynamicViews();
             _ui.SetActive(false);
-            if (_fpHands != null) { Destroy(_fpHands); _fpHands = null; }
+            _engine = null;
 
             // Restore lighting
             RenderSettings.fog = _savedFog;
@@ -638,7 +404,10 @@ namespace WarGod.Runtime
             if (!IsActive || _engine == null) return;
             if (_engine.phase == ShinjukuPhase.Victory || _engine.phase == ShinjukuPhase.Defeat) return;
             _paused = !_paused;
-            _bufCleave = 0f;
+            _blockInputFrame = Time.frameCount;
+            if (_paused) _ui.SyncVolume(_audio);
+            if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(null);
+            _steps.Clear();
             SetCursorLocked(ShouldLockCursor());
         }
 
@@ -647,23 +416,12 @@ namespace WarGod.Runtime
             if (!IsActive || _paused || _engine == null) return false;
             if (_engine.worldSlashUnlocked) return false; // Unlock so player can click finale button!
             if (_engine.phase == ShinjukuPhase.DeadlySentencing) return false; // Unlock for 3-choice courtroom trial!
-            return _engine.phase == ShinjukuPhase.Battle
-                || _engine.phase == ShinjukuPhase.KashimoBattle
-                || _engine.phase == ShinjukuPhase.YujiHigurumaBattle
-                || _engine.phase == ShinjukuPhase.YutaYujiBattle
-                || _engine.phase == ShinjukuPhase.MakiBattle
-                || _engine.phase == ShinjukuPhase.KusakabeBattle
-                || _engine.phase == ShinjukuPhase.MiguelLarueBattle
-                || _engine.phase == ShinjukuPhase.AwakenedYujiBattle
-                || _engine.phase == ShinjukuPhase.TodoYujiBattle
-                || _engine.phase == ShinjukuPhase.YujoBattle
-                || _engine.phase == ShinjukuPhase.AngelBattle
-                || _engine.phase == ShinjukuPhase.YujiDomainBattle
-                || _engine.phase == ShinjukuPhase.FinaleLastStand;
+            return !IsCapture && Application.isFocused && ShinjukuRounds.IsBattle(_engine.phase);
         }
 
         private void SetCursorLocked(bool locked)
         {
+            locked = locked && !IsCapture && Application.isFocused && !_paused;
             Cursor.lockState = locked ? CursorLockMode.Locked : CursorLockMode.None;
             Cursor.visible = !locked;
         }
@@ -671,13 +429,15 @@ namespace WarGod.Runtime
         private void OnApplicationFocus(bool hasFocus)
         {
             if (!IsActive) return;
-            if (!hasFocus) SetCursorLocked(false);
-            else if (ShouldLockCursor()) SetCursorLocked(true);
+            if (!hasFocus)
+            {
+                if (!_paused && !IsCapture && !_showcaseMode) TogglePause();
+                SetCursorLocked(false);
+            }
         }
 
         private void BuildSceneObjects()
         {
-            ClearSceneObjects();
             _root = new GameObject("ShinjukuShowdownRoot");
 
             _rooftopView = ShinjukuModels.BuildShinjukuRooftop();
@@ -909,7 +669,7 @@ namespace WarGod.Runtime
             _healTetherLr = htGo.AddComponent<LineRenderer>();
             _healTetherLr.positionCount = 2;
             _healTetherLr.startWidth = 0.14f; _healTetherLr.endWidth = 0.08f;
-            _healTetherLr.material = ProceduralMaterials.Unlit(0x38ffaa, 2.2f);
+            _healTetherLr.sharedMaterial = ProceduralMaterials.Unlit(0x38ffaa, 2.2f);
             _healTetherLr.enabled = false;
         }
 
@@ -922,9 +682,14 @@ namespace WarGod.Runtime
             for (int i = 0; i < _tempBolts.Count; i++)
             {
                 if (_tempBolts[i].go != null) Destroy(_tempBolts[i].go);
-                if (_tempBolts[i].mat != null) Destroy(_tempBolts[i].mat);
             }
             _tempBolts.Clear();
+        }
+
+        private void OnDestroy()
+        {
+            ClearSceneObjects();
+            if (_fpHands != null) Destroy(_fpHands);
         }
 
         private void ClearSceneObjects()
@@ -979,6 +744,9 @@ namespace WarGod.Runtime
             if (_mahoRig != null) { _mahoRig.Dispose(); _mahoRig = null; }
             if (_agitoRig != null) { _agitoRig.Dispose(); _agitoRig = null; }
             if (_rooftopView != null) { _rooftopView.Dispose(); _rooftopView = null; }
+            if (_lightningShell != null) { Destroy(_lightningShell); _lightningShell = null; }
+            for (int i = 0; i < _lightningRing.Length; ++i)
+                if (_lightningRing[i] != null) { Destroy(_lightningRing[i]); _lightningRing[i] = null; }
             if (_uvSphereMat != null) { Destroy(_uvSphereMat); _uvSphereMat = null; }
             if (_uvBlackHoleMat != null) { Destroy(_uvBlackHoleMat); _uvBlackHoleMat = null; }
             if (_shrineRuneMat != null) { Destroy(_shrineRuneMat); _shrineRuneMat = null; }
@@ -1051,7 +819,15 @@ namespace WarGod.Runtime
             if (!IsActive || _engine == null) return;
             if (_showcaseMode) return;
 
+            bool finished = _engine.phase == ShinjukuPhase.Victory || _engine.phase == ShinjukuPhase.Defeat;
+            if (finished && (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter))) { Restart(); return; }
+            if (finished && Input.GetKeyDown(KeyCode.Escape)) { ExitToTitle(); return; }
             if (Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.P)) TogglePause();
+            if (_paused || Time.frameCount == _blockInputFrame)
+            {
+                _ui.Sync(_engine, _paused, _isFps, false);
+                return;
+            }
             if (!_paused && Input.GetKeyDown(KeyCode.V)) { _isFps = !_isFps; _camPitch = _isFps ? 0f : -0.10f; }
 
             // Auto unlock cursor whenever World Slash button appears or game ends
@@ -1065,19 +841,7 @@ namespace WarGod.Runtime
                 if (!overUi) { SetCursorLocked(true); swallowLmb = true; }
             }
 
-            bool inActiveBattle = _engine.phase == ShinjukuPhase.Battle
-                || _engine.phase == ShinjukuPhase.KashimoBattle
-                || _engine.phase == ShinjukuPhase.YujiHigurumaBattle
-                || _engine.phase == ShinjukuPhase.YutaYujiBattle
-                || _engine.phase == ShinjukuPhase.MakiBattle
-                || _engine.phase == ShinjukuPhase.KusakabeBattle
-                || _engine.phase == ShinjukuPhase.MiguelLarueBattle
-                || _engine.phase == ShinjukuPhase.AwakenedYujiBattle
-                || _engine.phase == ShinjukuPhase.TodoYujiBattle
-                || _engine.phase == ShinjukuPhase.YujoBattle
-                || _engine.phase == ShinjukuPhase.AngelBattle
-                || _engine.phase == ShinjukuPhase.YujiDomainBattle
-                || _engine.phase == ShinjukuPhase.FinaleLastStand;
+            bool inActiveBattle = ShinjukuRounds.IsBattle(_engine.phase);
             if (!_paused && _engine.phase == ShinjukuPhase.DeadlySentencing && _engine.trialChoice < 0)
             {
                 if (Input.GetKeyDown(KeyCode.Alpha1)) _engine.SubmitTrialChoice(0);
@@ -1111,59 +875,40 @@ namespace WarGod.Runtime
             _invTxtCd = Mathf.Max(0f, _invTxtCd - dt);
             _shrineDmgTxtCd = Mathf.Max(0f, _shrineDmgTxtCd - dt);
             _fbTxtCd = Mathf.Max(0f, _fbTxtCd - dt);
-            _bufCleave = Mathf.Max(0f, _bufCleave - dt);
-            if (!_paused && Input.GetMouseButtonDown(1) && !(EventSystem.current != null && EventSystem.current.IsPointerOverGameObject()))
-                _bufCleave = 0.15f;
+            bool pointerOnUi = Cursor.lockState != CursorLockMode.Locked && EventSystem.current != null &&
+                               EventSystem.current.IsPointerOverGameObject();
+            _input.fpsMode = _isFps;
+            _input.left = Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow);
+            _input.right = Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow);
+            _input.up = Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow);
+            _input.down = Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow);
+            _input.dash = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
+            _input.dismantle = !swallowLmb && !pointerOnUi && Input.GetMouseButton(0);
+            _input.cleave = !pointerOnUi && Input.GetMouseButtonDown(1);
+            _input.fuga = Input.GetKeyDown(KeyCode.E);
+            _input.domain = Input.GetKeyDown(KeyCode.Q);
+            _input.tenShadows = Input.GetKeyDown(KeyCode.C);
+            _input.rct = Input.GetKeyDown(KeyCode.F);
+            _input.lockOn = Input.GetKeyDown(KeyCode.Tab);
+            _input.worldSlashZ = Input.GetKeyDown(KeyCode.Z);
+            _input.hwb = Input.GetKeyDown(KeyCode.X);
+            _input.skipCutscene = Input.GetKeyDown(KeyCode.Space);
+            _input.worldSlash = Input.GetKeyDown(KeyCode.R) || _input.skipCutscene;
 
-            bool pressDash = Input.GetKeyDown(KeyCode.LeftShift) || Input.GetKeyDown(KeyCode.RightShift);
-            bool pressE = Input.GetKeyDown(KeyCode.E);
-            bool pressQ = Input.GetKeyDown(KeyCode.Q);
-            bool pressC = Input.GetKeyDown(KeyCode.C);
-            bool pressF = Input.GetKeyDown(KeyCode.F);
-            bool pressTab = Input.GetKeyDown(KeyCode.Tab);
-            bool pressZ = Input.GetKeyDown(KeyCode.Z);
-            bool pressX = Input.GetKeyDown(KeyCode.X);
-            bool pressWs = Input.GetKeyDown(KeyCode.R) || Input.GetKeyDown(KeyCode.Space);
-
-            if (!_paused)
+            _jacobStrikeFlashT = Mathf.Max(0f, _jacobStrikeFlashT - dt);
+            _steps.Queue(dt, _input);
+            while (_steps.Tick(_engine, _input, _camYaw))
             {
-                _jacobStrikeFlashT = Mathf.Max(0f, _jacobStrikeFlashT - dt);
-                _acc += Mathf.Min(0.1f, dt);
-                const float STEP = 1f / 60f;
-                int n = 0;
-                while (_acc >= STEP && n < 5)
-                {
-                    float prevCdCleave = _engine.cdCleave;
-                    ShinjukuInput inp = new ShinjukuInput
-                    {
-                        fpsMode = _isFps,
-                        left = Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow),
-                        right = Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow),
-                        up = Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow),
-                        down = Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow),
-                        dash = pressDash || Input.GetKey(KeyCode.LeftShift),
-                        dismantle = !swallowLmb && Input.GetMouseButton(0) && !(EventSystem.current != null && EventSystem.current.IsPointerOverGameObject()),
-                        cleave = _bufCleave > 0f,
-                        fuga = pressE,
-                        domain = pressQ,
-                        tenShadows = pressC,
-                        rct = pressF,
-                        lockOn = pressTab,
-                        worldSlash = pressWs,
-                        worldSlashZ = pressZ,
-                        hwb = pressX,
-                        skipCutscene = pressWs
-                    };
-                    pressDash = pressE = pressQ = pressC = pressF = pressTab = pressZ = pressX = pressWs = false;
-                    swallowLmb = false;
-
-                    _engine.Update(STEP, inp, _camYaw);
-                    if (_engine.cdCleave > prevCdCleave + 0.1f) _bufCleave = 0f;
-                    ProcessEvents();
-                    _acc -= STEP; n++;
-                }
-                if (_vfx != null) _vfx.Tick(dt);
+                int oldRound = _progress.Round;
+                if (_progress.Observe(_engine)) SaveProgress();
+                if (oldRound != _progress.Round) _ui.SetRound(_progress.Round, _progress.Practice);
+                ProcessEvents();
             }
+            if (_vfx != null) _vfx.Tick(dt);
+            bool lockNow = ShouldLockCursor();
+            if (lockNow != wantLock || (IsCapture && Cursor.lockState == CursorLockMode.Locked))
+                SetCursorLocked(lockNow);
+            wantLock = lockNow;
 
             SyncVisuals(dt);
             UpdateCamera(dt);
@@ -1174,8 +919,8 @@ namespace WarGod.Runtime
 
         private void ProcessEvents()
         {
-            var evs = _engine.DrainEvents();
-            if (evs == null) return;
+            var evs = _eventBuffer;
+            _engine.DrainEvents(evs);
             for (int i = 0; i < evs.Count; i++)
             {
                 ShinjukuEvent ev = evs[i];
@@ -2131,8 +1876,8 @@ namespace WarGod.Runtime
                 _fpHands.SetActive(_isFps && isFight);
                 if (_fpHands.activeSelf)
                 {
-                    Transform fpL = _fpHands.transform.Find("FpL");
-                    Transform fpR = _fpHands.transform.Find("FpR");
+                    Transform fpL = _handL ?? (_handL = _fpHands.transform.Find("FpL"));
+                    Transform fpR = _handR ?? (_handR = _fpHands.transform.Find("FpR"));
                     if (fpL != null && fpR != null)
                     {
                         if (e.shrineActive)
@@ -2827,12 +2572,14 @@ namespace WarGod.Runtime
                     || (e.phase == ShinjukuPhase.MiguelLarueBattle && (e.miguelAlive || e.larueAlive))
                     || (e.phase == ShinjukuPhase.AwakenedYujiBattle && (e.yujiAlive || e.chosoAlive))
                     || (e.phase == ShinjukuPhase.TodoYujiBattle && (e.yujiAlive || e.todoAlive))
-            || (e.phase == ShinjukuPhase.YujoBattle && e.yujoAlive)) && e.lockOn;
+                    || (e.phase == ShinjukuPhase.YujoBattle && e.yujoAlive)
+                    || (e.phase == ShinjukuPhase.AngelBattle && (e.angelAlive || e.todoAlive || e.yujiAlive))
+                    || ((e.phase == ShinjukuPhase.YujiDomainBattle || e.phase == ShinjukuPhase.FinaleLastStand) && e.yujiAlive)) && e.lockOn;
                 _lockReticleGo.SetActive(showRet);
                 if (showRet)
                 {
                     float rx = e.ActiveEnemyX(), rz = e.ActiveEnemyZ();
-                    _lockReticleGo.transform.position = new Vector3(rx, 2.55f + Mathf.Sin(e.realT * 6f) * 0.14f, rz);
+                    _lockReticleGo.transform.position = new Vector3(rx, TargetHeight(e) + 2.55f + Mathf.Sin(e.realT * 6f) * 0.14f, rz);
                     _lockReticleGo.transform.Rotate(0f, 140f * dt, 0f);
                 }
             }
@@ -2877,7 +2624,8 @@ namespace WarGod.Runtime
             }
 
             // Sync Orbs (Blue / Red / Special Blue / Special Red / MBA Peashooter Lightning Orb)
-            HashSet<int> aliveOrbs = new HashSet<int>();
+            var aliveOrbs = _aliveIds;
+            aliveOrbs.Clear();
             for (int i = 0; i < e.orbs.Count; i++)
             {
                 ShinjukuOrb o = e.orbs[i]; aliveOrbs.Add(o.id);
@@ -2890,20 +2638,24 @@ namespace WarGod.Runtime
                         ProceduralMeshes.AttachMesh(go.transform, "Core",
                             ProceduralMeshes.GetSmoothSphere(18, 12), Vector3.zero, Vector3.one * 0.62f,
                             ProceduralMaterials.Unlit(0xe8ffff, 4.0f), default, false);
-                        Shader std = Shader.Find("Standard");
-                        Material outerM = new Material(std);
-                        outerM.SetFloat("_Mode", 3f);
-                        outerM.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
-                        outerM.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
-                        outerM.SetInt("_ZWrite", 0);
-                        outerM.EnableKeyword("_ALPHABLEND_ON");
-                        outerM.EnableKeyword("_EMISSION");
-                        outerM.renderQueue = 3060;
-                        outerM.color = new Color(0.22f, 0.91f, 1.0f, 0.48f);
-                        outerM.SetColor("_EmissionColor", new Color(0.32f, 0.95f, 1.0f) * 2.2f);
+                        if (_lightningShell == null)
+                        {
+                            Shader std = Shader.Find("Standard");
+                            Material outerM = new Material(std);
+                            outerM.SetFloat("_Mode", 3f);
+                            outerM.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
+                            outerM.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+                            outerM.SetInt("_ZWrite", 0);
+                            outerM.EnableKeyword("_ALPHABLEND_ON");
+                            outerM.EnableKeyword("_EMISSION");
+                            outerM.renderQueue = 3060;
+                            outerM.color = new Color(0.22f, 0.91f, 1.0f, 0.48f);
+                            outerM.SetColor("_EmissionColor", new Color(0.32f, 0.95f, 1.0f) * 2.2f);
+                            _lightningShell = outerM;
+                        }
                         ProceduralMeshes.AttachMesh(go.transform, "Shell",
                             ProceduralMeshes.GetSmoothSphere(18, 12), Vector3.zero, Vector3.one,
-                            outerM, default, false);
+                            _lightningShell, default, false);
                         for (int hi = 0; hi < 2; hi++)
                         {
                             GameObject ringQ = GameObject.CreatePrimitive(PrimitiveType.Quad);
@@ -2911,7 +2663,8 @@ namespace WarGod.Runtime
                             ringQ.transform.SetParent(go.transform, false);
                             ringQ.transform.localEulerAngles = hi == 0 ? new Vector3(38f, 0f, 22f) : new Vector3(-42f, 68f, 0f);
                             ringQ.transform.localScale = Vector3.one * 1.95f;
-                            Material rm = ProceduralMaterials.FromShader("Shaders/WarGodShockRing");
+                            if (_lightningRing[hi] == null) _lightningRing[hi] = ProceduralMaterials.FromShader("Shaders/WarGodShockRing");
+                            Material rm = _lightningRing[hi];
                             rm.SetColor("_Color", hi == 0 ? new Color(0.28f, 0.94f, 1f) : new Color(0.85f, 0.98f, 1f));
                             rm.SetColor("_InnerColor", Color.white);
                             ringQ.GetComponent<Renderer>().sharedMaterial = rm;
@@ -2940,7 +2693,8 @@ namespace WarGod.Runtime
             CleanupViews(_orbViews, aliveOrbs);
 
             // Sync Slashes (Dismantle invisible shimmering blade / Fuga flaming arrow)
-            HashSet<int> aliveSl = new HashSet<int>();
+            var aliveSl = _aliveIds;
+            aliveSl.Clear();
             for (int i = 0; i < e.slashes.Count; i++)
             {
                 ShinjukuSlash sl = e.slashes[i]; aliveSl.Add(sl.id);
@@ -2968,11 +2722,16 @@ namespace WarGod.Runtime
             CleanupViews(_slashViews, aliveSl);
         }
 
+        private static float TargetHeight(ShinjukuEngine e)
+        {
+            return e.phase == ShinjukuPhase.AngelBattle && e.r11LockTarget == 0 && e.angelAlive ? e.angelY : 0f;
+        }
+
         private void UpdateCamera(float dt)
         {
             if (_cam == null || _engine == null) return;
             ShinjukuEngine e = _engine;
-            Vector3 shakeOff = e.shake > 0f
+            Vector3 shakeOff = !_calm && e.shake > 0f
                 ? new Vector3(UnityEngine.Random.Range(-e.shake, e.shake), UnityEngine.Random.Range(-e.shake, e.shake), 0f) * 0.25f
                 : Vector3.zero;
 
@@ -3249,7 +3008,8 @@ namespace WarGod.Runtime
             // Lock-on smooth yaw tracking during active duels (paused briefly during Maki zero-CE stealth!)
             float ex = e.ActiveEnemyX(), ez = e.ActiveEnemyZ();
             float gDist = GameMath.Hypot(ex - e.sukunaX, ez - e.sukunaZ);
-            bool inDuel = e.phase == ShinjukuPhase.Battle || e.phase == ShinjukuPhase.KashimoBattle || e.phase == ShinjukuPhase.YujiHigurumaBattle || e.phase == ShinjukuPhase.YutaYujiBattle || (e.phase == ShinjukuPhase.MakiBattle && e.makiStealthT <= 0f) || e.phase == ShinjukuPhase.KusakabeBattle || e.phase == ShinjukuPhase.MiguelLarueBattle || e.phase == ShinjukuPhase.AwakenedYujiBattle || e.phase == ShinjukuPhase.TodoYujiBattle || e.phase == ShinjukuPhase.YujoBattle || e.phase == ShinjukuPhase.AngelBattle || e.phase == ShinjukuPhase.YujiDomainBattle || e.phase == ShinjukuPhase.FinaleLastStand;
+            bool inDuel = ShinjukuRounds.IsBattle(e.phase) && !(e.phase == ShinjukuPhase.MakiBattle && e.makiStealthT > 0f);
+            _followHeight = Mathf.Lerp(_followHeight, e.lockOn ? TargetHeight(e) : 0f, 1f - Mathf.Exp(-8f * dt));
             if (e.lockOn && inDuel && gDist > 0.65f)
             {
                 float targetYaw = Mathf.Atan2(-(ex - e.sukunaX), -(ez - e.sukunaZ));
@@ -3260,20 +3020,21 @@ namespace WarGod.Runtime
             if (_isFps)
             {
                 _cam.fieldOfView = 72f;
-                float cp = Mathf.Cos(_camPitch);
-                Vector3 fwd = new Vector3(-Mathf.Sin(_camYaw) * cp, Mathf.Sin(_camPitch), -Mathf.Cos(_camYaw) * cp);
+                float aimPitch = Mathf.Clamp(_camPitch + Mathf.Atan2(_followHeight, Mathf.Max(1f, gDist)), -1.4f, 1.4f);
+                float cp = Mathf.Cos(aimPitch);
+                Vector3 fwd = new Vector3(-Mathf.Sin(_camYaw) * cp, Mathf.Sin(aimPitch), -Mathf.Cos(_camYaw) * cp);
                 _cam.transform.position = new Vector3(e.sukunaX, 1.62f, e.sukunaZ) + shakeOff;
                 _cam.transform.LookAt(_cam.transform.position + fwd * 12f);
             }
             else
             {
                 _cam.fieldOfView = 52f;
-                float dist = 10.5f;
-                Vector3 back = new Vector3(Mathf.Sin(_camYaw) * dist, 4.8f - _camPitch * 4.5f, Mathf.Cos(_camYaw) * dist);
+                float dist = 10.5f + _followHeight * .64f;
+                Vector3 back = new Vector3(Mathf.Sin(_camYaw) * dist, 4.8f + _followHeight * .25f - _camPitch * 4.5f, Mathf.Cos(_camYaw) * dist);
                 Vector3 want = new Vector3(e.sukunaX, 0f, e.sukunaZ) + back;
                 _cam.transform.position = Vector3.Lerp(_cam.transform.position, want, Mathf.Clamp01(dt * 12f)) + shakeOff;
-                Vector3 lookAt = e.lockOn
-                    ? Vector3.Lerp(new Vector3(e.sukunaX, 1.4f, e.sukunaZ), new Vector3(ex, 1.4f, ez), 0.42f)
+                Vector3 lookAt = e.lockOn && inDuel
+                    ? Vector3.Lerp(new Vector3(e.sukunaX, 1.4f, e.sukunaZ), new Vector3(ex, 1.4f + _followHeight, ez), 0.42f)
                     : new Vector3(e.sukunaX, 1.6f, e.sukunaZ);
                 _cam.transform.LookAt(lookAt);
             }
@@ -3288,7 +3049,7 @@ namespace WarGod.Runtime
             lr.positionCount = segs;
             lr.startWidth = 0.24f; lr.endWidth = 0.14f;
             Material m = ProceduralMaterials.Unlit(hex, 3.2f);
-            lr.material = m;
+            lr.sharedMaterial = m;
             for (int i = 0; i < segs; i++)
             {
                 float u = i / (float)(segs - 1);
@@ -3297,7 +3058,7 @@ namespace WarGod.Runtime
                     p += new Vector3(UnityEngine.Random.Range(-0.9f, 0.9f), UnityEngine.Random.Range(-0.5f, 0.8f), UnityEngine.Random.Range(-0.9f, 0.9f));
                 lr.SetPosition(i, p);
             }
-            _tempBolts.Add(new FxBolt { go = go, mat = m, t = 0f, dur = 0.22f });
+            _tempBolts.Add(new FxBolt { go = go, t = 0f, dur = 0.22f });
         }
 
         private void TickTempBolts(float dt)
@@ -3309,24 +3070,23 @@ namespace WarGod.Runtime
                 if (b.t >= b.dur)
                 {
                     if (b.go != null) Destroy(b.go);
-                    if (b.mat != null) Destroy(b.mat);
                     _tempBolts.RemoveAt(i);
                 }
             }
         }
 
-        private static void CleanupViews(Dictionary<int, GameObject> dict, HashSet<int> alive)
+        private void CleanupViews(Dictionary<int, GameObject> dict, HashSet<int> alive)
         {
-            List<int> dead = null;
+            List<int> dead = _expiredIds;
+            dead.Clear();
             foreach (var kv in dict)
             {
                 if (!alive.Contains(kv.Key))
                 {
-                    if (dead == null) dead = new List<int>();
                     dead.Add(kv.Key);
                 }
             }
-            if (dead != null)
+            if (dead.Count > 0)
             {
                 for (int i = 0; i < dead.Count; i++)
                 {
