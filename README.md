@@ -1,0 +1,163 @@
+# 咒术回战 · 新宿决战（Unity 3D 独立版）
+
+> 一款基于 Unity 2022.3 LTS 制作的 Windows 3D Boss Rush 动作游戏。玩家将操控两面宿傩，从第 1 战「五条悟」一路打完整个新宿十二连战，直到第 12 战虎杖领域「神秘农家乐」、钉崎野蔷薇「共鸣」与双结局终幕。
+
+工程采用 **Unity 2022.3 LTS（Built-in 渲染管线 + Post Processing Stack v2）**、**Blender 5.x 程序化角色与道具管线**，以及 **纯 C# 5.0 零引擎依赖的战斗核心**，支持脱离 Unity 直接使用 `.NET Framework 4.0 csc.exe` 编译并运行无头回归测试。
+
+---
+
+## 快速试玩（Windows 免安装版）
+
+前往 Release 页面下载已打包好的独立客户端：
+
+- **Release 页面**：[新宿决战 · Unity 3D 独立版 1.1.0（`v1.1.0-unity`）](https://github.com/Nikaidou-Shinkuu/5t5-vs-sunuo/releases/tag/v1.1.0-unity)
+- **直接下载**：[ShinjukuShowdown-Unity-Win64.zip](https://github.com/Nikaidou-Shinkuu/5t5-vs-sunuo/releases/download/v1.1.0-unity/ShinjukuShowdown-Unity-Win64.zip)（约 43.50 MB，共 130 个文件，解压后约 97.54 MB）
+- **完整性校验**：[SHA256SUMS.txt](https://github.com/Nikaidou-Shinkuu/5t5-vs-sunuo/releases/download/v1.1.0-unity/SHA256SUMS.txt)
+
+### 运行说明
+
+1. 完整解压压缩包，保持 `shinjuku-showdown/` 目录结构完整（需同时保留 `新宿决战.exe`、`UnityPlayer.dll`、`UnityCrashHandler64.exe`、`MonoBleedingEdge/` 与 `新宿决战_Data/`）。
+2. 双击 `新宿决战.exe` 即可启动，**无需安装 Unity 编辑器或联网**。
+3. 运行环境：Windows 10 / 11 x64（需支持 Direct3D 11）。程序未做商业代码签名，若系统弹出提示可自行核对 SHA-256 后运行。
+
+---
+
+## 新宿十二连战全关卡一览
+
+游戏包含完整的 **12 连战标题主菜单** 以及 **暂停菜单 11 关直跳** 功能，各关卡机制如下：
+
+| 关卡 | 对手 | 核心机制与演出亮点 |
+| :--- | :--- | :--- |
+| **第 1 战** | 五条悟 | 无下限、魔虚罗适应条、苍 / 赫 / 无量空处 / 落花之情、虚式·茈、空间斩 |
+| **第 2 战** | 鹿紫云一 | 幻兽琥珀 180s、雷球与麻痹、「原身，启动！」、网格空间斩 |
+| **第 3 战** | 虎杖悠仁 & 日车宽见 | 诛伏赐死法庭 3 选 1、处刑人之剑 80% 伤、随机没收技能 18s |
+| **第 4 战** | 虎杖悠仁 & 乙骨忧太 + 里香 | 真赝相爱、`[X]` 弥虚葛笼、雅各布天梯、251 话世界斩 |
+| **第 5 战** | 禅院真希 | 0.7s 释魂刀偷袭、弹反远程解、零咒力隐身、253 话黑闪 |
+| **第 6 战** | 日下部笃也 | 新阴流简易领域自动拦截、断刀咒力刃、254 话 X 斩 |
+| **第 7 战** | 米格尔 & 拉鲁 | 祈祷歌、硬核心抓 0.6s 僵直拉扯、256 话虎杖黑闪 |
+| **第 8 战** | 觉醒虎杖 & 胀相 | 7 层黑闪、裁剪解、超新星 / 穿血 / 血盾、自动 258–259 话 99s 御厨子与究极灶开 |
+| **第 9 战** | 觉醒虎杖 & 东堂葵 | 硬核 2.5s 不义游戏·改 4 循环（含假动作）、咒力石换位闪避、看穿 4 次反制、261 话无缝转场 |
+| **第 10 战** | 乙骨忧太（骨条悟 / Yujo） | 硬核原著无下限、篮球缩壳领域对拼、35% 血狗卷录音机「别动」、未完全掌控虚式·茈与 12s 熔断、120s 复制时限衔接第 11 战 |
+| **第 11 战** | 来栖华（天使）& 虎杖 & 东堂 | 高空悬停雅各布天梯、光柱内 `[Shift]` / `[RMB]` 踏碎石逆光攀梯破防 4.5s、15% 血 264 话逆光黑闪、东堂退场、宿傩四臂完整复原回满血蓝 |
+| **第 12 战** | 虎杖领域「神秘农家乐」& 钉崎野蔷薇「共鸣」 | 故乡雪原过场（可 `[Space]` 跳过）、四手 `[X]` 弥虚葛笼、65% 血伏黑惠「十影影潭」、25% 血高专暗室 3D 实机切镜共鸣演出、双结局：原著真结局「诅咒之王的落幕」 / IF 隐藏结局「天上天下唯我独尊」 |
+
+---
+
+## 核心战斗机制与操作按键
+
+### 1000 点咒力条体系
+
+- **生命与机动**：十影宿傩 `500 HP` / 原身宿傩 `1000 HP`（含 `1%/s` 被动回血）；移速与闪避 -30%。
+- **咒力获取与消耗**（上限 `1000`）：
+  - `[LMB]` 解 / `[RMB]` 捌：各回复 **`25`** 点咒力
+  - `[E]` 灶「开」：消耗 `100` 点咒力
+  - `[Z]` 世界斩：前摇 `2.0s`、消耗 `200` 点咒力、造成敌人生命上限 `10%` 伤害
+  - `[F]` 反转术式：消耗 **`300`** 点咒力（不足 300 时拦截提示）
+  - `[Q]` 伏魔御厨子：需**满 `1000`** 咒力开启，每秒扣 **`150`** 点（归零强制解除），且伏魔御厨子造成的伤害不会触发黑闪
+  - **黑闪回蓝**：普通攻击触发黑闪直接回满 `1000` 咒力
+
+### 操作按键
+
+| 按键 | 功能说明 |
+| :--- | :--- |
+| `W` `A` `S` `D` / 方向键 | 移动 |
+| 鼠标左键 (`LMB`) | 解（远程斩击，+25 咒力） |
+| 鼠标右键 (`RMB`) | 捌（近身斩击，+25 咒力；第 11 战光柱内可触发踏碎石攀梯） |
+| `Shift` | 闪避 / 冲刺（躲避必杀、挣脱束缚、第 11 战逆光攀梯） |
+| `E` | 灶「开」（消耗 100 咒力） |
+| `Q` | 伏魔御厨子（满 1000 咒力开启，每秒消耗 150 咒力，支持领域对拼） |
+| `C` | 十影法 |
+| `F` | 反转术式（消耗 300 咒力回血） |
+| `Z` | 世界斩（原身解锁，2.0s 前摇，消耗 200 咒力，造成敌人生命上限 10% 伤害） |
+| `X` | 弥虚葛笼（抵御领域必中效果；第 12 战四手维持期间上方两手仍可攻击） |
+| `R` / `Space` | 释放空间斩（条件满足时）/ 跳过过场动画 |
+| `1` / `2` / `3` | 第 3 战「诛伏赐死」法庭辩护选择 |
+| `Tab` | 切换锁定目标 |
+| `V` | 切换第一人称 / 第三人称视角 |
+| `Esc` / `P` | 暂停菜单（含选关直跳与返回标题） |
+
+---
+
+## 项目结构
+
+```text
+5t5-vs-sunuo/
+├── Assets/
+│   ├── Editor/
+│   │   └── ShinjukuBuildTool.cs           # 主场景生成、AlwaysIncludedShaders 与 Windows x64 打包工具
+│   ├── Resources/                         # 54 个 Blender 导出 FBX 模型与战斗/死亡 BGM
+│   └── Scripts/
+│       ├── Core/
+│       │   ├── GameConfig.cs              # 全局数值配置
+│       │   └── ShinjukuEngine.cs          # 纯 C# 5.0 战斗核心逻辑（零 UnityEngine 依赖）
+│       └── Runtime/
+│           ├── AudioManager.cs            # 音频管理
+│           ├── KeybindManager.cs          # 键位管理基建
+│           ├── ProceduralMaterials.cs     # PBR / 自发光 / 高粗糙度动漫材质工具
+│           ├── ProceduralMeshes.cs        # 多材质槽自动挂载工具
+│           ├── ShinjukuController.cs      # 战斗输入驱动、运镜、3D 切镜演出与灯光雾效
+│           ├── ShinjukuFaceTextures.cs    # 15 张 512×512 抗锯齿赛璐璐脸贴图
+│           ├── ShinjukuModels.cs          # 全员 3D Rig、场景、VFX 与暗室装配器
+│           ├── ShinjukuStandaloneBootstrap.cs  # 独立启动引导与 CLI 截图入口
+│           ├── ShinjukuUI.cs              # 12 连战标题页、暂停直跳、HUD 与双结局结算卡
+│           └── VfxManager.cs              # 特效管理
+├── Packages/                              # Unity 包依赖配置
+├── ProjectSettings/                       # Unity 工程设置
+├── Tests/                                 # 6 套无头 C# 5.0 回归测试（Ce / R56 / R78 / R9 / R10 / Finale）
+├── Tools/                                 # Blender 5.x 角色雕刻与场景道具导出脚本
+└── 交接文案.md                            # 完整开发架构、数值规范与工程避坑清单
+```
+
+---
+
+## 开发、测试与构建
+
+### 环境要求
+
+- **Unity**：`2022.3 LTS`（原开发环境 `2022.3.62f2`，Built-in 渲染管线 + Post Processing Stack v2）
+- **.NET 编译工具**：Windows 自带 `.NET Framework 4.0` `csc.exe`（用于无头逻辑测试）
+- **Blender**（可选）：`Blender 5.x`（仅在需要重新雕刻或导出 FBX 时使用）
+
+> **跨电脑迁移提示**：首次在本机重新打包或导出模型前，请先检查并修改以下 2 处硬编码路径：
+> 1. `Assets/Editor/ShinjukuBuildTool.cs` 第 96 行的打包输出目录 `outDir`。
+> 2. `Tools/char_sculpt_lib.py` 及 `Tools/generate_*_assets.py` 中的 `OUT_DIR`。
+
+### 运行 6 套无头 C# 5.0 测试
+
+核心逻辑 `Assets/Scripts/Core/ShinjukuEngine.cs` 严格遵循 **C# 5.0** 语法（禁用字符串插值 `$""`、`?.`、`=>` 表达式体成员），可脱离 Unity 直接编译并运行：
+
+```powershell
+# 示例：编译并运行指定测试（<Name> 可选 ShinjukuCeTest / ShinjukuR56Test / ShinjukuR78Test / ShinjukuR9Test / ShinjukuR10Test / ShinjukuFinaleTest）
+C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /out:Tests\<Name>.exe Assets\Scripts\Core\GameConfig.cs Assets\Scripts\Core\ShinjukuEngine.cs Tests\<Name>.cs
+.\Tests\<Name>.exe
+```
+
+### 打包 Windows x64 `.exe`
+
+- **Unity 编辑器菜单**：依次点击 `Shinjuku/1. 生成主场景 (ShinjukuMain.unity)` 和 `Shinjuku/2. 一键打包 Windows x64 (.exe)`。
+- **命令行批处理打包**（替换为本机 Unity 与仓库路径）：
+
+```powershell
+<Unity.exe> -batchmode -quit -nographics -projectPath <RepoPath> -executeMethod Shinjuku.Editor.ShinjukuBuildTool.BuildWindowsCLI -logFile <build.log>
+```
+
+### Blender 资产导出与实机 D3D11 截图参数
+
+```powershell
+# Blender 后台导出角色/道具 FBX
+<blender.exe> --background --python Tools\<script>.py
+```
+
+启动 `新宿决战.exe` 时配合 `-screen-fullscreen 0 -screen-width 1280 -screen-height 720 -logFile <run.log>`，可使用以下 CLI 参数进行自动化截图验收：
+
+- `-captureTitle <png>`、`-testBattleCapture <png>`、`-testR3Capture <png>` .. `-testR12Capture <png>`
+- `-testNobaraCutscene <png>`（钉崎野蔷薇暗室共鸣切镜）
+- `-testCastShow0 <png>`（Hero 5 人）、`-testCastShow1 <png>`（R3–R9 9 人）、`-testCastShow2 <png>`（来栖华 + 眼罩野蔷薇 + 黑泥宿傩）
+
+更多关于材质粗糙度、Blender→Unity 坐标映射、Shader 裁剪避坑等细节，请查阅 [交接文案.md](./交接文案.md)。
+
+---
+
+## 说明
+
+本项目为非商业同人学习与技术展示作品，无商业代码签名。《咒术回战》原作及相关角色知识产权归芥见下下及相关版权方所有。
