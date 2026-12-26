@@ -57,6 +57,8 @@ def build_agito():
         ], segs=12)
         for sx in (-0.06, 0.0, 0.06):
             add_hair_strand(p[slot], [
+                # Seat the root in the existing foot, leaving the claw tip in place.
+                (Vector((sx * 0.76, -0.012, -0.995)), 0.026, 0.021),
                 (Vector((sx, -0.06, -1.08)), 0.028, 0.022),
                 (Vector((sx * 1.1, -0.24, -1.12)), 0.012, 0.012),
             ], segs=5)

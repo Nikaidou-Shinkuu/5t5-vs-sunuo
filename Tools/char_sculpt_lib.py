@@ -363,9 +363,21 @@ def build_anime_head_and_face(skin_bm, face_bm, scale=1.0, neck_len=0.14):
 # ---------------------------------------------------------------------------
 def build_sculpted_hand(bm, wrist_pos, side=1.0, scale=1.0, fist=False):
     """5-finger sculpted anime hand extending downward (-Z) from wrist_pos."""
-    # Palm
-    add_ellipsoid(bm, wrist_pos + Vector((0.0, 0.0, -0.048 * scale)),
-                  0.044 * scale, 0.024 * scale, 0.052 * scale, segs=10, rings=8)
+    # Seat the palm securely inside the forearm cap while preserving the
+    # existing finger joints, fingertips and weapon grip coordinates.
+    sections = (
+        (0.028, 0.032, 0.030),
+        (0.000, 0.035, 0.029),
+        (-0.029, 0.042, 0.030),
+        (-0.057, 0.045, 0.032),
+        (-0.081, 0.038, 0.029),
+        (-0.098, 0.019, 0.021),
+    )
+    angles = [i * math.tau / 10 for i in range(10)]
+    add_loft(bm, [
+        [wrist_pos + Vector((rx * math.cos(a), ry * math.sin(a), z)) * scale for a in angles]
+        for z, rx, ry in sections
+    ])
     # 4 Fingers (index, middle, ring, pinky) slightly curled inward
     curl = 0.036 if fist else 0.016
     offsets_y = (-0.024, -0.008, 0.008, 0.022)
@@ -379,7 +391,8 @@ def build_sculpted_hand(bm, wrist_pos, side=1.0, scale=1.0, fist=False):
     t_base = wrist_pos + Vector((0.0, -0.032 * scale, -0.038 * scale))
     t_mid = t_base + Vector((-side * 0.022 * scale, -0.026 * scale, -0.028 * scale))
     t_tip = t_mid + Vector((-side * 0.012 * scale, -0.014 * scale, -0.022 * scale))
-    add_tube(bm, [(t_base, 0.013 * scale), (t_mid, 0.010 * scale), (t_tip, 0.007 * scale)], segs=6)
+    thumb_root = wrist_pos + Vector((0.0, -0.020 * scale, -0.038 * scale))
+    add_tube(bm, [(thumb_root, 0.013 * scale), (t_mid, 0.010 * scale), (t_tip, 0.007 * scale)], segs=6)
 
 
 def build_sculpted_arm(sleeve_bm, skin_bm, cuff_bm, side=1.0, length=0.48, radius=0.072,
@@ -389,24 +402,26 @@ def build_sculpted_arm(sleeve_bm, skin_bm, cuff_bm, side=1.0, length=0.48, radiu
     add_ellipsoid(sleeve_bm if sleeve_frac > 0.25 else skin_bm,
                   Vector((-side * 0.035, 0.0, -0.025)), radius * 1.28, radius * 1.12, radius * 1.12, segs=12, rings=8)
 
-    pts_sleeve = []
-    pts_skin = []
-    for k in range(7):
-        t = k / 6.0
-        z = -t * length
+    def ring(t, cloth):
         r = radius * (1.02 - 0.16 * t + 0.10 * math.sin(t * math.pi * 2.0))
-        if flare_cuff and t > 0.45:
+        if cloth and flare_cuff and t > 0.45:
             r += (t - 0.45) * radius * 0.95
-        pos = Vector((side * 0.012 * t, 0.0, z))
-        if t <= sleeve_frac + 0.02:
-            pts_sleeve.append((pos, r * 1.04))
-        if t >= sleeve_frac - 0.06:
-            pts_skin.append((pos, r * 0.86))
+        radius_at_t = r * (1.04 if cloth else 0.86)
+        if not cloth and t == 1.0:
+            radius_at_t = radius * 0.54
+        return Vector((side * 0.012 * t, 0.0, -t * length)), radius_at_t
 
-    if len(pts_sleeve) >= 2:
-        add_tube(sleeve_bm, pts_sleeve, segs=12)
-    if len(pts_skin) >= 2:
-        add_tube(skin_bm, pts_skin, segs=10)
+    # Sampling the sleeve and forearm on the same sixths left a missing
+    # section at some hems. Sample the actual hem and overlap beneath it.
+    samples = [i / 6.0 for i in range(7)]
+    if sleeve_frac > 0.0:
+        hem = min(sleeve_frac, 0.95)
+        cloth = [t for t in samples if t < hem - 0.06]
+        cloth.extend((hem - min(0.026, hem * 0.5), hem))
+        add_tube(sleeve_bm, [ring(t, True) for t in cloth], segs=12)
+        interior = [t for t in samples if hem + 0.10 < t < 1.0]
+        samples = [max(0.0, hem - 0.070), hem + 0.03] + interior + [1.0]
+    add_tube(skin_bm, [ring(t, False) for t in samples], segs=10)
 
     wrist_pos = Vector((side * 0.012, 0.0, -length))
     target_cuff = cuff_hand_bm if cuff_hand_bm is not None else cuff_bm
@@ -458,8 +473,13 @@ def build_sculpted_leg(pant_bm, shoe_bm, sole_bm=None, length=0.78, radius=0.088
     # Distinct protruding footwear sitting cleanly above ground plane
     z_foot = -length + 0.015
     sc = radius / 0.088
+    # The trouser hem is at a fixed height, independent of the boot width.
+    # Keep short boot shafts inside the trouser leg after subdivision.
+    shaft = max(0.11, boot_height) * sc
+    if shaft < 0.12:
+        shaft = 0.14
     add_tube(shoe_bm, [
-        (Vector((0.0, 0.0, -length + max(0.11, boot_height) * sc)), 0.068 * sc),
+        (Vector((0.0, 0.0, -length + shaft)), 0.068 * sc),
         (Vector((0.0, 0.0, -length + 0.04 * sc)), 0.066 * sc),
         (Vector((0.0, -0.02 * sc, z_foot)), 0.072 * sc),
     ], segs=12)

@@ -34,8 +34,8 @@ def build_angel():
     p = make_bmesh_dict([
         "Body__robe", "Body__sash", "Body__wings",
         "Head__skin", "Head__face", "Head__hair", "Head__halo",
-        "ArmL__robe", "ArmL__skin",
-        "ArmR__robe", "ArmR__skin", "ArmR__trumpet",
+        "ArmL__robe", "ArmL__skin", "ArmL__sash",
+        "ArmR__robe", "ArmR__skin", "ArmR__sash", "ArmR__trumpet",
         "LegL__robe", "LegL__shoe", "LegR__robe", "LegR__shoe",
     ])
     # Flowing sleeveless-shoulder angelic white robe
@@ -95,9 +95,9 @@ def build_angel():
               center=(0.0, 0.03, 0.285), rot_euler=(0.12, 0.0, 0.0))
 
     # Left & Right arms (wide angel robe sleeves)
-    build_sculpted_arm(p["ArmL__robe"], p["ArmL__skin"], p["Body__sash"], side=1.0,
+    build_sculpted_arm(p["ArmL__robe"], p["ArmL__skin"], p["ArmL__sash"], side=1.0,
                        length=0.45, radius=0.060, sleeve_frac=0.72, flare_cuff=True)
-    build_sculpted_arm(p["ArmR__robe"], p["ArmR__skin"], p["Body__sash"], side=-1.0,
+    build_sculpted_arm(p["ArmR__robe"], p["ArmR__skin"], p["ArmR__sash"], side=-1.0,
                        length=0.45, radius=0.060, sleeve_frac=0.72, flare_cuff=True)
 
     # Golden Jacob's Ladder trumpet held by right hand (Blender -X side, pointing forward -Y)
@@ -115,7 +115,9 @@ def build_angel():
     build_sculpted_leg(p["LegL__robe"], p["LegL__shoe"], length=0.76, radius=0.072, boot_height=0.08)
     build_sculpted_leg(p["LegR__robe"], p["LegR__shoe"], length=0.76, radius=0.072, boot_height=0.08)
 
-    export_char_fbx(p, "jjk_char_angel.fbx")
+    # Moving the cuffs off the body drops its trim below the automatic
+    # subdivision threshold. Keep that trim at its original resolution.
+    export_char_fbx(p, "jjk_char_angel.fbx", subsurf_exclude=("face", "glow", "eye", "heart", "sash"))
 
 
 # ---------------------------------------------------------------------------
@@ -127,8 +129,8 @@ def build_nobara():
     p = make_bmesh_dict([
         "Body__uniform", "Body__skirt", "Body__gold",
         "Head__skin", "Head__face", "Head__hair", "Head__eyepatch",
-        "ArmL__uniform", "ArmL__skin",
-        "ArmR__uniform", "ArmR__skin", "ArmR__hammer",
+        "ArmL__uniform", "ArmL__skin", "ArmL__gold",
+        "ArmR__uniform", "ArmR__skin", "ArmR__gold", "ArmR__hammer",
         "LegL__tights", "LegL__shoe", "LegR__tights", "LegR__shoe",
     ])
     # Jujutsu High female cropped jacket + high collar + gold buttons
@@ -176,9 +178,9 @@ def build_nobara():
     ], segs=6)
 
     # Arms + iconic steel carpenter hammer in RIGHT hand (-X)
-    build_sculpted_arm(p["ArmL__uniform"], p["ArmL__skin"], p["Body__gold"], side=1.0,
+    build_sculpted_arm(p["ArmL__uniform"], p["ArmL__skin"], p["ArmL__gold"], side=1.0,
                        length=0.45, radius=0.060, sleeve_frac=0.80, fist=True)
-    build_sculpted_arm(p["ArmR__uniform"], p["ArmR__skin"], p["Body__gold"], side=-1.0,
+    build_sculpted_arm(p["ArmR__uniform"], p["ArmR__skin"], p["ArmR__gold"], side=-1.0,
                        length=0.45, radius=0.060, sleeve_frac=0.80, fist=True)
 
     # Nobara's hammer extending cleanly from right fist along forward (-Y)
