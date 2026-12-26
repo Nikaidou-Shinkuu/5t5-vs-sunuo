@@ -1,6 +1,12 @@
-# 新宿决战 1.1
+# 新宿决战 · 夜幕 1.1
 
-本次改动基于 [Nikaidou-Shinkuu/5t5-vs-sunuo 的 d8678f7](https://github.com/Nikaidou-Shinkuu/5t5-vs-sunuo/tree/d8678f748d41f53e5df395d54953c6761b52f6d3)。保留了 Unity 工程，另提供《新宿决战 · 夜幕》Windows 客户端。两者共用 `GameConfig.cs`、`ShinjukuEngine.cs` 和 `ShinjukuSession.cs`，都有 12 战、两种难度、关卡练习和双结局。两者的界面、模型、演出和存档独立。
+**[下载 Windows x64 免安装版](https://github.com/Nikaidou-Shinkuu/5t5-vs-sunuo/releases/download/v1.1.0/Nightfall-Win64.zip)**　·　[实机演示（30 秒）](https://github.com/Nikaidou-Shinkuu/5t5-vs-sunuo/releases/download/v1.1.0/Nightfall-Gameplay.mp4)　·　[Blender 角色库](https://github.com/Nikaidou-Shinkuu/5t5-vs-sunuo/releases/download/v1.1.0/Nightfall-Cast.blend)　·　[全部下载与校验值](https://github.com/Nikaidou-Shinkuu/5t5-vs-sunuo/releases/tag/v1.1.0)
+
+![Windows 客户端主菜单](docs/Nightfall-Title.png)
+
+仓库包含原 Unity 工程和《新宿决战 · 夜幕》Windows 独立客户端。两者共用 `GameConfig.cs`、`ShinjukuEngine.cs` 和 `ShinjukuSession.cs`，支持十二连战、标准与辅助难度、关卡练习和双结局。Windows 版采用原创三维造型和独立渲染器，两种客户端分别保存设置与进度。
+
+[操作指南](Desktop/Quickstart.txt)　·　[实测与修改记录](docs/validation.md)　·　[Unity 工程交接](交接文案.md)　·　[原创模型总览](https://github.com/Nikaidou-Shinkuu/5t5-vs-sunuo/releases/download/v1.1.0/Nightfall-Cast.png)
 
 ## 直接游玩
 
@@ -37,7 +43,7 @@
 .\Tools\TestDesktop.ps1
 ```
 
-- 使用 Windows 的 .NET Framework 编译器，以 C# 5 编译。首次构建会从 [raylib 5.5 官方发行页](https://github.com/raysan5/raylib/releases/tag/5.5) 下载 Windows x64 库并校验压缩包和 DLL。离线构建可用 `-Raylib` 指定本次成品目录中的 `raylib.dll`。
+- 使用 Windows 的 .NET Framework 编译器，以 C# 5 编译。首次构建会从 [raylib 5.5 官方发行页](https://github.com/raysan5/raylib/releases/tag/5.5) 下载 Windows x64 库并校验压缩包和 DLL。离线构建可用 `-Raylib` 指定免安装包中的 `raylib.dll`。
 - 成品写入 `Builds\Desktop`。资源嵌入程序，只有渲染库作为外部 DLL。每轮构建默认从源码跑测试，可以显式加 `-SkipTests`。
 - `TestDesktop.ps1` 会在隐藏窗口中使用真实图形设备执行检查，使用隔离的测试存档，日志与截图写进 `Logs`。它会验证菜单操作、全关卡进入、战败重试、视角切换、改键、读档、多个分辨率和全部原创模型。
 
@@ -93,6 +99,5 @@ $bin = Get-ChildItem .\Logs -Recurse -Filter costumes.bin | Sort-Object LastWrit
 ## 文件与素材
 
 - [依赖与字体说明](Desktop/Fonts/README.md) 列出依赖版本、来源、字体子集的生成方法与许可。
-- 两段配乐 `night_menu.ogg`、`night_arena.ogg` 使用 Sound 新生成。独立客户端使用程序化动作音效。Unity 的旧音乐引用仅在本地对应文件存在时可用。交付副本未下载上游两首 MP3，缺少原失败音轨时使用失败音效。
-- 本地工程以选择性检出保留原 Unity 素材和源文件，省略上游 MP3、其元数据和历史测试程序。补丁不会删除原仓库里的这些文件。Windows 免安装包只使用本次的原创造型、音画资源、字体子集及开源渲染库。
-- 本次是本地改动，未推送远端，也未在 GitHub 发布新版本。
+- 配乐 `night_menu.ogg` 和 `night_arena.ogg` 由 Sound 生成，桌面客户端使用程序化动作音效。Windows 免安装包未包含原 Unity 角色模型或旧版 MP3。
+- 源码测试会重新编译到 `Builds/Tests`，无需运行历史版本中提交的测试 EXE。
