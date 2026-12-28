@@ -1,5 +1,5 @@
 // Native GPU ParticleSystem + custom HLSL shader VFX manager for Shinjuku Showdown
-// (GPU burst & ambient particle pools, SlashArcs, and ShockRings — stripped of unreferenced legacy WarGod/Yharnam sync methods).
+// (GPU burst & ambient particle pools, pooled SlashArcs and ShockRings with static Shader caching).
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -7,6 +7,8 @@ namespace WarGod.Runtime
 {
     public class VfxManager : MonoBehaviour
     {
+        private const int MAX_FX_POOL = 48;
+
         private class FxItem
         {
             public GameObject go;
@@ -18,6 +20,8 @@ namespace WarGod.Runtime
         private ParticleSystem _burstPS;
         private ParticleSystem _ambientPS;
         private readonly List<FxItem> _fx = new List<FxItem>();
+        private readonly Stack<FxItem> _arcPool = new Stack<FxItem>();
+        private readonly Stack<FxItem> _ringPool = new Stack<FxItem>();
         private GameObject _lockReticle;
 
         public void Init()
@@ -33,10 +37,10 @@ namespace WarGod.Runtime
             main.gravityModifier = 0.55f;
             var em = _burstPS.emission; em.enabled = false;
             var ren = bp.GetComponent<ParticleSystemRenderer>();
-            Shader pSh = Shader.Find("Legacy Shaders/Particles/Additive");
-            if (pSh == null) pSh = Shader.Find("Particles/Additive");
-            if (pSh == null) pSh = Shader.Find("Sprites/Default");
-            Material pMat = new Material(pSh != null ? pSh : Shader.Find("Unlit/Color"));
+            Shader pSh = ProceduralMaterials.GetShader("Legacy Shaders/Particles/Additive");
+            if (pSh == null) pSh = ProceduralMaterials.GetShader("Particles/Additive");
+            if (pSh == null) pSh = ProceduralMaterials.GetShader("Sprites/Default");
+            Material pMat = new Material(pSh != null ? pSh : ProceduralMaterials.GetShader("Unlit/Color"));
             if (pMat.HasProperty("_TintColor")) pMat.SetColor("_TintColor", new Color(1f, 1f, 1f, 0.85f));
             if (pMat.HasProperty("_Color")) pMat.SetColor("_Color", Color.white);
             ren.material = pMat;
@@ -64,13 +68,46 @@ namespace WarGod.Runtime
             _lockReticle.SetActive(false);
         }
 
+        private void ReleaseFx(FxItem f)
+        {
+            if (f == null) return;
+            Stack<FxItem> pool = f.kind == "arc" ? _arcPool : _ringPool;
+            if (f.go != null && f.mat != null && pool.Count < MAX_FX_POOL)
+            {
+                f.go.SetActive(false);
+                pool.Push(f);
+            }
+            else
+            {
+                if (f.go != null) Destroy(f.go);
+                if (f.mat != null) Destroy(f.mat);
+            }
+        }
+
+        private FxItem AcquireFx(string kind, string shaderResourcePath)
+        {
+            Stack<FxItem> pool = kind == "arc" ? _arcPool : _ringPool;
+            while (pool.Count > 0)
+            {
+                FxItem cached = pool.Pop();
+                if (cached != null && cached.go != null && cached.mat != null)
+                {
+                    cached.t = 0f;
+                    cached.go.SetActive(true);
+                    return cached;
+                }
+            }
+            GameObject go = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            Destroy(go.GetComponent<Collider>());
+            go.transform.SetParent(transform, false);
+            Material m = ProceduralMaterials.FromShader(shaderResourcePath);
+            go.GetComponent<Renderer>().sharedMaterial = m;
+            return new FxItem { go = go, mat = m, kind = kind };
+        }
+
         public void ClearDynamicViews()
         {
-            for (int i = 0; i < _fx.Count; i++)
-            {
-                if (_fx[i].go != null) Destroy(_fx[i].go);
-                if (_fx[i].mat != null) Destroy(_fx[i].mat);
-            }
+            for (int i = 0; i < _fx.Count; i++) ReleaseFx(_fx[i]);
             _fx.Clear();
 
             if (_burstPS != null) _burstPS.Clear();
@@ -107,32 +144,32 @@ namespace WarGod.Runtime
 
         public void SpawnSlashArc(Vector3 pos, float yawRad, float radius, int colorHex, int coreHex, float dur = 0.28f)
         {
-            GameObject go = GameObject.CreatePrimitive(PrimitiveType.Quad);
-            Destroy(go.GetComponent<Collider>());
-            go.transform.SetParent(transform, false);
-            go.transform.position = pos;
-            go.transform.rotation = Quaternion.Euler(90f, yawRad * Mathf.Rad2Deg - 90f, 0f);
-            go.transform.localScale = Vector3.one * radius * 2f;
-            Material m = ProceduralMaterials.FromShader("Shaders/WarGodSlashArc");
-            if (m.HasProperty("_Color")) m.SetColor("_Color", ProceduralMaterials.HexColor(colorHex));
-            if (m.HasProperty("_CoreColor")) m.SetColor("_CoreColor", ProceduralMaterials.HexColor(coreHex));
-            go.GetComponent<Renderer>().sharedMaterial = m;
-            _fx.Add(new FxItem { go = go, mat = m, dur = dur, targetScale = radius * 2.5f, kind = "arc" });
+            FxItem item = AcquireFx("arc", "Shaders/WarGodSlashArc");
+            item.go.transform.position = pos;
+            item.go.transform.rotation = Quaternion.Euler(90f, yawRad * Mathf.Rad2Deg - 90f, 0f);
+            item.go.transform.localScale = Vector3.one * radius * 2f;
+            if (item.mat.HasProperty("_Color")) item.mat.SetColor("_Color", ProceduralMaterials.HexColor(colorHex));
+            if (item.mat.HasProperty("_CoreColor")) item.mat.SetColor("_CoreColor", ProceduralMaterials.HexColor(coreHex));
+            if (item.mat.HasProperty("_Progress")) item.mat.SetFloat("_Progress", 0f);
+            item.t = 0f;
+            item.dur = dur;
+            item.targetScale = radius * 2.5f;
+            _fx.Add(item);
         }
 
         public void SpawnShockRing(Vector3 pos, float targetR, int colorHex, float dur = 0.48f, int innerHex = 0xfff5d8)
         {
-            GameObject go = GameObject.CreatePrimitive(PrimitiveType.Quad);
-            Destroy(go.GetComponent<Collider>());
-            go.transform.SetParent(transform, false);
-            go.transform.position = pos;
-            go.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
-            go.transform.localScale = Vector3.one * 0.5f;
-            Material m = ProceduralMaterials.FromShader("Shaders/WarGodShockRing");
-            if (m.HasProperty("_Color")) m.SetColor("_Color", ProceduralMaterials.HexColor(colorHex));
-            if (m.HasProperty("_InnerColor")) m.SetColor("_InnerColor", ProceduralMaterials.HexColor(innerHex));
-            go.GetComponent<Renderer>().sharedMaterial = m;
-            _fx.Add(new FxItem { go = go, mat = m, dur = dur, targetScale = targetR * 2f, kind = "ring" });
+            FxItem item = AcquireFx("ring", "Shaders/WarGodShockRing");
+            item.go.transform.position = pos;
+            item.go.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
+            item.go.transform.localScale = Vector3.one * 0.5f;
+            if (item.mat.HasProperty("_Color")) item.mat.SetColor("_Color", ProceduralMaterials.HexColor(colorHex));
+            if (item.mat.HasProperty("_InnerColor")) item.mat.SetColor("_InnerColor", ProceduralMaterials.HexColor(innerHex));
+            if (item.mat.HasProperty("_Progress")) item.mat.SetFloat("_Progress", 0f);
+            item.t = 0f;
+            item.dur = dur;
+            item.targetScale = targetR * 2f;
+            _fx.Add(item);
         }
 
         public void Tick(float dt)
@@ -146,8 +183,7 @@ namespace WarGod.Runtime
                 if (f.kind == "ring") f.go.transform.localScale = Vector3.one * Mathf.Lerp(0.5f, f.targetScale, k);
                 if (f.t >= f.dur)
                 {
-                    if (f.go != null) Destroy(f.go);
-                    if (f.mat != null) Destroy(f.mat);
+                    ReleaseFx(f);
                     _fx.RemoveAt(i);
                 }
             }
