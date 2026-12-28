@@ -1,0 +1,34 @@
+name: Auto Split ShinjukuEngine (One-Shot)
+on:
+  push:
+    branches: [ "refactor/phase3-split-engine" ]
+permissions:
+  contents: write
+jobs:
+  split-and-verify:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refactor/phase3-split-engine
+      - name: Run splitter if script exists
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "Tools/_tmp_split_engine.py")) { exit 0 }
+          python Tools/_tmp_split_engine.py
+          $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+          New-Item -ItemType Directory -Force -Path "$RUNNER_TEMP\split_check" | Out-Null
+          $coreFiles = Get-ChildItem -Path "Assets\Scripts\Core\*.cs" | ForEach-Object { $_.FullName }
+          foreach ($t in (Get-ChildItem -Path "Tests\Shinjuku*Test.cs" | Sort-Object Name)) {
+            $exe = Join-Path "$RUNNER_TEMP\split_check" "$($t.BaseName).exe"
+            & $csc /nologo /target:exe /out:$exe $t.FullName @coreFiles
+            if ($LASTEXITCODE -ne 0) { throw "Compile failed: $($t.Name)" }
+            & $exe
+            if ($LASTEXITCODE -ne 0) { throw "Test failed: $($t.Name)" }
+          }
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git rm -f Tools/_tmp_split_engine.py .github/workflows/_run_split_once.yml
+          git add Assets/Scripts/Core/ShinjukuEngine*.cs
+          git commit -m "refactor(core): split 7757-line ShinjukuEngine into 7 C# 5.0 partial modules"
+          git push origin refactor/phase3-split-engine
