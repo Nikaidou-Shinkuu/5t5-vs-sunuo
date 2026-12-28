@@ -9,7 +9,8 @@ import bpy
 import bmesh
 from mathutils import Vector, Matrix, Euler
 
-OUT_DIR = r"E:\1AAA\shinjuku-showdown-unity\Assets\Resources\Models"
+_REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+OUT_DIR = os.environ.get("SHINJUKU_MODEL_OUT", os.path.join(_REPO_ROOT, "Assets", "Resources", "Models"))
 os.makedirs(OUT_DIR, exist_ok=True)
 
 
