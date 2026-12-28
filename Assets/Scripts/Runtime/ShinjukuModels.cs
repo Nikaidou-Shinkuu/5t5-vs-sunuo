@@ -487,7 +487,7 @@ namespace WarGod.Runtime
             rig.fistGlowR = Sph(rig.armR, "BlueAuraR", new Vector3(0.04f, -0.52f, 0f), Vector3.one * 0.34f, blueGlow, false).transform;
             rig.fistGlowR.gameObject.SetActive(false);
 
-            Shader trSh = Shader.Find("Standard");
+            Shader trSh = ProceduralMaterials.GetShader("Standard");
             Material infMat = new Material(trSh);
             infMat.SetFloat("_Mode", 3f);
             infMat.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
@@ -690,7 +690,7 @@ namespace WarGod.Runtime
             Box(view.root.transform, "OppTowerShaft", new Vector3(0f, -26f, -78f), new Vector3(25f, 50f, 23f), oppTowerM, default, false);
             Box(view.root.transform, "OppAntenna", new Vector3(0f, 4.5f, -86f), new Vector3(0.4f, 9f, 0.4f), ironM);
 
-            view.purpleBeaconMat = new Material(Shader.Find("Unlit/Color"));
+            view.purpleBeaconMat = new Material(ProceduralMaterials.GetShader("Unlit/Color"));
             view.purpleBeaconMat.color = new Color(0.76f, 0.28f, 1.0f);
             view.dynamicMats.Add(view.purpleBeaconMat);
             view.purpleBeaconOrb = Sph(view.root.transform, "OppPurpleOrb", new Vector3(0f, 2.4f, -76.5f), Vector3.one * 3.2f, view.purpleBeaconMat, false);
@@ -994,7 +994,7 @@ namespace WarGod.Runtime
             ProceduralMeshes.AttachModel(rig.normalHeadRoot, "KashimoHairFbx", "jjk_kashimo_hair", Vector3.zero, Vector3.one * 0.98f, cyanHair,
                 default, true, ProceduralMeshes.GetSmoothSphere(14, 10));
 
-            Material peaM = new Material(Shader.Find("Standard"));
+            Material peaM = new Material(ProceduralMaterials.GetShader("Standard"));
             peaM.color = new Color(0.56f, 0.97f, 1.0f);
             peaM.EnableKeyword("_EMISSION");
             peaM.SetColor("_EmissionColor", new Color(0.40f, 0.95f, 1.0f) * 2.1f);
@@ -1022,7 +1022,7 @@ namespace WarGod.Runtime
             Box(rig.peashooterHeadRoot, "PeaEyeR", new Vector3(0.10f, 0.16f, 0.22f), new Vector3(0.08f, 0.032f, 0.03f), muzzleCoreM, new Vector3(0f, 0f, -16f), false);
             rig.peashooterHeadRoot.gameObject.SetActive(false);
 
-            Material mbaM = new Material(Shader.Find("Standard"));
+            Material mbaM = new Material(ProceduralMaterials.GetShader("Standard"));
             mbaM.color = new Color(0.45f, 0.95f, 1.0f);
             mbaM.EnableKeyword("_EMISSION");
             mbaM.SetColor("_EmissionColor", new Color(0.35f, 0.92f, 1.0f) * 2.2f);
@@ -1341,7 +1341,7 @@ namespace WarGod.Runtime
                 new Dictionary<string, Material> { { "glow", execGlowM }, { "core", execCoreM } }, fallbackMat: execGlowM);
             rig.execSwordRoot.gameObject.SetActive(false);
 
-            Material daMat = new Material(Shader.Find("Standard"));
+            Material daMat = new Material(ProceduralMaterials.GetShader("Standard"));
             daMat.SetFloat("_Mode", 3f);
             daMat.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
             daMat.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
@@ -1648,7 +1648,7 @@ namespace WarGod.Runtime
             l1.range = 56f;
 
             // Subtle translucent horizon barrier ring (open sky so camera is never blocked!)
-            Shader std = Shader.Find("Standard");
+            Shader std = ProceduralMaterials.GetShader("Standard");
             Material wallM = new Material(std);
             wallM.SetFloat("_Mode", 3f);
             wallM.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
@@ -1678,7 +1678,7 @@ namespace WarGod.Runtime
         public static GameObject CreateHwbSphere()
         {
             GameObject root = new GameObject("HollowWickerBasket");
-            Shader std = Shader.Find("Standard");
+            Shader std = ProceduralMaterials.GetShader("Standard");
             Material domeM = new Material(std);
             domeM.SetFloat("_Mode", 3f);
             domeM.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
@@ -1715,7 +1715,7 @@ namespace WarGod.Runtime
         public static GameObject CreateJacobLadderPillar()
         {
             GameObject root = new GameObject("JacobLadderPillar");
-            Shader std = Shader.Find("Standard");
+            Shader std = ProceduralMaterials.GetShader("Standard");
             Material outerM = new Material(std);
             outerM.SetFloat("_Mode", 3f);
             outerM.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
@@ -2128,7 +2128,7 @@ namespace WarGod.Runtime
         public static GameObject CreateLarueSpectralHand()
         {
             GameObject root = new GameObject("LarueSpectralHand");
-            Material hm = new Material(Shader.Find("Standard"));
+            Material hm = new Material(ProceduralMaterials.GetShader("Standard"));
             hm.SetFloat("_Mode", 3f);
             hm.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
             hm.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
@@ -2300,7 +2300,7 @@ namespace WarGod.Runtime
         {
             GameObject root = new GameObject("FugaInfernoPillar");
             Material coreM = ProceduralMaterials.Unlit(0xfff4c8, 4.6f);
-            Material fireM = new Material(Shader.Find("Standard"));
+            Material fireM = new Material(ProceduralMaterials.GetShader("Standard"));
             fireM.SetFloat("_Mode", 3f);
             fireM.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
             fireM.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
@@ -2346,7 +2346,7 @@ namespace WarGod.Runtime
         public static GameObject CreateBloodShieldDome()
         {
             GameObject root = new GameObject("ChosoBloodShieldDome");
-            Material dm = new Material(Shader.Find("Standard"));
+            Material dm = new Material(ProceduralMaterials.GetShader("Standard"));
             dm.SetFloat("_Mode", 3f);
             dm.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
             dm.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
@@ -2585,7 +2585,7 @@ namespace WarGod.Runtime
             rig.dynamicMats.Add(rm);
 
             // Translucent cyan Infinity Barrier Sphere (Round 10 Option 1B!)
-            Shader infSh = Shader.Find("Standard");
+            Shader infSh = ProceduralMaterials.GetShader("Standard");
             Material infMat = new Material(infSh);
             infMat.SetFloat("_Mode", 3f);
             infMat.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
@@ -2622,7 +2622,7 @@ namespace WarGod.Runtime
         public static GameObject CreateYujoDomainDome()
         {
             GameObject root = new GameObject("YujoBasketballDome");
-            Shader sh = Shader.Find("Standard");
+            Shader sh = ProceduralMaterials.GetShader("Standard");
             Material domeM = new Material(sh);
             domeM.SetFloat("_Mode", 3f);
             domeM.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
@@ -2679,7 +2679,7 @@ namespace WarGod.Runtime
         {
             GameObject root = new GameObject("YujoUnstablePurple");
             Material coreM = ProceduralMaterials.Unlit(0xf6d8ff, 4.2f);
-            Material outerM = new Material(Shader.Find("Standard"));
+            Material outerM = new Material(ProceduralMaterials.GetShader("Standard"));
             outerM.SetFloat("_Mode", 3f);
             outerM.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
             outerM.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
@@ -2896,7 +2896,7 @@ namespace WarGod.Runtime
         public static GameObject CreateYujiDomainEnv()
         {
             GameObject root = new GameObject("YujiDomainEnv");
-            Material skyM = new Material(Shader.Find("Standard"));
+            Material skyM = new Material(ProceduralMaterials.GetShader("Standard"));
             skyM.SetFloat("_Mode", 3f);
             skyM.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
             skyM.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
@@ -2960,7 +2960,7 @@ namespace WarGod.Runtime
                 }
             }
             snowTex.Apply();
-            Material snowMat = new Material(Shader.Find("Standard"));
+            Material snowMat = new Material(ProceduralMaterials.GetShader("Standard"));
             snowMat.SetFloat("_Mode", 3f);
             snowMat.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
             snowMat.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
