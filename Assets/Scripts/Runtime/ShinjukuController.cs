@@ -59,13 +59,17 @@ namespace WarGod.Runtime
         private LineRenderer _healTetherLr;
 
         private readonly Dictionary<int, GameObject> _orbViews = new Dictionary<int, GameObject>();
+        private const int MAX_SLASH_POOL = 32;
+        private const int MAX_BOLT_POOL = 32;
         private readonly Dictionary<int, GameObject> _slashViews = new Dictionary<int, GameObject>();
+        private readonly Stack<GameObject> _slashPool = new Stack<GameObject>();
         private readonly List<FxBolt> _tempBolts = new List<FxBolt>();
+        private readonly Stack<FxBolt> _boltPool = new Stack<FxBolt>();
 
         private class FxBolt
         {
             public GameObject go;
-            public Material mat;
+            public LineRenderer lr;
             public float t, dur;
         }
 
@@ -917,12 +921,23 @@ namespace WarGod.Runtime
         {
             foreach (var kv in _orbViews) if (kv.Value != null) Destroy(kv.Value);
             _orbViews.Clear();
-            foreach (var kv in _slashViews) if (kv.Value != null) Destroy(kv.Value);
+            foreach (var kv in _slashViews)
+            {
+                if (kv.Value != null)
+                {
+                    if (_root != null && _slashPool.Count < MAX_SLASH_POOL) { kv.Value.SetActive(false); _slashPool.Push(kv.Value); }
+                    else Destroy(kv.Value);
+                }
+            }
             _slashViews.Clear();
             for (int i = 0; i < _tempBolts.Count; i++)
             {
-                if (_tempBolts[i].go != null) Destroy(_tempBolts[i].go);
-                if (_tempBolts[i].mat != null) Destroy(_tempBolts[i].mat);
+                FxBolt b = _tempBolts[i];
+                if (b.go != null)
+                {
+                    if (_root != null && _boltPool.Count < MAX_BOLT_POOL) { b.go.SetActive(false); _boltPool.Push(b); }
+                    else Destroy(b.go);
+                }
             }
             _tempBolts.Clear();
         }
@@ -982,6 +997,8 @@ namespace WarGod.Runtime
             if (_uvSphereMat != null) { Destroy(_uvSphereMat); _uvSphereMat = null; }
             if (_uvBlackHoleMat != null) { Destroy(_uvBlackHoleMat); _uvBlackHoleMat = null; }
             if (_shrineRuneMat != null) { Destroy(_shrineRuneMat); _shrineRuneMat = null; }
+            _slashPool.Clear();
+            _boltPool.Clear();
             if (_root != null) { Destroy(_root); _root = null; }
         }
 
@@ -2890,7 +2907,7 @@ namespace WarGod.Runtime
                         ProceduralMeshes.AttachMesh(go.transform, "Core",
                             ProceduralMeshes.GetSmoothSphere(18, 12), Vector3.zero, Vector3.one * 0.62f,
                             ProceduralMaterials.Unlit(0xe8ffff, 4.0f), default, false);
-                        Shader std = Shader.Find("Standard");
+                        Shader std = ProceduralMaterials.GetShader("Standard");
                         Material outerM = new Material(std);
                         outerM.SetFloat("_Mode", 3f);
                         outerM.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
@@ -2946,9 +2963,17 @@ namespace WarGod.Runtime
                 ShinjukuSlash sl = e.slashes[i]; aliveSl.Add(sl.id);
                 if (!_slashViews.TryGetValue(sl.id, out GameObject go))
                 {
-                    go = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                    Destroy(go.GetComponent<Collider>());
-                    go.transform.SetParent(_root.transform, false);
+                    if (_slashPool.Count > 0)
+                    {
+                        go = _slashPool.Pop();
+                        if (go != null) go.SetActive(true);
+                    }
+                    if (go == null)
+                    {
+                        go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                        Destroy(go.GetComponent<Collider>());
+                        go.transform.SetParent(_root.transform, false);
+                    }
                     if (sl.type == "fuga_arrow")
                     {
                         go.transform.localScale = new Vector3(0.45f, 0.45f, 4.2f);
@@ -2965,7 +2990,7 @@ namespace WarGod.Runtime
                 go.transform.position = new Vector3(sl.x, sl.y, sl.z);
                 go.transform.eulerAngles = new Vector3(0f, sl.yaw * Mathf.Rad2Deg, sl.type == "dismantle" ? (sl.id % 2 == 0 ? 18f : -22f) : 0f);
             }
-            CleanupViews(_slashViews, aliveSl);
+            RecycleViews(_slashViews, aliveSl, _slashPool, MAX_SLASH_POOL);
         }
 
         private void UpdateCamera(float dt)
@@ -3281,14 +3306,30 @@ namespace WarGod.Runtime
 
         private void SpawnLightningBolt(Vector3 a, Vector3 b, int hex)
         {
-            GameObject go = new GameObject("AgitoBolt");
-            go.transform.SetParent(_root.transform, false);
-            LineRenderer lr = go.AddComponent<LineRenderer>();
+            FxBolt bolt = null;
+            while (_boltPool.Count > 0)
+            {
+                FxBolt candidate = _boltPool.Pop();
+                if (candidate != null && candidate.go != null && candidate.lr != null) { bolt = candidate; break; }
+            }
+            if (bolt == null)
+            {
+                GameObject go = new GameObject("AgitoBolt");
+                go.transform.SetParent(_root.transform, false);
+                LineRenderer newLr = go.AddComponent<LineRenderer>();
+                newLr.positionCount = 7;
+                newLr.startWidth = 0.24f; newLr.endWidth = 0.14f;
+                bolt = new FxBolt { go = go, lr = newLr };
+            }
+            else
+            {
+                bolt.go.SetActive(true);
+            }
+            LineRenderer lr = bolt.lr;
             int segs = 7;
             lr.positionCount = segs;
             lr.startWidth = 0.24f; lr.endWidth = 0.14f;
-            Material m = ProceduralMaterials.Unlit(hex, 3.2f);
-            lr.material = m;
+            lr.sharedMaterial = ProceduralMaterials.Unlit(hex, 3.2f);
             for (int i = 0; i < segs; i++)
             {
                 float u = i / (float)(segs - 1);
@@ -3297,7 +3338,9 @@ namespace WarGod.Runtime
                     p += new Vector3(UnityEngine.Random.Range(-0.9f, 0.9f), UnityEngine.Random.Range(-0.5f, 0.8f), UnityEngine.Random.Range(-0.9f, 0.9f));
                 lr.SetPosition(i, p);
             }
-            _tempBolts.Add(new FxBolt { go = go, mat = m, t = 0f, dur = 0.22f });
+            bolt.t = 0f;
+            bolt.dur = 0.22f;
+            _tempBolts.Add(bolt);
         }
 
         private void TickTempBolts(float dt)
@@ -3308,8 +3351,11 @@ namespace WarGod.Runtime
                 b.t += dt;
                 if (b.t >= b.dur)
                 {
-                    if (b.go != null) Destroy(b.go);
-                    if (b.mat != null) Destroy(b.mat);
+                    if (b.go != null)
+                    {
+                        if (_boltPool.Count < MAX_BOLT_POOL) { b.go.SetActive(false); _boltPool.Push(b); }
+                        else Destroy(b.go);
+                    }
                     _tempBolts.RemoveAt(i);
                 }
             }
@@ -3331,6 +3377,32 @@ namespace WarGod.Runtime
                 for (int i = 0; i < dead.Count; i++)
                 {
                     if (dict[dead[i]] != null) Destroy(dict[dead[i]]);
+                    dict.Remove(dead[i]);
+                }
+            }
+        }
+
+        private static void RecycleViews(Dictionary<int, GameObject> dict, HashSet<int> alive, Stack<GameObject> pool, int maxPool)
+        {
+            List<int> dead = null;
+            foreach (var kv in dict)
+            {
+                if (!alive.Contains(kv.Key))
+                {
+                    if (dead == null) dead = new List<int>();
+                    dead.Add(kv.Key);
+                }
+            }
+            if (dead != null)
+            {
+                for (int i = 0; i < dead.Count; i++)
+                {
+                    GameObject go = dict[dead[i]];
+                    if (go != null)
+                    {
+                        if (pool.Count < maxPool) { go.SetActive(false); pool.Push(go); }
+                        else Destroy(go);
+                    }
                     dict.Remove(dead[i]);
                 }
             }
