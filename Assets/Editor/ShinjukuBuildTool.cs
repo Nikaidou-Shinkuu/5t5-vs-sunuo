@@ -1,5 +1,6 @@
 // One-click & headless CLI builder for standalone 《咒术回战：新宿决战》 Windows x64 .exe!
 #if UNITY_EDITOR
+using System;
 using System.IO;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -89,11 +90,29 @@ namespace Shinjuku.Editor
             Debug.Log("[ShinjukuBuildTool] ShinjukuMain.unity created!");
         }
 
+        private static string ResolveBuildOutputDir()
+        {
+            string[] args = Environment.GetCommandLineArgs();
+            for (int i = 0; i < args.Length - 1; i++)
+            {
+                if (args[i] == "-buildOutDir" && !string.IsNullOrEmpty(args[i + 1]))
+                {
+                    return Path.GetFullPath(args[i + 1]);
+                }
+            }
+            string envDir = Environment.GetEnvironmentVariable("SHINJUKU_BUILD_OUT");
+            if (!string.IsNullOrEmpty(envDir))
+            {
+                return Path.GetFullPath(envDir);
+            }
+            return Path.GetFullPath(Path.Combine(Application.dataPath, "../Builds/Win64"));
+        }
+
         [MenuItem("Shinjuku/2. 一键打包 Windows x64 (.exe)")]
         public static void BuildWindowsCLI()
         {
             CreateMainScene();
-            string outDir = @"E:\gemini-2\shinjuku-showdown";
+            string outDir = ResolveBuildOutputDir();
             Directory.CreateDirectory(outDir);
             string exePath = Path.Combine(outDir, "新宿决战.exe");
 
