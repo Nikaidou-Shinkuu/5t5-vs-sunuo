@@ -9,13 +9,33 @@ namespace WarGod.Runtime
     {
         private static readonly Dictionary<string, Material> _cache = new Dictionary<string, Material>();
         private static readonly Dictionary<string, Texture2D> _texCache = new Dictionary<string, Texture2D>();
+        private static readonly Dictionary<string, Shader> _shaderCache = new Dictionary<string, Shader>();
+        private static readonly Dictionary<string, Shader> _resShaderCache = new Dictionary<string, Shader>();
         private static Shader _standardShader;
+
+        public static Shader GetShader(string shaderName)
+        {
+            if (string.IsNullOrEmpty(shaderName)) return null;
+            if (_shaderCache.TryGetValue(shaderName, out Shader cached) && cached != null) return cached;
+            Shader found = Shader.Find(shaderName);
+            if (found != null) _shaderCache[shaderName] = found;
+            return found;
+        }
+
+        public static Shader GetResourceShader(string resourcePath)
+        {
+            if (string.IsNullOrEmpty(resourcePath)) return null;
+            if (_resShaderCache.TryGetValue(resourcePath, out Shader cached) && cached != null) return cached;
+            Shader found = Resources.Load<Shader>(resourcePath);
+            if (found != null) _resShaderCache[resourcePath] = found;
+            return found;
+        }
 
         private static Shader StdShader
         {
             get
             {
-                if (_standardShader == null) _standardShader = Shader.Find("Standard");
+                if (_standardShader == null) _standardShader = GetShader("Standard");
                 return _standardShader;
             }
         }
@@ -147,7 +167,7 @@ namespace WarGod.Runtime
         {
             string key = $"unlit|{hex}|{intensity:F2}|{additive}";
             if (_cache.TryGetValue(key, out Material m) && m != null) return m;
-            Shader sh = additive ? Shader.Find("Particles/Additive") : Shader.Find("Unlit/Color");
+            Shader sh = additive ? GetShader("Particles/Additive") : GetShader("Unlit/Color");
             if (sh == null) sh = StdShader;
             m = new Material(sh);
             Color c = HexColor(hex) * intensity;
@@ -977,8 +997,8 @@ namespace WarGod.Runtime
         {
             string key = "blob_shadow_mat";
             if (_cache.TryGetValue(key, out Material m) && m != null) return m;
-            Shader sh = Shader.Find("Sprites/Default");
-            if (sh == null) sh = Shader.Find("Particles/Alpha Blended");
+            Shader sh = GetShader("Sprites/Default");
+            if (sh == null) sh = GetShader("Particles/Alpha Blended");
             m = new Material(sh);
             m.mainTexture = GetBlobShadowTexture();
             m.color = new Color(0.02f, 0.01f, 0.04f, 0.58f);
@@ -988,8 +1008,8 @@ namespace WarGod.Runtime
 
         public static Material FromShader(string resourcePath)
         {
-            Shader sh = Resources.Load<Shader>(resourcePath);
-            if (sh == null) sh = Shader.Find("Particles/Additive");
+            Shader sh = GetResourceShader(resourcePath);
+            if (sh == null) sh = GetShader("Particles/Additive");
             return new Material(sh);
         }
     }
