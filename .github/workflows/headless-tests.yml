@@ -1,0 +1,44 @@
+name: Headless C# 5.0 Simulation Tests
+
+on:
+  push:
+    branches: [ main, master, "refactor/**" ]
+  pull_request:
+    branches: [ main, master ]
+
+jobs:
+  headless-simulation:
+    name: Run 12-Round Headless Regression Suite
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Compile & Run C# 5.0 Headless Tests via csc.exe
+        shell: pwsh
+        run: |
+          $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+          if (-not (Test-Path $csc)) {
+            throw ".NET Framework 4.0 csc.exe not found at $csc"
+          }
+          New-Item -ItemType Directory -Force -Path "$RUNNER_TEMP\shinjuku_tests" | Out-Null
+          $coreFiles = Get-ChildItem -Path "Assets\Scripts\Core\*.cs" | ForEach-Object { $_.FullName }
+          $tests = Get-ChildItem -Path "Tests\Shinjuku*Test.cs" | Sort-Object Name
+          if ($tests.Count -eq 0) {
+            throw "No test files found in Tests/"
+          }
+          foreach ($t in $tests) {
+            $name = [System.IO.Path]::GetFileNameWithoutExtension($t.Name)
+            $exe = Join-Path "$RUNNER_TEMP\shinjuku_tests" "$name.exe"
+            Write-Host "=== Compiling $name ==="
+            & $csc /nologo /target:exe /out:$exe $t.FullName @coreFiles
+            if ($LASTEXITCODE -ne 0) {
+              throw "Compilation failed for $name"
+            }
+            Write-Host "=== Running $name ==="
+            & $exe
+            if ($LASTEXITCODE -ne 0) {
+              throw "Test execution failed for $name"
+            }
+          }
+          Write-Host "All $($tests.Count) headless test suites passed!"
