@@ -10,9 +10,9 @@
 
 前往 Release 页面下载已打包好的独立客户端：
 
-- **Release 页面**：[新宿决战 · Unity 3D 独立版 1.1.0（`v1.1.0-unity`）](https://github.com/Nikaidou-Shinkuu/5t5-vs-sunuo/releases/tag/v1.1.0-unity)
-- **直接下载**：[ShinjukuShowdown-Unity-Win64.zip](https://github.com/Nikaidou-Shinkuu/5t5-vs-sunuo/releases/download/v1.1.0-unity/ShinjukuShowdown-Unity-Win64.zip)（约 43.50 MB，共 130 个文件，解压后约 97.54 MB）
-- **完整性校验**：[SHA256SUMS.txt](https://github.com/Nikaidou-Shinkuu/5t5-vs-sunuo/releases/download/v1.1.0-unity/SHA256SUMS.txt)
+- **Release 页面**：[新宿决战 · Unity 3D 独立版 1.2.0（`v1.2.0-unity`）](https://github.com/Nikaidou-Shinkuu/5t5-vs-sunuo/releases/tag/v1.2.0-unity)
+- **直接下载**：[ShinjukuShowdown-Unity-Win64.zip](https://github.com/Nikaidou-Shinkuu/5t5-vs-sunuo/releases/download/v1.2.0-unity/ShinjukuShowdown-Unity-Win64.zip)（约 43.51 MB，共 131 个文件，解压后约 97.56 MB）
+- **完整性校验**：[SHA256SUMS.txt](https://github.com/Nikaidou-Shinkuu/5t5-vs-sunuo/releases/download/v1.2.0-unity/SHA256SUMS.txt)
 
 ### 运行说明
 
@@ -82,29 +82,37 @@
 
 ```text
 5t5-vs-sunuo/
+├── .github/workflows/
+│   └── headless-tests.yml                 # Windows csc.exe 自动跑全 7 套无头测试 CI
 ├── Assets/
 │   ├── Editor/
 │   │   └── ShinjukuBuildTool.cs           # 主场景生成、AlwaysIncludedShaders 与 Windows x64 打包工具
 │   ├── Resources/                         # 54 个 Blender 导出 FBX 模型与战斗/死亡 BGM
 │   └── Scripts/
-│       ├── Core/
+│       ├── Core/                          # 纯 C# 5.0 战斗核心逻辑（零 UnityEngine 依赖）
 │       │   ├── GameConfig.cs              # 全局数值配置
-│       │   └── ShinjukuEngine.cs          # 纯 C# 5.0 战斗核心逻辑（零 UnityEngine 依赖）
+│       │   ├── ShinjukuEngine.cs          # 核心状态、Reset、阶段调度与物理工具
+│       │   ├── ShinjukuEngine.Sukuna.cs   # 宿傩控制、咒力条、御厨子、十影法与灶开
+│       │   ├── ShinjukuEngine.R1ToR2.cs   # 第 1 战五条悟 & 第 2 战鹿紫云一
+│       │   ├── ShinjukuEngine.R3ToR4.cs   # 第 3 战虎杖&日车 & 第 4 战虎杖&乙骨
+│       │   ├── ShinjukuEngine.R5ToR8.cs   # 第 5～8 战真希、日下部、米格尔&拉鲁、觉醒虎杖&胀相
+│       │   ├── ShinjukuEngine.R9ToR10.cs  # 第 9 战东堂&虎杖 & 第 10 战骨条悟
+│       │   └── ShinjukuEngine.R11ToR12.cs # 第 11 战来栖华 & 第 12 战神秘农家乐与双结局
 │       └── Runtime/
 │           ├── AudioManager.cs            # 音频管理
 │           ├── KeybindManager.cs          # 键位管理基建
-│           ├── ProceduralMaterials.cs     # PBR / 自发光 / 高粗糙度动漫材质工具
+│           ├── ProceduralMaterials.cs     # PBR / 动漫材质工具与全局静态 Shader 缓存
 │           ├── ProceduralMeshes.cs        # 多材质槽自动挂载工具
-│           ├── ShinjukuController.cs      # 战斗输入驱动、运镜、3D 切镜演出与灯光雾效
+│           ├── ShinjukuController.cs      # 战斗输入驱动、运镜、3D 切镜、闪电/斩击对象池
 │           ├── ShinjukuFaceTextures.cs    # 15 张 512×512 抗锯齿赛璐璐脸贴图
 │           ├── ShinjukuModels.cs          # 全员 3D Rig、场景、VFX 与暗室装配器
 │           ├── ShinjukuStandaloneBootstrap.cs  # 独立启动引导与 CLI 截图入口
 │           ├── ShinjukuUI.cs              # 12 连战标题页、暂停直跳、HUD 与双结局结算卡
-│           └── VfxManager.cs              # 特效管理
+│           └── VfxManager.cs              # GPU 粒子与斩击弧/冲击环对象池特效管理
 ├── Packages/                              # Unity 包依赖配置
 ├── ProjectSettings/                       # Unity 工程设置
-├── Tests/                                 # 6 套无头 C# 5.0 回归测试（Ce / R56 / R78 / R9 / R10 / Finale）
-├── Tools/                                 # Blender 5.x 角色雕刻与场景道具导出脚本
+├── Tests/                                 # 7 套无头 C# 5.0 回归测试（R1To4 / Ce / R56 / R78 / R9 / R10 / Finale）
+├── Tools/                                 # Blender 5.x 角色雕刻与场景道具导出脚本（基于仓库相对路径）
 └── 交接文案.md                            # 完整开发架构、数值规范与工程避坑清单
 ```
 
@@ -118,27 +126,49 @@
 - **.NET 编译工具**：Windows 自带 `.NET Framework 4.0` `csc.exe`（用于无头逻辑测试）
 - **Blender**（可选）：`Blender 5.x`（仅在需要重新雕刻或导出 FBX 时使用）
 
-> **跨电脑迁移提示**：首次在本机重新打包或导出模型前，请先检查并修改以下 2 处硬编码路径：
-> 1. `Assets/Editor/ShinjukuBuildTool.cs` 第 96 行的打包输出目录 `outDir`。
-> 2. `Tools/char_sculpt_lib.py` 及 `Tools/generate_*_assets.py` 中的 `OUT_DIR`。
+> **零硬编码路径说明**：工程已移除所有本机盘符硬编码路径，开箱即用：
+> - 打包输出目录优先级：CLI 参数 `-buildOutDir` > 环境变量 `SHINJUKU_BUILD_OUT` > 默认工程相对路径 `Builds/Win64`。
+> - Blender 模型导出脚本（`Tools/char_sculpt_lib.py` 及 `Tools/generate_*_assets.py`）默认使用仓库相对路径，也可通过环境变量 `SHINJUKU_MODEL_OUT` 覆盖。
 
-### 运行 6 套无头 C# 5.0 测试
+### 运行 7 套无头 C# 5.0 测试
 
-核心逻辑 `Assets/Scripts/Core/ShinjukuEngine.cs` 严格遵循 **C# 5.0** 语法（禁用字符串插值 `$""`、`?.`、`=>` 表达式体成员），可脱离 Unity 直接编译并运行：
+核心逻辑 `Assets/Scripts/Core/ShinjukuEngine*.cs` 已无损拆分为 7 个 `partial class` 模块，仍严格遵循 **C# 5.0** 语法（禁用字符串插值 `$""`、`?.`、`=>` 表达式体成员），可脱离 Unity 直接编译并运行（GitHub Actions 亦会在每次 `push` / `pull_request` 自动校验）：
 
 ```powershell
-# 示例：编译并运行指定测试（<Name> 可选 ShinjukuCeTest / ShinjukuR56Test / ShinjukuR78Test / ShinjukuR9Test / ShinjukuR10Test / ShinjukuFinaleTest）
-C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /out:Tests\<Name>.exe Assets\Scripts\Core\GameConfig.cs Assets\Scripts\Core\ShinjukuEngine.cs Tests\<Name>.cs
-.\Tests\<Name>.exe
+$csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+$core = Get-ChildItem "Assets\Scripts\Core\*.cs" | ForEach-Object { $_.FullName }
+New-Item -ItemType Directory -Force -Path "Temp\headless_tests" | Out-Null
+foreach ($t in (Get-ChildItem "Tests\Shinjuku*Test.cs" | Sort-Object Name)) {
+    $exe = "Temp\headless_tests\$($t.BaseName).exe"
+    & $csc /nologo /target:exe /out:$exe $t.FullName @core
+    if ($LASTEXITCODE -ne 0) { throw "Compile failed: $($t.Name)" }
+    & $exe
+    if ($LASTEXITCODE -ne 0) { throw "Test failed: $($t.Name)" }
+}
 ```
 
 ### 打包 Windows x64 `.exe`
 
 - **Unity 编辑器菜单**：依次点击 `Shinjuku/1. 生成主场景 (ShinjukuMain.unity)` 和 `Shinjuku/2. 一键打包 Windows x64 (.exe)`。
-- **命令行批处理打包**（替换为本机 Unity 与仓库路径）：
+- **命令行批处理打包**（PowerShell 5.1 建议使用 `Start-Process -PassThru` 并轮询 `$p.HasExited` 等待结束，勿用 `Start-Process -Wait`）：
 
 ```powershell
-<Unity.exe> -batchmode -quit -nographics -projectPath <RepoPath> -executeMethod Shinjuku.Editor.ShinjukuBuildTool.BuildWindowsCLI -logFile <build.log>
+$UnityExe = "<Unity.exe>"
+$ProjectPath = (Get-Location).Path
+$OutDir = Join-Path $ProjectPath "Builds\Win64"
+$LogPath = Join-Path $ProjectPath "Builds\Release\unity_build.log"
+New-Item -ItemType Directory -Force -Path (Split-Path $LogPath) | Out-Null
+
+$p = Start-Process -FilePath $UnityExe -ArgumentList @(
+  "-batchmode", "-quit",
+  "-projectPath", "`"$ProjectPath`"",
+  "-executeMethod", "Shinjuku.Editor.ShinjukuBuildTool.BuildWindowsCLI",
+  "-buildOutDir", "`"$OutDir`"",
+  "-logFile", "`"$LogPath`""
+) -PassThru
+while (-not $p.HasExited) { Start-Sleep -Seconds 2 }
+$p.Refresh()
+if ($p.ExitCode -ne 0) { throw "Unity build failed: $($p.ExitCode)" }
 ```
 
 ### Blender 资产导出与实机 D3D11 截图参数
