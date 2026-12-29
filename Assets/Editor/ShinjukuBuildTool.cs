@@ -48,7 +48,8 @@ namespace Shinjuku.Editor
                 "WarGod/EnemyRune",
                 "WarGod/Dissolve",
                 "WarGod/UnlimitedVoid",
-                "WarGod/BlackHole"
+                "WarGod/BlackHole",
+                "WarGod/AnimeToon"
             };
             var gfx = AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/GraphicsSettings.asset");
             if (gfx == null || gfx.Length == 0) return;
@@ -87,6 +88,7 @@ namespace Shinjuku.Editor
         [MenuItem("Shinjuku/1. 生成主场景 (ShinjukuMain.unity)")]
         public static void CreateMainScene()
         {
+            ShinjukuModelImportPostprocessor.EnsureAllCharModelsReadable();
             EnsureAlwaysIncludedShaders();
             Directory.CreateDirectory("Assets/Scenes");
             var scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);

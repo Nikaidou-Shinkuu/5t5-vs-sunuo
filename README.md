@@ -10,9 +10,9 @@
 
 前往 Release 页面下载已打包好的独立客户端：
 
-- **Release 页面**：[新宿决战 · Unity 3D 独立版 1.4.0（`v1.4.0-unity`）](https://github.com/Nikaidou-Shinkuu/5t5-vs-sunuo/releases/tag/v1.4.0-unity)
-- **直接下载**：[ShinjukuShowdown-Unity-Win64.zip](https://github.com/Nikaidou-Shinkuu/5t5-vs-sunuo/releases/download/v1.4.0-unity/ShinjukuShowdown-Unity-Win64.zip)（约 46.34 MB，共 132 个文件，解压后约 104.23 MB）
-- **完整性校验**：[SHA256SUMS.txt](https://github.com/Nikaidou-Shinkuu/5t5-vs-sunuo/releases/download/v1.4.0-unity/SHA256SUMS.txt)
+- **Release 页面**：[新宿决战 · Unity 3D 独立版 1.5.0（`v1.5.0-unity`）](https://github.com/Nikaidou-Shinkuu/5t5-vs-sunuo/releases/tag/v1.5.0-unity)
+- **直接下载**：[ShinjukuShowdown-Unity-Win64.zip](https://github.com/Nikaidou-Shinkuu/5t5-vs-sunuo/releases/download/v1.5.0-unity/ShinjukuShowdown-Unity-Win64.zip)（约 56.26 MB，共 131 个文件，解压后约 113.59 MB）
+- **完整性校验**：[SHA256SUMS.txt](https://github.com/Nikaidou-Shinkuu/5t5-vs-sunuo/releases/download/v1.5.0-unity/SHA256SUMS.txt)
 
 ### 运行说明
 
@@ -92,6 +92,13 @@
 > - 标题页「游戏设置 → 自定义键位 & 手柄」支持对 15 项核心移动/战斗动作一键重绑并自动解决冲突交换，技能栏按键提示随设备实时切换。
 > - **Xbox / XInput 手柄即插即用**：左摇杆移动、右摇杆旋转视角（无需锁鼠标）、`RB/RT` 解/红肠、`LT/Y` 捌/蜘蛛丝、`B` 闪避/攀梯、`A` 空间斩/跳过、`LB` 灶开/砸口、`X` 反转术式/MJ、`十字↑` 御厨子/流逝凄惨庭、`十字←` 十影/蚁人、`十字→` 世界斩、`十字↓/L3` 弥虚葛笼、`R3` 锁定、`View` 切换视角、`Menu` 暂停。
 
+### 动漫主机风视觉与全员骨骼蒙皮精模（`v1.5.0-unity`）
+
+- **三渲二硬色阶 + 墨线描边（`WarGod/AnimeToon`）**：双阶硬色阶明暗断层、顶点 AO 褶皱加深、发丝与金属高光带、深色校服背光边缘轮廓光、面部法线柔化（防鼻子脸颊黑块）以及跨距离自适应屏幕像素级黑色墨线描边。
+- **1024×1024 高清五官/咒纹/战衣贴图**：全员 15 张动漫人脸（虹膜径向纹理、双高光、笔锋睫毛、宿傩额头/脸颊咒纹、六眼与缝合线）及漫威联动蜂窝微织战衣面罩升级至 `1024×1024`。
+- **Blender 5.3 高模细分雕刻 + 顶点 AO + 新宿废墟 2.0**：角色躯干与头部 Catmull-Clark 二级细分、四肢含密集肘膝变形环一级细分并烘焙曲率顶点 AO（单角色 4.5 万～6.6 万三角面，四手宿傩 10.5 万面）；战场全面升级为裸露扭曲钢筋断柱、御厨子斩裂镂空多层办公大厦、倾倒微光路灯残骸堆与破碎沥青弹坑环。
+- **全员双段肘膝 `SkinnedMeshRenderer` + 外部 Humanoid FBX 热替换**：运行时为全员手臂与双腿构建平滑权重双骨蒙皮（`Arm → Forearm`、`Leg → Shin`），全部手持武器/拳套/红肠锁定至前臂手腕，奔跑屈膝、攻击屈肘挥砍、结印双臂内收自然衔接；将外部 VRoid / MMD / Sketchfab 的 Humanoid FBX 放入 `Assets/Resources/CustomModels/<角色ID>.fbx` 即可零代码自动热替换（详见 [CustomModels/README.md](Assets/Resources/CustomModels/README.md)）。
+
 ### 讨伐战绩、最短用时与结局收集徽章（本地 JSON 存档）
 
 - 本地存档保存于 `%USERPROFILE%\AppData\LocalLow\<CompanyName>\<ProductName>\shinjuku_records.json`（原子写入 UTF-8 JSON）。
@@ -107,8 +114,12 @@
 │   └── headless-tests.yml                 # Windows csc.exe 自动跑全 9 套无头测试 CI
 ├── Assets/
 │   ├── Editor/
-│   │   └── ShinjukuBuildTool.cs           # 主场景生成、TMP 资源/AlwaysIncludedShaders 与 Windows x64 打包工具
-│   ├── Resources/                         # 64 个 Blender 导出 FBX 模型与战斗/死亡 BGM
+│   │   ├── ShinjukuBuildTool.cs           # 主场景生成、TMP 资源/AlwaysIncludedShaders 与 Windows x64 打包工具
+│   │   └── ShinjukuModelImportPostprocessor.cs # 自动为角色 FBX 开启 Read/Write 可读与低损网格压缩
+│   ├── Resources/
+│   │   ├── CustomModels/                  # 外部 Humanoid FBX 即插即用热替换目录（含 README.md）
+│   │   ├── Models/                        # 70 个 Blender 导出高模与新宿废墟 2.0 建筑残骸 FBX
+│   │   └── Shaders/                       # WarGodAnimeToon 三渲二描边与全部领域/特效自定义 Shader
 │   ├── TextMesh Pro/                      # TMP 3.0.7 Essential Resources 与 SDF 着色器
 │   └── Scripts/
 │       ├── Core/                          # 纯 C# 5.0 战斗核心与战绩模型（零 UnityEngine 依赖）
@@ -124,14 +135,15 @@
 │       │   └── ShinjukuRecords.cs         # 13 战最短用时、双结局+彩蛋徽章与无依赖 JSON 序列化核心
 │       └── Runtime/
 │           ├── AudioManager.cs            # 音频管理
+│           ├── CustomHumanoidLoader.cs    # 外部 Humanoid / 标准骨骼 FBX 零代码即插即用热替换加载器
 │           ├── KeybindManager.cs          # 全量键位收口、自定义改键、鼠标反转与 Xbox/XInput 手柄适配
 │           ├── MarvelModels.cs            # 漫威联动 3D Rig、67 餐厅、手机道具与特效装配
-│           ├── MarvelTextures.cs          # 漫威联动 512×512 程序化角色/餐厅贴图
-│           ├── ProceduralMaterials.cs     # PBR / 动漫材质工具与全局静态 Shader 缓存
-│           ├── ProceduralMeshes.cs        # 多材质槽自动挂载工具
+│           ├── MarvelTextures.cs          # 漫威联动 1024×1024 程序化角色/餐厅贴图
+│           ├── ProceduralMaterials.cs     # PBR / AnimeToon 三渲二材质工具、布料微织法线与全局 Shader 缓存
+│           ├── ProceduralMeshes.cs        # 多材质槽自动挂载与双段肘膝 SkinnedMeshRenderer 蒙皮构建器
 │           ├── ShinjukuController.cs      # 主控制器核心、生命周期、Keybind 驱动 Tick 与战绩追踪（+ Previews/Events/Visuals/Camera 共 5 个 partial 模块）
-│           ├── ShinjukuFaceTextures.cs    # 15 张 512×512 抗锯齿赛璐璐脸贴图
-│           ├── ShinjukuModels.cs          # 核心/第 1 战 3D Rig 与场景（+ R2ToR6 / R7ToR12 共 3 个 partial 模块）
+│           ├── ShinjukuFaceTextures.cs    # 15 张 1024×1024 高清赛璐璐动漫脸贴图
+│           ├── ShinjukuModels.cs          # 核心/第 1 战 3D Rig 与新宿废墟 2.0 场景（+ R2ToR6 / R7ToR12 共 3 个 partial 模块）
 │           ├── ShinjukuRecordStore.cs     # 本地 shinjuku_records.json 原子持久化存档
 │           ├── ShinjukuStandaloneBootstrap.cs  # 独立启动引导、TMP 标题/战绩档案/改键设置弹窗与 CLI 截图入口
 │           ├── ShinjukuUI.cs              # 全 TMP SDF 战斗 HUD、脏值比对零冗余分配优化与结算卡

@@ -9,6 +9,70 @@ namespace WarGod.Runtime
 {
     public partial class ShinjukuController : MonoBehaviour
     {
+        private static void PoseArticulatedLimbs(
+            ShinjukuCharRig rig,
+            float legSwing,
+            float realT,
+            bool attacking = false,
+            float atkPhase = 0.5f,
+            bool handsign = false,
+            bool lowerHandsign = false,
+            float guardBendL = -24f,
+            float guardBendR = -28f)
+        {
+            if (rig == null) return;
+            float absSwing = Mathf.Abs(legSwing);
+            if (rig.shinL != null)
+            {
+                float bendL = absSwing > 1f
+                    ? (10f + Mathf.Max(0f, legSwing) * 1.05f + absSwing * 0.28f)
+                    : 7f;
+                rig.shinL.localEulerAngles = new Vector3(Mathf.Clamp(bendL, 5f, 54f), 0f, 0f);
+            }
+            if (rig.shinR != null)
+            {
+                float bendR = absSwing > 1f
+                    ? (10f + Mathf.Max(0f, -legSwing) * 1.05f + absSwing * 0.28f)
+                    : 7f;
+                rig.shinR.localEulerAngles = new Vector3(Mathf.Clamp(bendR, 5f, 54f), 0f, 0f);
+            }
+
+            float breath = Mathf.Sin(realT * 2.8f) * 3.2f;
+            if (rig.forearmL != null)
+            {
+                if (handsign && !lowerHandsign)
+                    rig.forearmL.localEulerAngles = new Vector3(-56f, 28f, -14f);
+                else if (attacking)
+                    rig.forearmL.localEulerAngles = new Vector3(-40f, 12f, 0f);
+                else
+                    rig.forearmL.localEulerAngles = new Vector3(guardBendL - absSwing * 0.42f + breath, 8f, 0f);
+            }
+            if (rig.forearmR != null)
+            {
+                if (handsign && !lowerHandsign)
+                    rig.forearmR.localEulerAngles = new Vector3(-56f, -28f, 14f);
+                else if (attacking)
+                {
+                    float snap = Mathf.Lerp(-60f, -12f, Mathf.Sin(Mathf.Clamp01(atkPhase) * Mathf.PI));
+                    rig.forearmR.localEulerAngles = new Vector3(snap, -10f, 0f);
+                }
+                else
+                    rig.forearmR.localEulerAngles = new Vector3(guardBendR - absSwing * 0.42f - breath, -8f, 0f);
+            }
+            if (rig.forearmL2 != null)
+            {
+                rig.forearmL2.localEulerAngles = lowerHandsign
+                    ? new Vector3(-58f, 30f, -16f)
+                    : new Vector3(-28f - absSwing * 0.30f, 10f, 0f);
+            }
+            if (rig.forearmR2 != null)
+            {
+                rig.forearmR2.localEulerAngles = lowerHandsign
+                    ? new Vector3(-58f, -30f, 16f)
+                    : new Vector3(-28f - absSwing * 0.30f, -10f, 0f);
+            }
+        }
+
         private void SyncVisuals(float dt)
         {
             ShinjukuEngine e = _engine;
@@ -162,6 +226,9 @@ namespace WarGod.Runtime
                         if (e.hwbActive) activeSukuna.handsignGlow.localScale = Vector3.one * (0.28f + Mathf.Sin(e.realT * 14f) * 0.06f);
                     }
                 }
+                bool sHandsign = e.shrineActive || chanting;
+                bool sLowerHandsign = showHeian && (sHandsign || e.hwbActive);
+                PoseArticulatedLimbs(activeSukuna, swing, e.realT, e.sukunaAtkAnimT > 0f, 1f - Mathf.Clamp01(e.sukunaAtkAnimT / 0.28f), sHandsign, sLowerHandsign);
             }
 
             // Massive 3D 10x10 Waffle-Grid Spatial Slash pushing from Sukuna straight through Kashimo!
@@ -233,6 +300,12 @@ namespace WarGod.Runtime
                     }
                     if (_gojoRig.fistGlowL != null) _gojoRig.fistGlowL.gameObject.SetActive(e.gojoMeleeBlueActive);
                     if (_gojoRig.fistGlowR != null) _gojoRig.fistGlowR.gameObject.SetActive(e.gojoMeleeBlueActive);
+                    float gWalk = e.phase == ShinjukuPhase.Battle ? Mathf.Sin(e.realT * 11f) * 20f : 0f;
+                    if (_gojoRig.legL != null) _gojoRig.legL.localEulerAngles = new Vector3(gWalk, 0f, 0f);
+                    if (_gojoRig.legR != null) _gojoRig.legR.localEulerAngles = new Vector3(-gWalk, 0f, 0f);
+                    if (_gojoRig.armL != null) _gojoRig.armL.localEulerAngles = new Vector3(e.gojoMeleeBlueActive ? -68f : -14f, 0f, 8f);
+                    if (_gojoRig.armR != null) _gojoRig.armR.localEulerAngles = new Vector3(e.gojoMeleeBlueActive ? -78f : -18f, 0f, -8f);
+                    PoseArticulatedLimbs(_gojoRig, gWalk, e.realT, e.gojoMeleeBlueActive, 0.5f, e.uvActive);
                 }
             }
             if (_gojoCorpseGo != null)
@@ -261,6 +334,7 @@ namespace WarGod.Runtime
                         _kashimoRig.armL.localEulerAngles = new Vector3(-68f, -12f, 18f);
                         _kashimoRig.legL.localEulerAngles = new Vector3(-48f, 0f, 0f);
                         _kashimoRig.legR.localEulerAngles = new Vector3(32f, 0f, 0f);
+                        PoseArticulatedLimbs(_kashimoRig, 36f, e.realT, true, 0.35f, false, false, -38f, -44f);
                     }
                     else
                     {
@@ -270,6 +344,7 @@ namespace WarGod.Runtime
                         _kashimoRig.legR.localEulerAngles = new Vector3(-walk, 0f, 0f);
                         _kashimoRig.armR.localEulerAngles = new Vector3(e.kashimoAnimT > 0f ? -115f : -36f, 14f, -12f);
                         _kashimoRig.armL.localEulerAngles = new Vector3(-walk * 0.5f, 0f, 10f);
+                        PoseArticulatedLimbs(_kashimoRig, walk, e.realT, e.kashimoAnimT > 0f || e.kashimoStaffSwingT > 0f, 0.5f);
                     }
                     if (_kashimoRig.auraRing != null)
                     {
@@ -352,6 +427,7 @@ namespace WarGod.Runtime
                     float lArmX = (e.phase == ShinjukuPhase.TodoYujiIntro || e.todoSwapTeleT > 0f || e.todoAnimT > 0f) ? -142f : -36f;
                     _todoRig.armL.localEulerAngles = new Vector3(lArmX, 12f, 16f);
                     _todoRig.armR.localEulerAngles = new Vector3(e.todoAnimT > 0f ? -112f : (-w * 0.4f), -10f, -10f);
+                    PoseArticulatedLimbs(_todoRig, w, e.realT, e.todoAnimT > 0f, 0.5f, false, false, -32f, -26f);
                     if (_todoRig.auraRing != null)
                         _todoRig.auraRing.localEulerAngles = new Vector3(90f, e.realT * 240f, 0f);
                 }
@@ -431,6 +507,8 @@ namespace WarGod.Runtime
                     }
                     if (_yujoRig.armL != null && _yujoRig.armR != null)
                     {
+                        float yw = e.phase == ShinjukuPhase.YujoBattle && e.yujoStunT <= 0f && e.yujoClumsyT <= 0f ? Mathf.Sin(e.realT * 9f) * 20f : 0f;
+                        bool yHandsign = e.phase == ShinjukuPhase.YujoPurpleClimax || e.yujoClashWarnT > 0f || e.yujoClashActiveT > 0f;
                         if (e.phase == ShinjukuPhase.YujoPurpleClimax)
                         {
                             _yujoRig.armL.localEulerAngles = new Vector3(-86f, 22f, 0f);
@@ -451,6 +529,7 @@ namespace WarGod.Runtime
                             _yujoRig.armL.localEulerAngles = new Vector3(-18f, 0f, 10f);
                             _yujoRig.armR.localEulerAngles = new Vector3(-18f, 0f, -10f);
                         }
+                        PoseArticulatedLimbs(_yujoRig, yw, e.realT, e.yujoAnimT > 0f, 0.5f, yHandsign);
                     }
                     if (_yujoRig.auraRing != null)
                         _yujoRig.auraRing.localEulerAngles = new Vector3(90f, -e.realT * 120f, 0f);
@@ -504,6 +583,7 @@ namespace WarGod.Runtime
                     }
                     if (_angelRig.armR != null)
                         _angelRig.armR.localEulerAngles = new Vector3((e.angelLadderWarnT > 0f || e.angelLadderActiveT > 0f) ? -68f : -36f, 8f, -10f);
+                    PoseArticulatedLimbs(_angelRig, 0f, e.realT, e.angelLadderActiveT > 0f, 0.45f, false, false, -26f, -34f);
                     if (_angelRig.auraRing != null)
                     {
                         _angelRig.auraRing.gameObject.SetActive(e.angelGroundedT <= 0f);
@@ -558,6 +638,7 @@ namespace WarGod.Runtime
                         // Swing hammer to right-lower side of face so eyepatch, right eye & smirk stay unobstructed!
                         float swing = hitT < 0.45f ? Mathf.Lerp(-44f, -22f, hitT / 0.45f) : Mathf.Lerp(-22f, -34f, (hitT - 0.45f) / 0.55f);
                         _nobaraChamberRig.armR.localEulerAngles = new Vector3(swing, -24f, -22f);
+                        PoseArticulatedLimbs(_nobaraChamberRig, 0f, e.realT, hitT >= 0.35f && hitT <= 0.65f, hitT, false, false, -20f, -32f);
                     }
                     if (_nobaraChamberFlashGo != null)
                         _nobaraChamberFlashGo.SetActive(hitT >= 0.42f);
@@ -599,6 +680,7 @@ namespace WarGod.Runtime
                     _miguelRig.legR.localEulerAngles = new Vector3(-w, 0f, 0f);
                     _miguelRig.armR.localEulerAngles = new Vector3(e.miguelAnimT > 0f ? -118f : (e.miguelPrayerActive ? -65f : -28f), 0f, e.miguelPrayerActive ? -30f : -8f);
                     _miguelRig.armL.localEulerAngles = new Vector3(e.miguelPrayerActive ? -65f : (-w * 0.5f), 0f, e.miguelPrayerActive ? 30f : 8f);
+                    PoseArticulatedLimbs(_miguelRig, w, e.realT, e.miguelAnimT > 0f, 0.5f, false, false, -32f, -34f);
                     if (_miguelRig.auraRing != null)
                     {
                         _miguelRig.auraRing.gameObject.SetActive(e.miguelPrayerActive && e.miguelStunT <= 0f);
@@ -620,6 +702,7 @@ namespace WarGod.Runtime
                     _larueRig.legR.localEulerAngles = new Vector3(-w, 0f, 0f);
                     _larueRig.armR.localEulerAngles = new Vector3(e.larueHeartPullT > 0f || e.larueHandTeleT > 0f ? -125f : -25f, 0f, -10f);
                     _larueRig.armL.localEulerAngles = new Vector3(e.larueHeartPullT > 0f ? -115f : (-w * 0.4f), 0f, 10f);
+                    PoseArticulatedLimbs(_larueRig, w, e.realT, e.larueHeartPullT > 0f || e.larueHandTeleT > 0f, 0.5f);
                     if (_larueRig.auraRing != null)
                     {
                         _larueRig.auraRing.gameObject.SetActive(e.larueHeartPullT > 0f);
@@ -659,6 +742,7 @@ namespace WarGod.Runtime
                     _chosoRig.legR.localEulerAngles = new Vector3(-w, 0f, 0f);
                     _chosoRig.armR.localEulerAngles = new Vector3(e.chosoBeamTeleT > 0f ? -92f : -28f, 0f, -8f);
                     _chosoRig.armL.localEulerAngles = new Vector3(e.chosoBeamTeleT > 0f ? -92f : (-w * 0.4f), 0f, 8f);
+                    PoseArticulatedLimbs(_chosoRig, w, e.realT, e.chosoBeamTeleT > 0f, 0.5f, e.chosoBeamTeleT > 0f);
                     if (_chosoRig.auraRing != null)
                         _chosoRig.auraRing.localEulerAngles = new Vector3(90f, e.realT * 200f, 0f);
                 }
@@ -721,6 +805,7 @@ namespace WarGod.Runtime
                     _makiRig.legR.localEulerAngles = new Vector3(-w, 0f, 0f);
                     _makiRig.armR.localEulerAngles = new Vector3(e.makiAnimT > 0f ? -120f : -36f, 16f, -12f);
                     _makiRig.armL.localEulerAngles = new Vector3(-w * 0.6f, 0f, 12f);
+                    PoseArticulatedLimbs(_makiRig, w, e.realT, e.makiAnimT > 0f, 0.5f);
                     if (_makiRig.auraRing != null)
                     {
                         _makiRig.auraRing.gameObject.SetActive(e.makiAirHopT > 0f || e.makiIaiTeleT > 0f);
@@ -741,6 +826,7 @@ namespace WarGod.Runtime
                     _kusaRig.legR.localEulerAngles = new Vector3(-w, 0f, 0f);
                     _kusaRig.armR.localEulerAngles = new Vector3(e.kusaDomainBrokenT > 0f ? -20f : (e.kusaAnimT > 0f ? -118f : -46f), 20f, -12f);
                     _kusaRig.armL.localEulerAngles = new Vector3(-w * 0.4f, 0f, 8f);
+                    PoseArticulatedLimbs(_kusaRig, w, e.realT, e.kusaAnimT > 0f, 0.5f);
                     if (_kusaRig.steelBladeRoot != null) _kusaRig.steelBladeRoot.gameObject.SetActive(!e.kusaPhase2Blade);
                     if (_kusaRig.energyBladeRoot != null) _kusaRig.energyBladeRoot.gameObject.SetActive(e.kusaPhase2Blade);
                 }
@@ -810,6 +896,7 @@ namespace WarGod.Runtime
                     _yujiRig.legR.localEulerAngles = new Vector3(-w, 0f, 0f);
                     _yujiRig.armR.localEulerAngles = new Vector3(e.yujiAnimT > 0f ? -110f : -28f, 0f, -10f);
                     _yujiRig.armL.localEulerAngles = new Vector3(e.yujiBeamTeleT > 0f ? -92f : (-w * 0.5f), e.yujiBeamTeleT > 0f ? 28f : 0f, 10f);
+                    PoseArticulatedLimbs(_yujiRig, w, e.realT, e.yujiAnimT > 0f, 0.5f, e.yujiBeamTeleT > 0f, false, -32f, -34f);
                     if (_yujiRig.auraRing != null)
                     {
                         _yujiRig.auraRing.gameObject.SetActive(e.yujiPhase2);
@@ -830,6 +917,7 @@ namespace WarGod.Runtime
                     _yutaRig.legR.localEulerAngles = new Vector3(-w, 0f, 0f);
                     _yutaRig.armR.localEulerAngles = new Vector3(e.yutaAnimT > 0f ? -115f : -32f, 10f, -10f);
                     _yutaRig.armL.localEulerAngles = new Vector3(-w * 0.4f, 0f, 8f);
+                    PoseArticulatedLimbs(_yutaRig, w, e.realT, e.yutaAnimT > 0f, 0.5f);
                     if (_yutaRig.auraRing != null) _yutaRig.auraRing.localEulerAngles = new Vector3(90f, e.realT * 220f, 0f);
                 }
             }
@@ -860,6 +948,7 @@ namespace WarGod.Runtime
                     _higuRig.legR.localEulerAngles = new Vector3(-w, 0f, 0f);
                     _higuRig.armR.localEulerAngles = new Vector3(e.higuAnimT > 0f ? -118f : (e.higuSwordTeleT > 0f ? -135f : -22f), 0f, -8f);
                     _higuRig.armL.localEulerAngles = new Vector3(-w * 0.4f, 0f, 8f);
+                    PoseArticulatedLimbs(_higuRig, w, e.realT, e.higuAnimT > 0f || e.higuSwordTeleT > 0f, 0.5f);
                     if (_higuRig.gavelRoot != null)
                     {
                         _higuRig.gavelRoot.gameObject.SetActive(!e.higuExecSwordActive);
@@ -905,6 +994,7 @@ namespace WarGod.Runtime
                     float walk = Mathf.Sin(e.realT * 10f) * 20f;
                     _mahoRig.legL.localEulerAngles = new Vector3(walk, 0f, 0f);
                     _mahoRig.legR.localEulerAngles = new Vector3(-walk, 0f, 0f);
+                    PoseArticulatedLimbs(_mahoRig, walk, e.realT, e.mahoAnimT > 0f, 0.5f);
                 }
             }
 
@@ -1082,10 +1172,14 @@ namespace WarGod.Runtime
             if (_phoneRoomGo != null)
             {
                 _phoneRoomGo.SetActive(showPhoneRoom);
-                if (showPhoneRoom && _phonePropPivot != null)
+                if (showPhoneRoom)
                 {
-                    float buzz = e.marvelCutsceneStage == 1 ? Mathf.Sin(e.realT * 42f) * 0.015f : 0f;
-                    _phonePropPivot.localPosition = new Vector3(buzz, 1.24f, 0.62f);
+                    if (_phonePropPivot != null)
+                    {
+                        float buzz = e.marvelCutsceneStage == 1 ? Mathf.Sin(e.realT * 42f) * 0.015f : 0f;
+                        _phonePropPivot.localPosition = new Vector3(buzz, 1.24f, 0.62f);
+                    }
+                    PoseArticulatedLimbs(_phoneRoomSpidey, 0f, e.realT, false, 0f, false, false, -38f, -42f);
                 }
             }
 
@@ -1116,6 +1210,7 @@ namespace WarGod.Runtime
                     pRig.armR.localEulerAngles = new Vector3(-22f, -18f, -12f);
                     pRig.armL.localEulerAngles = new Vector3(-sw * 0.5f, 0f, 14f);
                 }
+                PoseArticulatedLimbs(pRig, sw, e.realT, e.spideyAtkAnimT > 0f, 1f - Mathf.Clamp01(e.spideyAtkAnimT / 0.28f), false, false, -26f, -34f);
             }
 
             // Boss Ultimate Sukuna (reuses 4-Armed Heian Rig) or Crying Sludge Form (宿坨)
@@ -1145,6 +1240,8 @@ namespace WarGod.Runtime
                         if (_heianRig.armL2 != null) _heianRig.armL2.localEulerAngles = new Vector3(bw * 0.4f, 0f, 14f);
                         if (_heianRig.armR2 != null) _heianRig.armR2.localEulerAngles = new Vector3(-bw * 0.4f, 0f, -14f);
                     }
+                    bool bHs = e.bossSukunaShrineActive || e.bossSukunaWorldSlashChantT > 0f;
+                    PoseArticulatedLimbs(_heianRig, bw, e.realT, e.bossSukunaAtkAnimT > 0f, 0.5f, bHs, bHs);
                 }
             }
             if (_shrineGo != null)
@@ -1219,6 +1316,7 @@ namespace WarGod.Runtime
                     _dogGuardRig.legL.localEulerAngles = new Vector3(w, 0f, 0f);
                     _dogGuardRig.legR.localEulerAngles = new Vector3(-w, 0f, 0f);
                     _dogGuardRig.armR.localEulerAngles = new Vector3(-80f, 0f, 0f);
+                    PoseArticulatedLimbs(_dogGuardRig, w, e.realT, true, 0.5f);
                 }
             }
             if (_narratorRig != null)
@@ -1232,6 +1330,7 @@ namespace WarGod.Runtime
                     _narratorRig.legL.localEulerAngles = new Vector3(w, 0f, 0f);
                     _narratorRig.legR.localEulerAngles = new Vector3(-w, 0f, 0f);
                     _narratorRig.armR.localEulerAngles = new Vector3(-86f, 0f, 0f);
+                    PoseArticulatedLimbs(_narratorRig, w, e.realT, true, 0.5f);
                 }
             }
 
@@ -1247,6 +1346,7 @@ namespace WarGod.Runtime
                     _mjSpideyRig.legL.localEulerAngles = new Vector3(w, 0f, 0f);
                     _mjSpideyRig.legR.localEulerAngles = new Vector3(-w, 0f, 0f);
                     _mjSpideyRig.armR.localEulerAngles = new Vector3(e.mjSpideyAnimT > 0f ? -115f : -45f, 0f, 0f);
+                    PoseArticulatedLimbs(_mjSpideyRig, w, e.realT, e.mjSpideyAnimT > 0f, 0.5f);
                 }
             }
 

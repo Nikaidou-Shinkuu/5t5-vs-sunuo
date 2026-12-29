@@ -10,6 +10,7 @@ namespace WarGod.Runtime
     {
         public GameObject root;
         public Transform body, head, armL, armR, armL2, armR2, legL, legR;
+        public Transform forearmL, forearmR, forearmL2, forearmR2, shinL, shinR;
         public Transform wheelPivot, infinitySphere, swordPivot, bowPivot, fistGlowL, fistGlowR, auraRing, handsignGlow, mbaMorphRoot;
         public Transform normalHeadRoot, peashooterHeadRoot, peashooterMuzzle;
         public Transform leftHandGroup, kamutokeProp;
@@ -18,7 +19,32 @@ namespace WarGod.Runtime
         public Renderer infinityRen;
         public Material mbaMat;
         public float wheelTargetAngle, wheelCurrentAngle;
+        public bool isCustomHumanoid;
+        public Animator customAnimator;
         public readonly List<Material> dynamicMats = new List<Material>();
+
+        public void SyncLimbJoints()
+        {
+            if (armL != null) forearmL = armL.Find("Forearm");
+            if (armR != null) forearmR = armR.Find("Forearm");
+            if (armL2 != null) forearmL2 = armL2.Find("Forearm");
+            if (armR2 != null) forearmR2 = armR2.Find("Forearm");
+            if (legL != null) shinL = legL.Find("Shin");
+            if (legR != null) shinR = legR.Find("Shin");
+        }
+
+        public static void BindPropToForearm(Transform arm, Transform forearm, Transform prop)
+        {
+            if (arm == null || forearm == null || prop == null) return;
+            if (prop.parent != arm) return;
+            Vector3 lp = prop.localPosition;
+            Quaternion lr = prop.localRotation;
+            Vector3 ls = prop.localScale;
+            prop.SetParent(forearm, false);
+            prop.localPosition = lp - forearm.localPosition;
+            prop.localRotation = lr;
+            prop.localScale = ls;
+        }
 
         public void Dispose()
         {
@@ -357,12 +383,12 @@ namespace WarGod.Runtime
         {
             ShinjukuCharRig rig = new ShinjukuCharRig();
             rig.root = new GameObject("SukunaMeguna");
-            Material skinM = ProceduralMaterials.Solid(0xeaccc0, 0.88f, 0.0f);
-            Material whiteKimono = ProceduralMaterials.Solid(0xf2efe9, 0.88f, 0.04f);
-            Material blackM = ProceduralMaterials.Solid(0x16141a, 0.88f, 0.08f);
-            Material hairM = ProceduralMaterials.Solid(0x111015, 0.88f, 0.15f);
+            Material skinM = ProceduralMaterials.ToonChar(0xeaccc0, 0.88f, 0.0f, isSkin: true);
+            Material whiteKimono = ProceduralMaterials.ToonChar(0xf2efe9, 0.88f, 0.04f);
+            Material blackM = ProceduralMaterials.ToonChar(0x181620, 0.88f, 0.08f);
+            Material hairM = ProceduralMaterials.ToonChar(0x14121a, 0.82f, 0.12f, isHair: true);
             Material crimsonM = ProceduralMaterials.Solid(0xc41c28, 0.35f, 0.1f, 0xe82030, 0.9f);
-            Material faceM = ProceduralMaterials.Textured("sukuna_face", ShinjukuFaceTextures.Sukuna(), 0xffffff, 0.90f, 0f, false, 0f);
+            Material faceM = ProceduralMaterials.ToonFace("sukuna_face", ShinjukuFaceTextures.Sukuna());
             rig.dynamicMats.Add(faceM);
 
             rig.body = new GameObject("Body").transform; rig.body.SetParent(rig.root.transform, false);
@@ -379,17 +405,20 @@ namespace WarGod.Runtime
             };
             ProceduralMeshes.AttachCharParts(rig.body, rig.head, rig.armL, rig.armR, rig.legL, rig.legR,
                 "jjk_char_meguna", mats, leftHandGroup: rig.leftHandGroup, fallbackMat: whiteKimono);
+            rig.SyncLimbJoints();
 
-            Material stumpM = ProceduralMaterials.Solid(0x3a0f16, 0.62f, 0.08f);
-            Sph(rig.armL, "StumpCapL", new Vector3(-0.04f, -0.38f, 0f), new Vector3(0.10f, 0.08f, 0.10f), stumpM);
+            Material stumpM = ProceduralMaterials.ToonChar(0x3a0f16, 0.62f, 0.08f, outlineWidth: 1.0f);
+            GameObject stumpGo = Sph(rig.armL, "StumpCapL", new Vector3(-0.04f, -0.38f, 0f), new Vector3(0.10f, 0.08f, 0.10f), stumpM);
+            ShinjukuCharRig.BindPropToForearm(rig.armL, rig.forearmL, stumpGo.transform);
 
             // Ch.237 silver cursed tool Kamutoke (Blender FBX jjk_kamutoke!)
-            Material silverM = ProceduralMaterials.Solid(0xadb8c8, 0.24f, 0.88f);
+            Material silverM = ProceduralMaterials.ToonChar(0xb6c4d8, 0.24f, 0.88f, outlineWidth: 1.25f);
             rig.kamutokeProp = new GameObject("Kamutoke").transform;
             rig.kamutokeProp.SetParent(rig.armR, false);
             rig.kamutokeProp.localPosition = new Vector3(0.04f, -0.50f, 0.10f);
             ProceduralMeshes.AttachCharParts(rig.kamutokeProp, null, null, null, null, null, "jjk_kamutoke",
                 new Dictionary<string, Material> { { "black", blackM }, { "silver", silverM } }, fallbackMat: silverM);
+            ShinjukuCharRig.BindPropToForearm(rig.armR, rig.forearmR, rig.kamutokeProp);
             rig.kamutokeProp.gameObject.SetActive(false);
 
             // Fuga Fire Bow (visible while charging E)
@@ -429,6 +458,7 @@ namespace WarGod.Runtime
             sh.GetComponent<Renderer>().sharedMaterial = ProceduralMaterials.GetBlobShadowMaterial();
             sh.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
 
+            CustomHumanoidLoader.TryApplyCustomModel(rig, "sukuna_meguna", 1.76f);
             return rig;
         }
 
@@ -460,11 +490,11 @@ namespace WarGod.Runtime
         {
             ShinjukuCharRig rig = new ShinjukuCharRig();
             rig.root = new GameObject("GojoSatoru");
-            Material skinM = ProceduralMaterials.Solid(0xf2dfd6, 0.88f, 0.0f);
-            Material blackTop = ProceduralMaterials.Solid(0x141418, 0.88f, 0.12f);
-            Material whitePants = ProceduralMaterials.Solid(0xf4f6fa, 0.88f, 0.05f);
-            Material whiteHair = ProceduralMaterials.Solid(0xeef3ff, 0.88f, 0.08f);
-            Material faceM = ProceduralMaterials.Textured("gojo_face", ShinjukuFaceTextures.Gojo(), 0xffffff, 0.90f, 0f, false, 0f);
+            Material skinM = ProceduralMaterials.ToonChar(0xf2dfd6, 0.88f, 0.0f, isSkin: true);
+            Material blackTop = ProceduralMaterials.ToonChar(0x181822, 0.88f, 0.12f);
+            Material whitePants = ProceduralMaterials.ToonChar(0xf4f6fa, 0.88f, 0.05f);
+            Material whiteHair = ProceduralMaterials.ToonChar(0xeef3ff, 0.82f, 0.08f, isHair: true);
+            Material faceM = ProceduralMaterials.ToonFace("gojo_face", ShinjukuFaceTextures.Gojo());
             rig.dynamicMats.Add(faceM);
 
             rig.body = new GameObject("Body").transform; rig.body.SetParent(rig.root.transform, false);
@@ -480,11 +510,14 @@ namespace WarGod.Runtime
             };
             ProceduralMeshes.AttachCharParts(rig.body, rig.head, rig.armL, rig.armR, rig.legL, rig.legR,
                 "jjk_char_gojo", mats, fallbackMat: whitePants);
+            rig.SyncLimbJoints();
 
             Material blueGlow = ProceduralMaterials.Unlit(0x38b6ff, 2.8f);
             rig.fistGlowL = Sph(rig.armL, "BlueAuraL", new Vector3(-0.04f, -0.52f, 0f), Vector3.one * 0.34f, blueGlow, false).transform;
+            ShinjukuCharRig.BindPropToForearm(rig.armL, rig.forearmL, rig.fistGlowL);
             rig.fistGlowL.gameObject.SetActive(false);
             rig.fistGlowR = Sph(rig.armR, "BlueAuraR", new Vector3(0.04f, -0.52f, 0f), Vector3.one * 0.34f, blueGlow, false).transform;
+            ShinjukuCharRig.BindPropToForearm(rig.armR, rig.forearmR, rig.fistGlowR);
             rig.fistGlowR.gameObject.SetActive(false);
 
             Shader trSh = ProceduralMaterials.GetShader("Standard");
@@ -528,6 +561,7 @@ namespace WarGod.Runtime
             sh.GetComponent<Renderer>().sharedMaterial = ProceduralMaterials.GetBlobShadowMaterial();
             sh.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
 
+            CustomHumanoidLoader.TryApplyCustomModel(rig, "gojo", 1.90f);
             return rig;
         }
 
@@ -538,9 +572,9 @@ namespace WarGod.Runtime
         {
             ShinjukuCharRig rig = new ShinjukuCharRig();
             rig.root = new GameObject("Mahoraga");
-            Material paleM = ProceduralMaterials.Solid(0xeef2fa, 0.88f, 0.08f);
-            Material darkCloth = ProceduralMaterials.Solid(0x1e1d26, 0.88f, 0.04f);
-            Material goldM = ProceduralMaterials.Solid(0xe8b838, 0.25f, 0.88f, 0xffc840, 0.42f);
+            Material paleM = ProceduralMaterials.ToonChar(0xeef2fa, 0.84f, 0.08f, outlineWidth: 1.9f);
+            Material darkCloth = ProceduralMaterials.ToonChar(0x1e1d26, 0.88f, 0.04f, outlineWidth: 1.8f);
+            Material goldM = ProceduralMaterials.ToonChar(0xe8b838, 0.25f, 0.88f, 0xffc840, 0.42f, outlineWidth: 1.5f);
             Material posSwordM = ProceduralMaterials.Unlit(0xfff4c2, 2.2f);
 
             rig.body = new GameObject("Body").transform; rig.body.SetParent(rig.root.transform, false);
@@ -553,6 +587,7 @@ namespace WarGod.Runtime
                 "jjk_char_mahoraga", new Dictionary<string, Material> {
                     { "pale", paleM }, { "cloth", darkCloth }, { "blade", posSwordM }
                 }, fallbackMat: paleM);
+            rig.SyncLimbJoints();
 
             rig.head = new GameObject("Head").transform;
             rig.head.SetParent(rig.body, false);
@@ -571,7 +606,9 @@ namespace WarGod.Runtime
             rig.swordPivot.localPosition = new Vector3(0.18f, -0.78f, 0.58f);
             Box(rig.swordPivot, "Wrap", new Vector3(0f, 0f, -0.2f), new Vector3(0.24f, 0.14f, 0.45f), darkCloth);
             Box(rig.swordPivot, "Blade", new Vector3(0f, 0f, 0.85f), new Vector3(0.18f, 0.08f, 1.95f), posSwordM, default, false);
+            ShinjukuCharRig.BindPropToForearm(rig.armR, rig.forearmR, rig.swordPivot);
 
+            CustomHumanoidLoader.TryApplyCustomModel(rig, "mahoraga", 3.30f);
             return rig;
         }
 
@@ -582,7 +619,7 @@ namespace WarGod.Runtime
         {
             ShinjukuCharRig rig = new ShinjukuCharRig();
             rig.root = new GameObject("MergedBeastAgito");
-            Material chimeraM = ProceduralMaterials.Solid(0x282034, 0.88f, 0.25f, 0x3b285c, 0.22f);
+            Material chimeraM = ProceduralMaterials.ToonChar(0x2d243b, 0.82f, 0.25f, 0x3b285c, 0.22f, outlineWidth: 1.85f);
             Material elecM = ProceduralMaterials.Unlit(0x5ae8ff, 2.2f);
 
             rig.body = new GameObject("Body").transform;
@@ -597,6 +634,7 @@ namespace WarGod.Runtime
             rig.legR = new GameObject("LegR").transform; rig.legR.SetParent(rig.root.transform, false); rig.legR.localPosition = new Vector3(0.30f, 1.15f, 0f);
             ProceduralMeshes.AttachCharParts(null, null, null, null, rig.legL, rig.legR, "jjk_char_agito",
                 new Dictionary<string, Material> { { "chimera", chimeraM } }, fallbackMat: chimeraM);
+            rig.SyncLimbJoints();
 
             GameObject ring = GameObject.CreatePrimitive(PrimitiveType.Quad);
             Object.Destroy(ring.GetComponent<Collider>());
@@ -791,24 +829,38 @@ namespace WarGod.Runtime
         }
 
         // -------------------------------------------------------------------
-        // 9. Shinjuku Ruined Battlefield (matching ShinjukuEngine obstacles!)
+        // 9. Shinjuku Ruined Battlefield 2.0 (High-Detail Rebar Pillars, Hollowed Skyscrapers & Crater Rim!)
         // -------------------------------------------------------------------
         public static GameObject BuildShinjukuRuins(List<ShinjukuRuinPillar> pillars)
         {
             GameObject root = new GameObject("ShinjukuRuinsEnv");
-            Material groundM = ProceduralMaterials.Pbr("cobble", 0x46424a, 14f, 14f, 0.24f, 0.10f);
-            Material concM = ProceduralMaterials.Pbr("stone_wall", 0x625e68, 2f, 2f, 0.22f, 0.10f);
-            Material steelM = ProceduralMaterials.Pbr("rust_iron", 0x4a464e, 2f, 2f, 0.42f, 0.72f);
+            Material groundM = ProceduralMaterials.Pbr("cobble", 0x423e48, 15f, 15f, 0.22f, 0.10f);
+            Material concM = ProceduralMaterials.Pbr("stone_wall", 0x6c6874, 2.2f, 2.2f, 0.20f, 0.08f);
+            Material asphaltM = ProceduralMaterials.Pbr("cobble", 0x34323a, 3.0f, 3.0f, 0.18f, 0.08f);
+            Material rebarM = ProceduralMaterials.Pbr("rust_iron", 0x5c423c, 2f, 2f, 0.42f, 0.78f);
+            Material steelM = ProceduralMaterials.Pbr("rust_iron", 0x484b56, 2f, 2f, 0.45f, 0.76f);
+            Material lampGlowM = ProceduralMaterials.Unlit(0xffbe5c, 2.4f);
 
             // Cracked scorched asphalt ground
             GameObject fl = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             Object.Destroy(fl.GetComponent<Collider>());
             fl.transform.SetParent(root.transform, false);
             fl.transform.localPosition = new Vector3(0f, -0.25f, 0f);
-            fl.transform.localScale = new Vector3(68f, 0.5f, 68f);
+            fl.transform.localScale = new Vector3(72f, 0.5f, 72f);
             fl.GetComponent<Renderer>().sharedMaterial = groundM;
 
-            // Exact obstacle ruin chunks matching ShinjukuEngine.pillars!
+            // Subtle scorched blast crater rim encircling the 30m battlefield perimeter
+            GameObject rimGo = new GameObject("ArenaCraterRim");
+            rimGo.transform.SetParent(root.transform, false);
+            ProceduralMeshes.AttachCharParts(rimGo.transform, null, null, null, null, null,
+                "jjk_arena_crater_rim", new Dictionary<string, Material> {
+                    { "asphalt", asphaltM }, { "concrete", concM }
+                }, fallbackMat: concM);
+
+            // Exact obstacle shattered reinforced-concrete ruin pillars matching ShinjukuEngine.pillars!
+            var pillarMats = new Dictionary<string, Material> {
+                { "concrete", concM }, { "rebar", rebarM }, { "asphalt", asphaltM }
+            };
             if (pillars != null)
             {
                 for (int i = 0; i < pillars.Count; i++)
@@ -817,30 +869,53 @@ namespace WarGod.Runtime
                     GameObject go = new GameObject("RuinPillar_" + i);
                     go.transform.SetParent(root.transform, false);
                     go.transform.localPosition = new Vector3(pl.x, 0f, pl.z);
-                    go.transform.localEulerAngles = new Vector3(0f, i * 47f, 0f);
-                    ProceduralMeshes.AttachModel(go.transform, "Chunk", "jjk_shinjuku_ruin_chunk", Vector3.zero,
-                        Vector3.one * (pl.r / 1.9f), concM, default, true, ProceduralMeshes.GetCone(1.8f, 1.0f, 3.8f, 7));
+                    go.transform.localEulerAngles = new Vector3(0f, i * 53f, 0f);
+                    go.transform.localScale = Vector3.one * (pl.r / 1.9f);
+                    string fbxName = (i % 2 == 0) ? "jjk_ruin_pillar_hd_a" : "jjk_ruin_pillar_hd_b";
+                    if (!ProceduralMeshes.AttachCharParts(go.transform, null, null, null, null, null, fbxName, pillarMats, fallbackMat: concM))
+                    {
+                        ProceduralMeshes.AttachModel(go.transform, "Chunk", "jjk_shinjuku_ruin_chunk", Vector3.zero,
+                            Vector3.one, concM, default, true, ProceduralMeshes.GetCone(1.8f, 1.0f, 3.8f, 7));
+                    }
                 }
             }
 
-            // Perimeter broken skyscraper husks & distant Shinjuku night silhouettes
+            // Perimeter hollowed multi-story broken Shinjuku skyscraper husks!
             System.Random rng = new System.Random(12242);
-            Material winM = ProceduralMaterials.Textured("ruin_sky", GetSkyscraperWindowTexture(3), 0x808090, 0.35f, 0.2f, true, 1f);
-            for (int i = 0; i < 24; i++)
+            Material winM = ProceduralMaterials.Textured("ruin_sky", GetSkyscraperWindowTexture(3), 0x868a9c, 0.32f, 0.25f, true, 1f);
+            var skyMats = new Dictionary<string, Material> {
+                { "concrete", concM }, { "window", winM }, { "steel", steelM }
+            };
+            for (int i = 0; i < 20; i++)
             {
-                float a = (i / 24f) * Mathf.PI * 2f;
-                float r = 40f + (float)rng.NextDouble() * 34f;
-                float h = 16f + (float)rng.NextDouble() * 38f;
-                Box(root.transform, "BrokenTower_" + i, new Vector3(Mathf.Cos(a) * r, h * 0.45f - 2f, Mathf.Sin(a) * r),
-                    new Vector3(9f + (i % 3) * 3f, h, 8f + (i % 4) * 2f), (i % 2 == 0) ? concM : winM,
-                    new Vector3(((float)rng.NextDouble() - 0.5f) * 8f, -a * Mathf.Rad2Deg, ((float)rng.NextDouble() - 0.5f) * 8f), false);
+                float a = (i / 20f) * Mathf.PI * 2f + ((i % 2) * 0.04f);
+                float r = 42f + (float)rng.NextDouble() * 32f;
+                float scH = 0.85f + (float)rng.NextDouble() * 1.15f;
+                float scW = 0.90f + (i % 3) * 0.22f;
+                GameObject tw = new GameObject("BrokenTower_" + i);
+                tw.transform.SetParent(root.transform, false);
+                tw.transform.localPosition = new Vector3(Mathf.Cos(a) * r, -1.2f, Mathf.Sin(a) * r);
+                tw.transform.localEulerAngles = new Vector3(((float)rng.NextDouble() - 0.5f) * 7f, -a * Mathf.Rad2Deg + 90f, ((float)rng.NextDouble() - 0.5f) * 7f);
+                tw.transform.localScale = new Vector3(scW, scH, scW);
+                string skyFbx = (i % 2 == 0) ? "jjk_broken_skyscraper_a" : "jjk_broken_skyscraper_b";
+                ProceduralMeshes.AttachCharParts(tw.transform, null, null, null, null, null, skyFbx, skyMats, fallbackMat: concM);
             }
-            for (int i = 0; i < 16; i++)
+
+            // High-detail street wreckage clusters (Jersey barriers, bent Shinjuku streetlamps, twisted I-beams)
+            var debrisMats = new Dictionary<string, Material> {
+                { "concrete", concM }, { "steel", steelM }, { "glow", lampGlowM }
+            };
+            for (int i = 0; i < 14; i++)
             {
-                float a = (i / 16f) * Mathf.PI * 2f + 0.14f;
-                float r = 24f + (float)rng.NextDouble() * 6f;
-                Box(root.transform, "Debris_" + i, new Vector3(Mathf.Cos(a) * r, 0.38f, Mathf.Sin(a) * r),
-                    new Vector3(2.2f, 0.85f, 1.6f), steelM, new Vector3(12f, i * 63f, -8f), true);
+                float a = (i / 14f) * Mathf.PI * 2f + 0.16f;
+                float r = 24.5f + (float)rng.NextDouble() * 4.5f;
+                GameObject db = new GameObject("DebrisCluster_" + i);
+                db.transform.SetParent(root.transform, false);
+                db.transform.localPosition = new Vector3(Mathf.Cos(a) * r, 0f, Mathf.Sin(a) * r);
+                db.transform.localEulerAngles = new Vector3(0f, i * 67f, 0f);
+                db.transform.localScale = Vector3.one * (0.95f + (i % 3) * 0.18f);
+                ProceduralMeshes.AttachCharParts(db.transform, null, null, null, null, null,
+                    "jjk_ruin_debris_cluster", debrisMats, fallbackMat: concM);
             }
 
             return root;

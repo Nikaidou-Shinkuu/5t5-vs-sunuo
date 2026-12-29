@@ -52,17 +52,18 @@ namespace WarGod.Runtime
             sh.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         }
 
-        private static Transform AttachGiantSausage(Transform armR)
+        private static Transform AttachGiantSausage(Transform armR, Transform forearmR)
         {
             GameObject pivot = new GameObject("GiantRedSausage");
             pivot.transform.SetParent(armR, false);
             pivot.transform.localScale = Vector3.one * 0.85f;
-            Material meatM = ProceduralMaterials.Solid(0xcc1a22, 0.38f, 0.14f, 0x44080a, 0.10f);
-            Material clipM = ProceduralMaterials.Solid(0xc4c8d0, 0.28f, 0.85f);
+            Material meatM = ProceduralMaterials.ToonChar(0xcc1a22, 0.38f, 0.14f, 0x44080a, 0.10f, outlineWidth: 1.55f);
+            Material clipM = ProceduralMaterials.ToonChar(0xc4c8d0, 0.28f, 0.85f, outlineWidth: 1.25f);
             ProceduralMeshes.AttachCharParts(pivot.transform, null, null, null, null, null,
                 "jjk_prop_sausage", new Dictionary<string, Material> {
                     { "meat", meatM }, { "clip", clipM }
                 }, fallbackMat: meatM);
+            ShinjukuCharRig.BindPropToForearm(armR, forearmR, pivot.transform);
             return pivot.transform;
         }
 
@@ -74,19 +75,21 @@ namespace WarGod.Runtime
             rig.legL.localPosition = new Vector3(-0.18f, 0.80f, 0f);
             rig.legR.localPosition = new Vector3(0.18f, 0.80f, 0f);
 
-            Material redM = ProceduralMaterials.Solid(0xc4141e, 0.82f, 0.05f);
-            Material blueM = ProceduralMaterials.Solid(0x103690, 0.86f, 0.04f);
-            Material blackM = ProceduralMaterials.Solid(0x101014, 0.88f, 0.06f);
-            Material faceM = ProceduralMaterials.Textured("spidey_mask", MarvelTextures.FatSpideyMask(), 0xffffff, 0.86f, 0f, false, 0f);
+            Material redM = ProceduralMaterials.ToonChar(0xc81620, 0.82f, 0.05f, outlineWidth: 1.75f);
+            Material blueM = ProceduralMaterials.ToonChar(0x143da0, 0.86f, 0.04f, outlineWidth: 1.75f);
+            Material blackM = ProceduralMaterials.ToonChar(0x14141c, 0.88f, 0.06f, outlineWidth: 1.2f);
+            Material faceM = ProceduralMaterials.ToonFace("spidey_mask", MarvelTextures.FatSpideyMask());
             rig.dynamicMats.Add(faceM);
 
             ProceduralMeshes.AttachCharParts(rig.body, rig.head, rig.armL, rig.armR, rig.legL, rig.legR,
                 "jjk_char_fat_spidey", new Dictionary<string, Material> {
                     { "red", redM }, { "blue", blueM }, { "black", blackM }, { "face", faceM }
                 }, fallbackMat: redM);
+            rig.SyncLimbJoints();
 
-            sausagePivot = AttachGiantSausage(rig.armR);
+            sausagePivot = AttachGiantSausage(rig.armR, rig.forearmR);
             AddShadowAndAura(rig, new Color(1f, 0.25f, 0.30f), 2.15f, 3.6f);
+            CustomHumanoidLoader.TryApplyCustomModel(rig, "fat_spidey", 1.76f);
             rig.root.SetActive(false);
             return rig;
         }
@@ -99,16 +102,16 @@ namespace WarGod.Runtime
             rig.legL.localPosition = new Vector3(-0.18f, 0.80f, 0f);
             rig.legR.localPosition = new Vector3(0.18f, 0.80f, 0f);
 
-            Material suitM = ProceduralMaterials.Solid(0xffd22e, 0.88f, 0.04f);
-            Material ruffleM = ProceduralMaterials.Solid(0xf8f8fa, 0.90f, 0f);
-            Material btnM = ProceduralMaterials.Solid(0xe81f2a, 0.72f, 0.12f);
-            Material skinM = ProceduralMaterials.Solid(0xf7f5f2, 0.92f, 0f);
-            Material wig1M = ProceduralMaterials.Solid(0xff2c42, 0.88f, 0.02f);
-            Material wig2M = ProceduralMaterials.Solid(0x22a6ff, 0.88f, 0.02f);
-            Material noseM = ProceduralMaterials.Solid(0xf21622, 0.36f, 0.16f, 0xff2838, 0.30f);
-            Material gloveM = ProceduralMaterials.Solid(0xffffff, 0.86f, 0.02f);
-            Material shoeM = ProceduralMaterials.Solid(0xd81c28, 0.74f, 0.08f);
-            Material faceM = ProceduralMaterials.Textured("clown_face", MarvelTextures.ClownFace(), 0xffffff, 0.92f, 0f, false, 0f);
+            Material suitM = ProceduralMaterials.ToonChar(0xffd22e, 0.88f, 0.04f, outlineWidth: 1.75f);
+            Material ruffleM = ProceduralMaterials.ToonChar(0xf8f8fa, 0.90f, 0f, outlineWidth: 1.45f);
+            Material btnM = ProceduralMaterials.ToonChar(0xe81f2a, 0.72f, 0.12f, outlineWidth: 1.25f);
+            Material skinM = ProceduralMaterials.ToonChar(0xf7f5f2, 0.92f, 0f, isSkin: true);
+            Material wig1M = ProceduralMaterials.ToonChar(0xff2c42, 0.82f, 0.02f, isHair: true);
+            Material wig2M = ProceduralMaterials.ToonChar(0x22a6ff, 0.82f, 0.02f, isHair: true);
+            Material noseM = ProceduralMaterials.ToonChar(0xf21622, 0.36f, 0.16f, 0xff2838, 0.30f, outlineWidth: 1.15f);
+            Material gloveM = ProceduralMaterials.ToonChar(0xffffff, 0.86f, 0.02f);
+            Material shoeM = ProceduralMaterials.ToonChar(0xd81c28, 0.74f, 0.08f);
+            Material faceM = ProceduralMaterials.ToonFace("clown_face", MarvelTextures.ClownFace());
             rig.dynamicMats.Add(faceM);
 
             ProceduralMeshes.AttachCharParts(rig.body, rig.head, rig.armL, rig.armR, rig.legL, rig.legR,
@@ -117,9 +120,11 @@ namespace WarGod.Runtime
                     { "skin", skinM }, { "face", faceM }, { "wig1", wig1M }, { "wig2", wig2M },
                     { "nose", noseM }, { "glove", gloveM }, { "shoe", shoeM }
                 }, fallbackMat: suitM);
+            rig.SyncLimbJoints();
 
-            sausagePivot = AttachGiantSausage(rig.armR);
+            sausagePivot = AttachGiantSausage(rig.armR, rig.forearmR);
             AddShadowAndAura(rig, new Color(1f, 0.85f, 0.22f), 2.3f, 4.0f);
+            CustomHumanoidLoader.TryApplyCustomModel(rig, "clown_spidey", 1.76f);
             rig.root.SetActive(false);
             return rig;
         }
@@ -127,18 +132,20 @@ namespace WarGod.Runtime
         public static ShinjukuCharRig CreateMjSpidey()
         {
             ShinjukuCharRig rig = InitStandardRig("MjSpiderMan");
-            Material redM = ProceduralMaterials.Solid(0xe0222e, 0.82f, 0.06f);
-            Material blueM = ProceduralMaterials.Solid(0x1644b0, 0.84f, 0.05f);
-            Material blackM = ProceduralMaterials.Solid(0x101014, 0.88f, 0.06f);
-            Material faceM = ProceduralMaterials.Textured("spidey_mask_mj", MarvelTextures.FatSpideyMask(), 0xffffff, 0.86f, 0f, false, 0f);
+            Material redM = ProceduralMaterials.ToonChar(0xe0222e, 0.82f, 0.06f);
+            Material blueM = ProceduralMaterials.ToonChar(0x1644b0, 0.84f, 0.05f);
+            Material blackM = ProceduralMaterials.ToonChar(0x14141c, 0.88f, 0.06f, outlineWidth: 1.2f);
+            Material faceM = ProceduralMaterials.ToonFace("spidey_mask_mj", MarvelTextures.FatSpideyMask());
             rig.dynamicMats.Add(faceM);
 
             ProceduralMeshes.AttachCharParts(rig.body, rig.head, rig.armL, rig.armR, rig.legL, rig.legR,
                 "jjk_char_mj_spidey", new Dictionary<string, Material> {
                     { "red", redM }, { "blue", blueM }, { "black", blackM }, { "face", faceM }
                 }, fallbackMat: redM);
+            rig.SyncLimbJoints();
 
             AddShadowAndAura(rig, new Color(0.32f, 0.96f, 0.65f), 1.5f, 2.8f);
+            CustomHumanoidLoader.TryApplyCustomModel(rig, "mj_spidey", 1.78f);
             rig.root.SetActive(false);
             return rig;
         }
@@ -146,14 +153,14 @@ namespace WarGod.Runtime
         public static ShinjukuCharRig CreateDogGuard()
         {
             ShinjukuCharRig rig = InitStandardRig("DogGuard");
-            Material uniM = ProceduralMaterials.Solid(0x1b2e56, 0.88f, 0.06f);
-            Material beltM = ProceduralMaterials.Solid(0x181414, 0.72f, 0.14f);
-            Material goldM = ProceduralMaterials.Solid(0xf2c642, 0.28f, 0.86f);
-            Material furM = ProceduralMaterials.Solid(0xc48e54, 0.90f, 0f);
-            Material snoutM = ProceduralMaterials.Solid(0xe8d0a8, 0.90f, 0f);
-            Material capM = ProceduralMaterials.Solid(0x121c30, 0.76f, 0.12f);
-            Material shoeM = ProceduralMaterials.Solid(0x16161a, 0.68f, 0.16f);
-            Material faceM = ProceduralMaterials.Textured("dog_guard_face", MarvelTextures.DogGuardFace(), 0xffffff, 0.92f, 0f, false, 0f);
+            Material uniM = ProceduralMaterials.ToonChar(0x1f3462, 0.88f, 0.06f);
+            Material beltM = ProceduralMaterials.ToonChar(0x1c1818, 0.72f, 0.14f);
+            Material goldM = ProceduralMaterials.ToonChar(0xf2c642, 0.28f, 0.86f, outlineWidth: 1.2f);
+            Material furM = ProceduralMaterials.ToonChar(0xc89258, 0.90f, 0f, isSkin: true);
+            Material snoutM = ProceduralMaterials.ToonChar(0xe8d0a8, 0.90f, 0f, isSkin: true);
+            Material capM = ProceduralMaterials.ToonChar(0x162238, 0.76f, 0.12f);
+            Material shoeM = ProceduralMaterials.ToonChar(0x18181e, 0.68f, 0.16f);
+            Material faceM = ProceduralMaterials.ToonFace("dog_guard_face", MarvelTextures.DogGuardFace());
             rig.dynamicMats.Add(faceM);
 
             ProceduralMeshes.AttachCharParts(rig.body, rig.head, rig.armL, rig.armR, rig.legL, rig.legR,
@@ -162,8 +169,10 @@ namespace WarGod.Runtime
                     { "fur", furM }, { "face", faceM }, { "snout", snoutM },
                     { "cap", capM }, { "shoe", shoeM }
                 }, fallbackMat: uniM);
+            rig.SyncLimbJoints();
 
             AddShadowAndAura(rig, new Color(0.42f, 0.76f, 1.0f), 1.75f, 3.0f);
+            CustomHumanoidLoader.TryApplyCustomModel(rig, "dog_guard", 1.84f);
             rig.root.SetActive(false);
             return rig;
         }
@@ -171,13 +180,13 @@ namespace WarGod.Runtime
         public static ShinjukuCharRig CreateNarrator()
         {
             ShinjukuCharRig rig = InitStandardRig("MilitaryNarrator");
-            Material oliveM = ProceduralMaterials.Solid(0x4b5834, 0.88f, 0.05f);
-            Material beltM = ProceduralMaterials.Solid(0x281f18, 0.72f, 0.14f);
-            Material goldM = ProceduralMaterials.Solid(0xedc246, 0.30f, 0.85f);
-            Material skinM = ProceduralMaterials.Solid(0xecc4ac, 0.86f, 0.04f);
-            Material batonM = ProceduralMaterials.Solid(0x2c2420, 0.44f, 0.65f);
-            Material shoeM = ProceduralMaterials.Solid(0x1b1714, 0.65f, 0.18f);
-            Material faceM = ProceduralMaterials.Textured("narrator_face", MarvelTextures.NarratorFace(), 0xffffff, 0.90f, 0f, false, 0f);
+            Material oliveM = ProceduralMaterials.ToonChar(0x4f5e38, 0.88f, 0.05f);
+            Material beltM = ProceduralMaterials.ToonChar(0x2c231c, 0.72f, 0.14f);
+            Material goldM = ProceduralMaterials.ToonChar(0xedc246, 0.30f, 0.85f, outlineWidth: 1.2f);
+            Material skinM = ProceduralMaterials.ToonChar(0xecc4ac, 0.86f, 0.04f, isSkin: true);
+            Material batonM = ProceduralMaterials.ToonChar(0x2c2420, 0.44f, 0.65f, outlineWidth: 1.2f);
+            Material shoeM = ProceduralMaterials.ToonChar(0x1d1916, 0.65f, 0.18f);
+            Material faceM = ProceduralMaterials.ToonFace("narrator_face", MarvelTextures.NarratorFace());
             rig.dynamicMats.Add(faceM);
 
             ProceduralMeshes.AttachCharParts(rig.body, rig.head, rig.armL, rig.armR, rig.legL, rig.legR,
@@ -185,8 +194,10 @@ namespace WarGod.Runtime
                     { "olive", oliveM }, { "belt", beltM }, { "gold", goldM },
                     { "skin", skinM }, { "face", faceM }, { "baton", batonM }, { "shoe", shoeM }
                 }, fallbackMat: oliveM);
+            rig.SyncLimbJoints();
 
             AddShadowAndAura(rig, new Color(0.95f, 0.84f, 0.38f), 1.75f, 3.0f);
+            CustomHumanoidLoader.TryApplyCustomModel(rig, "narrator", 1.84f);
             rig.root.SetActive(false);
             return rig;
         }
@@ -194,12 +205,12 @@ namespace WarGod.Runtime
         public static GameObject CreateRaccoon()
         {
             GameObject root = new GameObject("WhiteSockRaccoon");
-            Material furM = ProceduralMaterials.Solid(0x8c8276, 0.92f, 0f);
-            Material darkM = ProceduralMaterials.Solid(0x262220, 0.92f, 0f);
-            Material tailM = ProceduralMaterials.Solid(0x9a8f82, 0.92f, 0f);
+            Material furM = ProceduralMaterials.ToonChar(0x8c8276, 0.92f, 0f, outlineWidth: 1.45f);
+            Material darkM = ProceduralMaterials.ToonChar(0x262220, 0.92f, 0f, outlineWidth: 1.35f);
+            Material tailM = ProceduralMaterials.ToonChar(0x9a8f82, 0.92f, 0f, outlineWidth: 1.35f);
             // Crisp pure white crew socks!
-            Material sockM = ProceduralMaterials.Solid(0xfafafa, 0.86f, 0f, 0xffffff, 0.22f);
-            Material faceM = ProceduralMaterials.Textured("raccoon_face", MarvelTextures.RaccoonFace(), 0xffffff, 0.92f, 0f, false, 0f);
+            Material sockM = ProceduralMaterials.ToonChar(0xfafafa, 0.86f, 0f, 0xffffff, 0.22f, outlineWidth: 1.3f);
+            Material faceM = ProceduralMaterials.ToonFace("raccoon_face", MarvelTextures.RaccoonFace());
 
             ProceduralMeshes.AttachCharParts(root.transform, null, null, null, null, null,
                 "jjk_char_raccoon", new Dictionary<string, Material> {
@@ -215,16 +226,18 @@ namespace WarGod.Runtime
         public static ShinjukuCharRig CreateAntMan()
         {
             ShinjukuCharRig rig = InitStandardRig("AntMan");
-            Material redM = ProceduralMaterials.Solid(0xc41c24, 0.56f, 0.26f);
-            Material darkM = ProceduralMaterials.Solid(0x1b1d24, 0.68f, 0.18f);
-            Material silverM = ProceduralMaterials.Solid(0xd8dde4, 0.26f, 0.88f);
+            Material redM = ProceduralMaterials.ToonChar(0xc81e28, 0.56f, 0.26f);
+            Material darkM = ProceduralMaterials.ToonChar(0x1f222c, 0.68f, 0.18f);
+            Material silverM = ProceduralMaterials.ToonChar(0xd8dde4, 0.26f, 0.88f);
             Material visorM = ProceduralMaterials.Unlit(0xff2a38, 2.8f);
 
             ProceduralMeshes.AttachCharParts(rig.body, rig.head, rig.armL, rig.armR, rig.legL, rig.legR,
                 "jjk_char_antman", new Dictionary<string, Material> {
                     { "red", redM }, { "dark", darkM }, { "silver", silverM }, { "visor", visorM }
                 }, fallbackMat: redM);
+            rig.SyncLimbJoints();
 
+            CustomHumanoidLoader.TryApplyCustomModel(rig, "antman", 1.75f);
             rig.root.SetActive(false);
             return rig;
         }

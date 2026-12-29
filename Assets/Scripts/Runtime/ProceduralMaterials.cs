@@ -12,6 +12,8 @@ namespace WarGod.Runtime
         private static readonly Dictionary<string, Shader> _shaderCache = new Dictionary<string, Shader>();
         private static readonly Dictionary<string, Shader> _resShaderCache = new Dictionary<string, Shader>();
         private static Shader _standardShader;
+        private static Shader _animeToonShader;
+        private static Texture2D _clothWeaveNormal;
 
         public static Shader GetShader(string shaderName)
         {
@@ -38,6 +40,175 @@ namespace WarGod.Runtime
                 if (_standardShader == null) _standardShader = GetShader("Standard");
                 return _standardShader;
             }
+        }
+
+        public static Shader ToonShader
+        {
+            get
+            {
+                if (_animeToonShader == null)
+                {
+                    _animeToonShader = GetShader("WarGod/AnimeToon");
+                    if (_animeToonShader == null) _animeToonShader = GetResourceShader("Shaders/WarGodAnimeToon");
+                    if (_animeToonShader == null) _animeToonShader = StdShader;
+                }
+                return _animeToonShader;
+            }
+        }
+
+        public static Texture2D GetClothWeaveNormal()
+        {
+            if (_clothWeaveNormal != null) return _clothWeaveNormal;
+            const int sz = 128;
+            Texture2D heightTex = new Texture2D(sz, sz, TextureFormat.RGBA32, false);
+            heightTex.wrapMode = TextureWrapMode.Repeat;
+            Color32[] px = new Color32[sz * sz];
+            for (int y = 0; y < sz; y++)
+            {
+                float wy = Mathf.Sin(y * Mathf.PI * 0.5f);
+                for (int x = 0; x < sz; x++)
+                {
+                    float wx = Mathf.Sin(x * Mathf.PI * 0.5f);
+                    float diag = Mathf.Sin((x + y) * Mathf.PI * 0.25f) * 0.35f;
+                    float h = 0.5f + 0.22f * (wx * wy) + 0.14f * diag;
+                    byte b = (byte)Mathf.Clamp(Mathf.RoundToInt(h * 255f), 0, 255);
+                    px[y * sz + x] = new Color32(b, b, b, 255);
+                }
+            }
+            heightTex.SetPixels32(px);
+            heightTex.Apply(false, false);
+            _clothWeaveNormal = CreateNormalFromTexture("anime_cloth_weave", heightTex, 1.35f);
+            Object.Destroy(heightTex);
+            return _clothWeaveNormal;
+        }
+
+        public static Material ToonChar(
+            int hex,
+            float roughness = 0.86f,
+            float metallic = 0.06f,
+            int emissiveHex = -1,
+            float emissivePower = 0f,
+            bool isSkin = false,
+            bool isHair = false,
+            float outlineWidth = 1.65f,
+            bool doubleSided = false)
+        {
+            string key = $"toon|{hex}|{roughness:F2}|{metallic:F2}|{emissiveHex}|{emissivePower:F2}|{isSkin}|{isHair}|{outlineWidth:F2}|{doubleSided}";
+            if (_cache.TryGetValue(key, out Material m) && m != null) return m;
+
+            Shader sh = ToonShader;
+            if (sh == StdShader)
+                return Solid(hex, roughness, metallic, emissiveHex, emissivePower, doubleSided);
+
+            m = new Material(sh);
+            Color c = HexColor(hex);
+            m.SetColor("_Color", c);
+
+            float lum = c.grayscale;
+            Color shadowTint;
+            Color outlineCol;
+            Color rimCol;
+            if (isSkin)
+            {
+                shadowTint = new Color(0.76f, 0.56f, 0.52f, 1f);
+                outlineCol = new Color(0.18f, 0.08f, 0.08f, 1f);
+                rimCol = new Color(1.0f, 0.88f, 0.80f, 0.22f);
+            }
+            else if (lum > 0.72f)
+            {
+                shadowTint = new Color(0.60f, 0.64f, 0.78f, 1f);
+                outlineCol = new Color(0.08f, 0.08f, 0.14f, 1f);
+                rimCol = new Color(0.90f, 0.95f, 1.0f, 0.24f);
+            }
+            else if (lum < 0.22f)
+            {
+                shadowTint = new Color(0.46f, 0.48f, 0.64f, 1f);
+                outlineCol = new Color(0.02f, 0.02f, 0.05f, 1f);
+                rimCol = new Color(0.72f, 0.86f, 1.0f, 0.54f);
+            }
+            else
+            {
+                shadowTint = new Color(0.60f, 0.55f, 0.72f, 1f);
+                outlineCol = new Color(0.05f, 0.04f, 0.09f, 1f);
+                rimCol = new Color(0.86f, 0.92f, 1.0f, 0.30f);
+            }
+
+            // Gently tone down near-white base albedos so anime highlights stay saturated under Bloom
+            if (lum > 0.84f && !isSkin)
+                m.SetColor("_Color", new Color(c.r * 0.90f, c.g * 0.90f, c.b * 0.92f, 1f));
+            else if (isSkin)
+                m.SetColor("_Color", new Color(c.r * 0.94f, c.g * 0.93f, c.b * 0.92f, 1f));
+
+            m.SetColor("_ShadowColor", shadowTint);
+            m.SetFloat("_ShadowThreshold", isSkin ? 0.18f : 0.28f);
+            m.SetFloat("_ShadowFeather", isSkin ? 0.045f : 0.024f);
+            m.SetFloat("_VertexAO", isSkin ? 0.74f : 0.90f);
+            m.SetFloat("_FaceMode", 0f);
+            m.SetColor("_RimColor", rimCol);
+            m.SetFloat("_RimPower", lum < 0.22f ? 3.5f : 4.4f);
+            m.SetColor("_OutlineColor", outlineCol);
+            m.SetFloat("_OutlineWidth", outlineWidth * 1.12f);
+            m.SetFloat("_Cull", doubleSided ? 0f : 2f);
+
+            if (isHair || metallic >= 0.45f)
+            {
+                float specAlpha = metallic >= 0.45f ? 0.55f : 0.30f;
+                Color specCol = metallic >= 0.45f ? Color.Lerp(Color.white, c, 0.35f) : Color.white;
+                specCol.a = specAlpha;
+                m.SetColor("_SpecColorToon", specCol);
+                m.SetFloat("_SpecSize", metallic >= 0.45f ? 0.095f : 0.052f);
+                m.SetFloat("_BumpScale", 0f);
+            }
+            else if (!isSkin && roughness > 0.60f)
+            {
+                Texture2D weave = GetClothWeaveNormal();
+                if (weave != null)
+                {
+                    m.SetTexture("_BumpMap", weave);
+                    m.SetTextureScale("_BumpMap", new Vector2(6f, 6f));
+                    m.SetFloat("_BumpScale", 0.28f);
+                }
+                m.SetColor("_SpecColorToon", new Color(1f, 1f, 1f, 0f));
+            }
+            else
+            {
+                m.SetColor("_SpecColorToon", new Color(1f, 1f, 1f, roughness < 0.5f ? 0.32f : 0f));
+                m.SetFloat("_SpecSize", 0.055f);
+                m.SetFloat("_BumpScale", 0f);
+            }
+
+            if (emissiveHex >= 0 && emissivePower > 0f)
+                m.SetColor("_EmissionColor", HexColor(emissiveHex) * emissivePower);
+            else
+                m.SetColor("_EmissionColor", Color.black);
+
+            _cache[key] = m;
+            return m;
+        }
+
+        // Creates a dedicated per-rig anime face material (never shared in _cache because ShinjukuCharRig.Dispose destroys dynamicMats!)
+        public static Material ToonFace(string key, Texture2D tex, int tintHex = 0xffffff)
+        {
+            Shader sh = ToonShader;
+            if (sh == StdShader)
+                return Textured(key, tex, tintHex, 0.90f, 0f, false, 0f);
+
+            Material m = new Material(sh);
+            Color c = HexColor(tintHex);
+            m.SetColor("_Color", new Color(c.r * 0.93f, c.g * 0.92f, c.b * 0.91f, 1f));
+            if (tex != null) m.SetTexture("_MainTex", tex);
+            m.SetColor("_ShadowColor", new Color(0.82f, 0.66f, 0.64f, 1f));
+            m.SetFloat("_ShadowThreshold", 0.02f);
+            m.SetFloat("_ShadowFeather", 0.08f);
+            m.SetFloat("_FaceMode", 0.86f);
+            m.SetFloat("_VertexAO", 0f);
+            m.SetFloat("_BumpScale", 0f);
+            m.SetColor("_SpecColorToon", new Color(1f, 1f, 1f, 0f));
+            m.SetColor("_RimColor", new Color(1f, 1f, 1f, 0f));
+            m.SetColor("_EmissionColor", Color.black);
+            m.SetFloat("_OutlineWidth", 0f);
+            m.SetFloat("_Cull", 2f);
+            return m;
         }
 
         public static Color HexColor(int hex, float alpha = 1f)

@@ -51,17 +51,17 @@ namespace WarGod.Runtime
         {
             ShinjukuCharRig rig = new ShinjukuCharRig();
             rig.root = new GameObject("HajimeKashimo");
-            Material skinM = ProceduralMaterials.Solid(0xf2d9cc, 0.88f, 0f);
-            Material whiteHaori = ProceduralMaterials.Solid(0xe4e2f2, 0.88f, 0.04f);
-            Material navyWrap = ProceduralMaterials.Solid(0x38364a, 0.88f, 0.12f);
-            Material bandageWhite = ProceduralMaterials.Solid(0xf0f2f8, 0.88f, 0.02f);
-            Material tabiDark = ProceduralMaterials.Solid(0x242838, 0.88f, 0.12f);
-            Material cyanHair = ProceduralMaterials.Solid(0x7ce6c6, 0.88f, 0.10f, 0x4ceeff, 0.28f);
-            Material staffM = ProceduralMaterials.Solid(0x9c1824, 0.32f, 0.42f);
-            Material staffBandM = ProceduralMaterials.Solid(0x242028, 0.35f, 0.72f);
-            Material staffGoldM = ProceduralMaterials.Solid(0xdba840, 0.28f, 0.85f);
+            Material skinM = ProceduralMaterials.ToonChar(0xf2d9cc, 0.88f, 0f, isSkin: true);
+            Material whiteHaori = ProceduralMaterials.ToonChar(0xe4e2f2, 0.88f, 0.04f);
+            Material navyWrap = ProceduralMaterials.ToonChar(0x38364a, 0.88f, 0.12f);
+            Material bandageWhite = ProceduralMaterials.ToonChar(0xf0f2f8, 0.88f, 0.02f);
+            Material tabiDark = ProceduralMaterials.ToonChar(0x242838, 0.88f, 0.12f);
+            Material cyanHair = ProceduralMaterials.ToonChar(0x7ce6c6, 0.82f, 0.10f, 0x4ceeff, 0.24f, isHair: true);
+            Material staffM = ProceduralMaterials.ToonChar(0x9c1824, 0.32f, 0.42f, outlineWidth: 1.25f);
+            Material staffBandM = ProceduralMaterials.ToonChar(0x242028, 0.35f, 0.72f, outlineWidth: 1.25f);
+            Material staffGoldM = ProceduralMaterials.ToonChar(0xdba840, 0.28f, 0.85f, outlineWidth: 1.25f);
             Material elecM = ProceduralMaterials.Unlit(0x78f6ff, 3.0f);
-            Material faceM = ProceduralMaterials.Textured("kashimo_face", ShinjukuFaceTextures.Kashimo(), 0xffffff, 0.90f, 0f, false, 0f);
+            Material faceM = ProceduralMaterials.ToonFace("kashimo_face", ShinjukuFaceTextures.Kashimo());
             rig.dynamicMats.Add(faceM);
 
             rig.body = new GameObject("Body").transform; rig.body.SetParent(rig.root.transform, false);
@@ -78,6 +78,7 @@ namespace WarGod.Runtime
                     { "haori", whiteHaori }, { "wrap", navyWrap }, { "skin", skinM },
                     { "face", faceM }, { "bandage", bandageWhite }, { "tabi", tabiDark }
                 }, fallbackMat: whiteHaori);
+            rig.SyncLimbJoints();
 
             ProceduralMeshes.AttachModel(rig.normalHeadRoot, "KashimoHairFbx", "jjk_kashimo_hair", Vector3.zero, Vector3.one * 0.98f, cyanHair,
                 default, true, ProceduralMeshes.GetSmoothSphere(14, 10));
@@ -134,6 +135,7 @@ namespace WarGod.Runtime
             ProceduralMeshes.AttachCharParts(rig.swordPivot, null, null, null, null, null, "jjk_kashimo_staff",
                 new Dictionary<string, Material> { { "staff", staffM }, { "band", staffBandM }, { "gold", staffGoldM } }, fallbackMat: staffM);
             Sph(rig.swordPivot, "SparkF", new Vector3(0f, 0f, 1.66f), Vector3.one * 0.11f, elecM, false);
+            ShinjukuCharRig.BindPropToForearm(rig.armR, rig.forearmR, rig.swordPivot);
 
             GameObject ring = GameObject.CreatePrimitive(PrimitiveType.Quad);
             Object.Destroy(ring.GetComponent<Collider>());
@@ -158,6 +160,7 @@ namespace WarGod.Runtime
             sh.GetComponent<Renderer>().sharedMaterial = ProceduralMaterials.GetBlobShadowMaterial();
             sh.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
 
+            CustomHumanoidLoader.TryApplyCustomModel(rig, "kashimo", 1.80f);
             rig.root.SetActive(false);
             return rig;
         }
@@ -169,16 +172,16 @@ namespace WarGod.Runtime
         {
             ShinjukuCharRig rig = new ShinjukuCharRig();
             rig.root = new GameObject("HeianSukuna");
-            Material skinM = ProceduralMaterials.Solid(0xeaccc0, 0.88f, 0f);
-            Material markM = ProceduralMaterials.Solid(0x141016, 0.88f, 0.08f);
-            Material whiteKimono = ProceduralMaterials.Solid(0xf2efe9, 0.88f, 0.04f);
-            Material blackM = ProceduralMaterials.Solid(0x141218, 0.88f, 0.10f);
+            Material skinM = ProceduralMaterials.ToonChar(0xeaccc0, 0.88f, 0f, isSkin: true, outlineWidth: 1.85f);
+            Material markM = ProceduralMaterials.ToonChar(0x141016, 0.88f, 0.08f, outlineWidth: 1.1f);
+            Material whiteKimono = ProceduralMaterials.ToonChar(0xf2efe9, 0.88f, 0.04f, outlineWidth: 1.85f);
+            Material blackM = ProceduralMaterials.ToonChar(0x181520, 0.88f, 0.10f, outlineWidth: 1.85f);
             Material crimsonM = ProceduralMaterials.Solid(0xc41c28, 0.35f, 0.1f, 0xe82030, 1.0f);
-            Material hairM = ProceduralMaterials.Solid(0xd96c7b, 0.88f, 0.08f);
-            Material maskM = ProceduralMaterials.Solid(0xd8ccb8, 0.88f, 0.06f);
-            Material mawM = ProceduralMaterials.Solid(0x3a060e, 0.88f, 0.1f);
-            Material teethM = ProceduralMaterials.Solid(0xf8f4ec, 0.88f, 0.1f);
-            Material faceM = ProceduralMaterials.Textured("heian_sukuna_face", ShinjukuFaceTextures.Sukuna(), 0xffffff, 0.90f, 0f, false, 0f);
+            Material hairM = ProceduralMaterials.ToonChar(0xd96c7b, 0.82f, 0.08f, isHair: true, outlineWidth: 1.75f);
+            Material maskM = ProceduralMaterials.ToonChar(0xd8ccb8, 0.82f, 0.06f, outlineWidth: 1.45f);
+            Material mawM = ProceduralMaterials.ToonChar(0x3a060e, 0.78f, 0.1f, outlineWidth: 1.1f);
+            Material teethM = ProceduralMaterials.ToonChar(0xf8f4ec, 0.72f, 0.1f, outlineWidth: 1.0f);
+            Material faceM = ProceduralMaterials.ToonFace("heian_sukuna_face", ShinjukuFaceTextures.Sukuna());
             rig.dynamicMats.Add(faceM);
 
             rig.body = new GameObject("Body").transform; rig.body.SetParent(rig.root.transform, false);
@@ -196,6 +199,7 @@ namespace WarGod.Runtime
                     { "kimono", whiteKimono }, { "black", blackM }, { "face", faceM },
                     { "hair", hairM }, { "mask", maskM }, { "shoe", blackM }
                 }, armL2: rig.armL2, armR2: rig.armR2, fallbackMat: skinM);
+            rig.SyncLimbJoints();
 
             rig.bowPivot = new GameObject("FugaBow").transform;
             rig.bowPivot.SetParent(rig.body, false);
@@ -224,6 +228,7 @@ namespace WarGod.Runtime
             rig.auraRing = ring.transform;
             rig.dynamicMats.Add(rm);
 
+            CustomHumanoidLoader.TryApplyCustomModel(rig, "sukuna_heian", 2.25f);
             rig.root.SetActive(false);
             return rig;
         }
@@ -328,15 +333,15 @@ namespace WarGod.Runtime
         {
             ShinjukuCharRig rig = new ShinjukuCharRig();
             rig.root = new GameObject("YujiItadori");
-            Material skinM = ProceduralMaterials.Solid(0xf2d4c2, 0.88f, 0f);
-            Material navyUniform = ProceduralMaterials.Solid(0x182038, 0.88f, 0.08f);
-            Material redHood = ProceduralMaterials.Solid(0xb8222c, 0.88f, 0.06f);
-            Material pinkHair = ProceduralMaterials.Solid(0xf09aa6, 0.88f, 0.06f);
-            Material darkUndercut = ProceduralMaterials.Solid(0x16141a, 0.88f, 0.08f);
-            Material goldM = ProceduralMaterials.Solid(0xe8be4c, 0.28f, 0.85f);
-            Material whiteM = ProceduralMaterials.Solid(0xf2f4f8, 0.88f, 0.04f);
-            Material gauntletM = ProceduralMaterials.Solid(0x9e1824, 0.28f, 0.48f, 0xff2838, 0.35f);
-            Material faceM = ProceduralMaterials.Textured("yuji_face", ShinjukuFaceTextures.Yuji(), 0xffffff, 0.90f, 0f, false, 0f);
+            Material skinM = ProceduralMaterials.ToonChar(0xf2d4c2, 0.88f, 0f, isSkin: true);
+            Material navyUniform = ProceduralMaterials.ToonChar(0x1b2542, 0.88f, 0.08f);
+            Material redHood = ProceduralMaterials.ToonChar(0xc22430, 0.88f, 0.06f);
+            Material pinkHair = ProceduralMaterials.ToonChar(0xf29ca8, 0.82f, 0.06f, isHair: true);
+            Material darkUndercut = ProceduralMaterials.ToonChar(0x18161e, 0.82f, 0.08f, isHair: true);
+            Material goldM = ProceduralMaterials.ToonChar(0xe8be4c, 0.28f, 0.85f, outlineWidth: 1.2f);
+            Material whiteM = ProceduralMaterials.ToonChar(0xf2f4f8, 0.88f, 0.04f);
+            Material gauntletM = ProceduralMaterials.ToonChar(0xa61a28, 0.28f, 0.48f, 0xff2838, 0.35f, outlineWidth: 1.45f);
+            Material faceM = ProceduralMaterials.ToonFace("yuji_face", ShinjukuFaceTextures.Yuji());
             rig.dynamicMats.Add(faceM);
 
             rig.body = new GameObject("Body").transform; rig.body.SetParent(rig.root.transform, false);
@@ -351,11 +356,14 @@ namespace WarGod.Runtime
                     { "navy", navyUniform }, { "red", redHood }, { "gold", goldM }, { "white", whiteM },
                     { "skin", skinM }, { "face", faceM }, { "pink", pinkHair }, { "dark", darkUndercut }
                 }, fallbackMat: navyUniform);
+            rig.SyncLimbJoints();
 
-            ProceduralMeshes.AttachModel(rig.armL, "GauntletL", "jjk_yuji_gauntlets", new Vector3(-0.04f, -0.22f, 0.02f), Vector3.one * 0.92f, gauntletM,
+            GameObject gL = ProceduralMeshes.AttachModel(rig.armL, "GauntletL", "jjk_yuji_gauntlets", new Vector3(-0.04f, -0.22f, 0.02f), Vector3.one * 0.92f, gauntletM,
                 default, true, ProceduralMeshes.GetSmoothCapsule(8, 6));
-            ProceduralMeshes.AttachModel(rig.armR, "GauntletR", "jjk_yuji_gauntlets", new Vector3(0.04f, -0.22f, 0.02f), Vector3.one * 0.92f, gauntletM,
+            if (gL != null) ShinjukuCharRig.BindPropToForearm(rig.armL, rig.forearmL, gL.transform);
+            GameObject gR = ProceduralMeshes.AttachModel(rig.armR, "GauntletR", "jjk_yuji_gauntlets", new Vector3(0.04f, -0.22f, 0.02f), Vector3.one * 0.92f, gauntletM,
                 default, true, ProceduralMeshes.GetSmoothCapsule(8, 6));
+            if (gR != null) ShinjukuCharRig.BindPropToForearm(rig.armR, rig.forearmR, gR.transform);
 
             GameObject ring = GameObject.CreatePrimitive(PrimitiveType.Quad);
             Object.Destroy(ring.GetComponent<Collider>());
@@ -381,6 +389,7 @@ namespace WarGod.Runtime
             sh.GetComponent<Renderer>().sharedMaterial = ProceduralMaterials.GetBlobShadowMaterial();
             sh.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
 
+            CustomHumanoidLoader.TryApplyCustomModel(rig, "yuji", 1.74f);
             rig.root.SetActive(false);
             return rig;
         }
@@ -392,15 +401,15 @@ namespace WarGod.Runtime
         {
             ShinjukuCharRig rig = new ShinjukuCharRig();
             rig.root = new GameObject("HiromiHiguruma");
-            Material skinM = ProceduralMaterials.Solid(0xebd4c6, 0.88f, 0f);
-            Material suitM = ProceduralMaterials.Solid(0x181820, 0.88f, 0.08f);
-            Material shirtM = ProceduralMaterials.Solid(0xf2f2f6, 0.88f, 0.04f);
-            Material hairM = ProceduralMaterials.Solid(0x141418, 0.88f, 0.10f);
-            Material goldM = ProceduralMaterials.Solid(0xf0c248, 0.24f, 0.88f, 0xffd24c, 0.6f);
-            Material gavelM = ProceduralMaterials.Solid(0x5a3420, 0.46f, 0.22f);
+            Material skinM = ProceduralMaterials.ToonChar(0xebd4c6, 0.88f, 0f, isSkin: true);
+            Material suitM = ProceduralMaterials.ToonChar(0x1c1c26, 0.88f, 0.08f);
+            Material shirtM = ProceduralMaterials.ToonChar(0xf2f2f6, 0.88f, 0.04f);
+            Material hairM = ProceduralMaterials.ToonChar(0x16161e, 0.82f, 0.10f, isHair: true);
+            Material goldM = ProceduralMaterials.ToonChar(0xf0c248, 0.24f, 0.88f, 0xffd24c, 0.6f, outlineWidth: 1.2f);
+            Material gavelM = ProceduralMaterials.ToonChar(0x643a24, 0.46f, 0.22f, outlineWidth: 1.3f);
             Material execGlowM = ProceduralMaterials.Unlit(0xffe066, 3.8f);
             Material execCoreM = ProceduralMaterials.Unlit(0xffffff, 4.2f);
-            Material faceM = ProceduralMaterials.Textured("higu_face", ShinjukuFaceTextures.Higuruma(), 0xffffff, 0.90f, 0f, false, 0f);
+            Material faceM = ProceduralMaterials.ToonFace("higu_face", ShinjukuFaceTextures.Higuruma());
             rig.dynamicMats.Add(faceM);
 
             rig.body = new GameObject("Body").transform; rig.body.SetParent(rig.root.transform, false);
@@ -415,18 +424,21 @@ namespace WarGod.Runtime
                     { "suit", suitM }, { "shirt", shirtM }, { "gold", goldM },
                     { "skin", skinM }, { "face", faceM }, { "hair", hairM }, { "shoe", hairM }
                 }, fallbackMat: suitM);
+            rig.SyncLimbJoints();
 
             rig.gavelRoot = new GameObject("GavelRoot").transform;
             rig.gavelRoot.SetParent(rig.armR, false);
             rig.gavelRoot.localPosition = new Vector3(0.04f, -0.50f, 0.06f);
             ProceduralMeshes.AttachModel(rig.gavelRoot, "GavelFbx", "jjk_higuruma_gavel", Vector3.zero, Vector3.one * 1.45f, gavelM,
                 default, true, ProceduralMeshes.GetSmoothSphere(10, 6));
+            ShinjukuCharRig.BindPropToForearm(rig.armR, rig.forearmR, rig.gavelRoot);
 
             rig.execSwordRoot = new GameObject("ExecutionerSword").transform;
             rig.execSwordRoot.SetParent(rig.armR, false);
             rig.execSwordRoot.localPosition = new Vector3(0.04f, -0.50f, 0.08f);
             ProceduralMeshes.AttachCharParts(rig.execSwordRoot, null, null, null, null, null, "jjk_exec_sword",
                 new Dictionary<string, Material> { { "glow", execGlowM }, { "core", execCoreM } }, fallbackMat: execGlowM);
+            ShinjukuCharRig.BindPropToForearm(rig.armR, rig.forearmR, rig.execSwordRoot);
             rig.execSwordRoot.gameObject.SetActive(false);
 
             Material daMat = new Material(ProceduralMaterials.GetShader("Standard"));
@@ -453,6 +465,7 @@ namespace WarGod.Runtime
             sh.GetComponent<Renderer>().sharedMaterial = ProceduralMaterials.GetBlobShadowMaterial();
             sh.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
 
+            CustomHumanoidLoader.TryApplyCustomModel(rig, "higuruma", 1.82f);
             rig.root.SetActive(false);
             return rig;
         }
@@ -582,13 +595,13 @@ namespace WarGod.Runtime
         {
             ShinjukuCharRig rig = new ShinjukuCharRig();
             rig.root = new GameObject("YutaOkkotsu");
-            Material skinM = ProceduralMaterials.Solid(0xf3dfd4, 0.88f, 0f);
-            Material whiteCoat = ProceduralMaterials.Solid(0xf2f4f8, 0.88f, 0.05f);
-            Material blackM = ProceduralMaterials.Solid(0x161822, 0.88f, 0.10f);
-            Material hairM = ProceduralMaterials.Solid(0x141620, 0.88f, 0.10f);
-            Material goldM = ProceduralMaterials.Solid(0xf0c64c, 0.25f, 0.85f, 0xffd858, 0.4f);
+            Material skinM = ProceduralMaterials.ToonChar(0xf3dfd4, 0.88f, 0f, isSkin: true);
+            Material whiteCoat = ProceduralMaterials.ToonChar(0xf2f4f8, 0.88f, 0.05f);
+            Material blackM = ProceduralMaterials.ToonChar(0x1a1c28, 0.88f, 0.10f);
+            Material hairM = ProceduralMaterials.ToonChar(0x161822, 0.82f, 0.10f, isHair: true);
+            Material goldM = ProceduralMaterials.ToonChar(0xf0c64c, 0.25f, 0.85f, 0xffd858, 0.4f, outlineWidth: 1.2f);
             Material bladeGlowM = ProceduralMaterials.Unlit(0x88f4ff, 2.8f);
-            Material faceM = ProceduralMaterials.Textured("yuta_face", ShinjukuFaceTextures.Yuta(), 0xffffff, 0.90f, 0f, false, 0f);
+            Material faceM = ProceduralMaterials.ToonFace("yuta_face", ShinjukuFaceTextures.Yuta());
             rig.dynamicMats.Add(faceM);
 
             rig.body = new GameObject("Body").transform; rig.body.SetParent(rig.root.transform, false);
@@ -603,12 +616,14 @@ namespace WarGod.Runtime
                     { "white", whiteCoat }, { "black", blackM }, { "gold", goldM },
                     { "skin", skinM }, { "face", faceM }, { "hair", hairM }, { "shoe", blackM }
                 }, fallbackMat: whiteCoat);
+            rig.SyncLimbJoints();
 
             rig.swordPivot = new GameObject("YutaKatana").transform;
             rig.swordPivot.SetParent(rig.armR, false);
             rig.swordPivot.localPosition = new Vector3(0.04f, -0.50f, 0.08f);
             ProceduralMeshes.AttachCharParts(rig.swordPivot, null, null, null, null, null, "jjk_yuta_katana",
                 new Dictionary<string, Material> { { "hilt", whiteCoat }, { "gold", goldM }, { "blade", bladeGlowM } }, fallbackMat: bladeGlowM);
+            ShinjukuCharRig.BindPropToForearm(rig.armR, rig.forearmR, rig.swordPivot);
 
             GameObject ring = GameObject.CreatePrimitive(PrimitiveType.Quad);
             Object.Destroy(ring.GetComponent<Collider>());
@@ -633,6 +648,7 @@ namespace WarGod.Runtime
             sh.GetComponent<Renderer>().sharedMaterial = ProceduralMaterials.GetBlobShadowMaterial();
             sh.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
 
+            CustomHumanoidLoader.TryApplyCustomModel(rig, "yuta", 1.78f);
             rig.root.SetActive(false);
             return rig;
         }
@@ -644,9 +660,9 @@ namespace WarGod.Runtime
         {
             ShinjukuCharRig rig = new ShinjukuCharRig();
             rig.root = new GameObject("RikaOrimoto");
-            Material cursedM = ProceduralMaterials.Solid(0x16121e, 0.36f, 0.32f, 0x3b1858, 0.28f);
+            Material cursedM = ProceduralMaterials.ToonChar(0x1b1628, 0.36f, 0.32f, 0x3b1858, 0.28f, outlineWidth: 1.9f);
             Material eyeM = ProceduralMaterials.Unlit(0xfff2fb, 4.0f);
-            Material maskRimM = ProceduralMaterials.Solid(0xe8e4f0, 0.42f, 0.12f, 0xd8c8e8, 0.25f);
+            Material maskRimM = ProceduralMaterials.ToonChar(0xe8e4f0, 0.42f, 0.12f, 0xd8c8e8, 0.25f, outlineWidth: 1.4f);
 
             rig.body = new GameObject("Body").transform;
             rig.body.SetParent(rig.root.transform, false);
@@ -671,6 +687,7 @@ namespace WarGod.Runtime
             rig.auraRing = ring.transform;
             rig.dynamicMats.Add(rm);
 
+            CustomHumanoidLoader.TryApplyCustomModel(rig, "sukuna_heian", 2.25f);
             rig.root.SetActive(false);
             return rig;
         }
@@ -920,12 +937,12 @@ namespace WarGod.Runtime
         {
             ShinjukuCharRig rig = new ShinjukuCharRig();
             rig.root = new GameObject("MakiZenin");
-            Material skinM = ProceduralMaterials.Solid(0xeac8b4, 0.88f, 0f);
-            Material suitM = ProceduralMaterials.Solid(0x161c22, 0.88f, 0.14f);
-            Material beltM = ProceduralMaterials.Solid(0x2a2420, 0.88f, 0.22f);
-            Material hairM = ProceduralMaterials.Solid(0x101c16, 0.88f, 0.10f);
-            Material sskM = ProceduralMaterials.Solid(0xdce6ea, 0.22f, 0.80f, 0x8cf4e0, 0.42f);
-            Material faceM = ProceduralMaterials.Textured("maki_face", ShinjukuFaceTextures.Maki(), 0xffffff, 0.90f, 0f, false, 0f);
+            Material skinM = ProceduralMaterials.ToonChar(0xeac8b4, 0.88f, 0f, isSkin: true);
+            Material suitM = ProceduralMaterials.ToonChar(0x1a222a, 0.88f, 0.14f);
+            Material beltM = ProceduralMaterials.ToonChar(0x322a24, 0.88f, 0.22f);
+            Material hairM = ProceduralMaterials.ToonChar(0x14261c, 0.82f, 0.10f, isHair: true);
+            Material sskM = ProceduralMaterials.ToonChar(0xdce6ea, 0.22f, 0.80f, 0x8cf4e0, 0.42f, outlineWidth: 1.25f);
+            Material faceM = ProceduralMaterials.ToonFace("maki_face", ShinjukuFaceTextures.Maki());
             rig.dynamicMats.Add(faceM);
 
             rig.body = new GameObject("Body").transform; rig.body.SetParent(rig.root.transform, false);
@@ -939,6 +956,7 @@ namespace WarGod.Runtime
                 "jjk_char_maki", new Dictionary<string, Material> {
                     { "suit", suitM }, { "belt", beltM }, { "skin", skinM }, { "face", faceM }, { "boot", beltM }
                 }, fallbackMat: suitM);
+            rig.SyncLimbJoints();
             ProceduralMeshes.AttachModel(rig.head, "MakiHairFbx", "jjk_maki_hair", Vector3.zero, Vector3.one * 0.96f, hairM,
                 default, true, ProceduralMeshes.GetSmoothSphere(12, 8));
 
@@ -947,8 +965,9 @@ namespace WarGod.Runtime
             rig.swordPivot.localPosition = new Vector3(0.04f, -0.50f, 0.08f);
             ProceduralMeshes.AttachModel(rig.swordPivot, "SskFbx", "jjk_maki_ssk", Vector3.zero, Vector3.one * 1.12f, sskM,
                 default, true, ProceduralMeshes.GetSmoothCapsule(6, 4));
-            Material furM = ProceduralMaterials.Solid(0xf4f6f8, 0.85f, 0f);
+            Material furM = ProceduralMaterials.ToonChar(0xf4f6f8, 0.85f, 0f, outlineWidth: 1.1f);
             Sph(rig.swordPivot, "FurGuardAccent", new Vector3(0f, 0f, 0.07f), new Vector3(0.28f, 0.28f, 0.14f), furM, false);
+            ShinjukuCharRig.BindPropToForearm(rig.armR, rig.forearmR, rig.swordPivot);
 
             GameObject ring = GameObject.CreatePrimitive(PrimitiveType.Quad);
             Object.Destroy(ring.GetComponent<Collider>());
@@ -973,6 +992,7 @@ namespace WarGod.Runtime
             sh.GetComponent<Renderer>().sharedMaterial = ProceduralMaterials.GetBlobShadowMaterial();
             sh.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
 
+            CustomHumanoidLoader.TryApplyCustomModel(rig, "maki", 1.70f);
             rig.root.SetActive(false);
             return rig;
         }
@@ -984,13 +1004,14 @@ namespace WarGod.Runtime
         {
             ShinjukuCharRig rig = new ShinjukuCharRig();
             rig.root = new GameObject("AtsuyaKusakabe");
-            Material skinM = ProceduralMaterials.Solid(0xe8ccb8, 0.88f, 0f);
-            Material coatM = ProceduralMaterials.Solid(0xc4b08c, 0.88f, 0.04f);
-            Material shirtM = ProceduralMaterials.Solid(0xf2f4f8, 0.88f, 0.04f);
-            Material darkM = ProceduralMaterials.Solid(0x202026, 0.88f, 0.08f);
-            Material steelM = ProceduralMaterials.Solid(0xd6dde6, 0.24f, 0.85f);
+            Material skinM = ProceduralMaterials.ToonChar(0xe8ccb8, 0.88f, 0f, isSkin: true);
+            Material coatM = ProceduralMaterials.ToonChar(0xc8b490, 0.88f, 0.04f);
+            Material shirtM = ProceduralMaterials.ToonChar(0xf2f4f8, 0.88f, 0.04f);
+            Material darkM = ProceduralMaterials.ToonChar(0x22222c, 0.88f, 0.08f);
+            Material hairM = ProceduralMaterials.ToonChar(0x201e26, 0.82f, 0.08f, isHair: true);
+            Material steelM = ProceduralMaterials.ToonChar(0xd6dde6, 0.24f, 0.85f, outlineWidth: 1.25f);
             Material energyM = ProceduralMaterials.Unlit(0x6cf4ff, 3.8f);
-            Material faceM = ProceduralMaterials.Textured("kusa_face", ShinjukuFaceTextures.Kusakabe(), 0xffffff, 0.90f, 0f, false, 0f);
+            Material faceM = ProceduralMaterials.ToonFace("kusa_face", ShinjukuFaceTextures.Kusakabe());
             rig.dynamicMats.Add(faceM);
 
             rig.body = new GameObject("Body").transform; rig.body.SetParent(rig.root.transform, false);
@@ -1003,8 +1024,9 @@ namespace WarGod.Runtime
             ProceduralMeshes.AttachCharParts(rig.body, rig.head, rig.armL, rig.armR, rig.legL, rig.legR,
                 "jjk_char_kusakabe", new Dictionary<string, Material> {
                     { "coat", coatM }, { "shirt", shirtM }, { "dark", darkM },
-                    { "skin", skinM }, { "face", faceM }, { "hair", darkM }, { "shoe", darkM }
+                    { "skin", skinM }, { "face", faceM }, { "hair", hairM }, { "shoe", darkM }
                 }, fallbackMat: coatM);
+            rig.SyncLimbJoints();
 
             rig.swordPivot = new GameObject("KusakabeSwordPivot").transform;
             rig.swordPivot.SetParent(rig.armR, false);
@@ -1021,6 +1043,7 @@ namespace WarGod.Runtime
             Box(rig.energyBladeRoot, "Guard", new Vector3(0f, 0f, 0.04f), new Vector3(0.20f, 0.20f, 0.03f), steelM);
             Box(rig.energyBladeRoot, "CEBlade", new Vector3(0f, 0f, 0.80f), new Vector3(0.055f, 0.09f, 1.52f), energyM, default, false);
             rig.energyBladeRoot.gameObject.SetActive(false);
+            ShinjukuCharRig.BindPropToForearm(rig.armR, rig.forearmR, rig.swordPivot);
 
             GameObject sh = GameObject.CreatePrimitive(PrimitiveType.Quad);
             Object.Destroy(sh.GetComponent<Collider>());
@@ -1031,6 +1054,7 @@ namespace WarGod.Runtime
             sh.GetComponent<Renderer>().sharedMaterial = ProceduralMaterials.GetBlobShadowMaterial();
             sh.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
 
+            CustomHumanoidLoader.TryApplyCustomModel(rig, "kusakabe", 1.82f);
             rig.root.SetActive(false);
             return rig;
         }

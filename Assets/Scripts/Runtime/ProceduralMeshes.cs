@@ -33,6 +33,89 @@ namespace WarGod.Runtime
         }
 
         private static readonly Dictionary<string, GameObject> _prefabCache = new Dictionary<string, GameObject>();
+        private static readonly Dictionary<string, Mesh> _skinnedMeshCache = new Dictionary<string, Mesh>();
+
+        private static Transform EnsureJointChild(Transform parent, string childName, float jointY)
+        {
+            if (parent == null) return null;
+            Transform child = parent.Find(childName);
+            if (child == null)
+            {
+                child = new GameObject(childName).transform;
+                child.SetParent(parent, false);
+            }
+            child.localPosition = new Vector3(0f, jointY, 0f);
+            child.localRotation = Quaternion.identity;
+            child.localScale = Vector3.one;
+            return child;
+        }
+
+        private static Mesh GetTwoBoneSkinnedMesh(Mesh src, float jointY)
+        {
+            if (src == null || !src.isReadable) return null;
+            int qY = Mathf.RoundToInt(jointY * 1000f);
+            string key = src.GetInstanceID() + "|" + qY;
+            if (_skinnedMeshCache.TryGetValue(key, out Mesh cached) && cached != null) return cached;
+
+            Vector3[] verts = src.vertices;
+            if (verts == null || verts.Length == 0) return null;
+
+            Mesh m = Object.Instantiate(src);
+            m.name = src.name + "_Skinned2B";
+            int n = verts.Length;
+            BoneWeight[] weights = new BoneWeight[n];
+            float blendHalf = Mathf.Max(0.045f, Mathf.Abs(jointY) * 0.28f);
+            float yTop = jointY + blendHalf;
+            float yBot = jointY - blendHalf;
+            float invRange = 1f / Mathf.Max(0.001f, yTop - yBot);
+
+            for (int i = 0; i < n; i++)
+            {
+                float t = Mathf.Clamp01((yTop - verts[i].y) * invRange);
+                float wLower = t * t * (3f - 2f * t);
+                BoneWeight bw = new BoneWeight();
+                bw.boneIndex0 = 0;
+                bw.weight0 = 1f - wLower;
+                bw.boneIndex1 = 1;
+                bw.weight1 = wLower;
+                weights[i] = bw;
+            }
+
+            m.boneWeights = weights;
+            m.bindposes = new Matrix4x4[]
+            {
+                Matrix4x4.identity,
+                Matrix4x4.Translate(new Vector3(0f, -jointY, 0f))
+            };
+            m.RecalculateBounds();
+            _skinnedMeshCache[key] = m;
+            return m;
+        }
+
+        private static GameObject AttachSkinnedLimbMesh(Transform upperBone, Transform lowerBone, string name, Mesh srcMesh, float jointY, Material mat, bool castShadow)
+        {
+            Mesh skinned = GetTwoBoneSkinnedMesh(srcMesh, jointY);
+            if (skinned == null || lowerBone == null)
+                return AttachMesh(upperBone, name, srcMesh, Vector3.zero, Vector3.one, mat, Vector3.zero, castShadow);
+
+            GameObject go = new GameObject(name);
+            go.transform.SetParent(upperBone, false);
+            go.transform.localPosition = Vector3.zero;
+            go.transform.localRotation = Quaternion.identity;
+            go.transform.localScale = Vector3.one;
+
+            SkinnedMeshRenderer smr = go.AddComponent<SkinnedMeshRenderer>();
+            smr.sharedMesh = skinned;
+            smr.bones = new Transform[] { upperBone, lowerBone };
+            smr.rootBone = upperBone;
+            smr.sharedMaterial = mat;
+            smr.localBounds = new Bounds(new Vector3(0f, jointY, 0f), new Vector3(2.0f, Mathf.Abs(jointY) * 4.5f + 1.4f, 2.0f));
+            smr.updateWhenOffscreen = false;
+            smr.shadowCastingMode = castShadow
+                ? UnityEngine.Rendering.ShadowCastingMode.On
+                : UnityEngine.Rendering.ShadowCastingMode.Off;
+            return go;
+        }
 
         public static bool AttachCharParts(
             Transform body, Transform head, Transform armL, Transform armR, Transform legL, Transform legR,
@@ -47,6 +130,57 @@ namespace WarGod.Runtime
             if (prefab == null) return false;
 
             MeshFilter[] filters = prefab.GetComponentsInChildren<MeshFilter>(true);
+
+            // First pass: find unified anatomical elbow & knee heights across all sub-meshes of this character
+            float armMinY = 0f;
+            float legMinY = 0f;
+            bool hasArmSlots = (armL != null || armR != null || armL2 != null || armR2 != null);
+            bool hasLegSlots = (legL != null || legR != null);
+            if (hasArmSlots || hasLegSlots)
+            {
+                for (int i = 0; i < filters.Length; i++)
+                {
+                    MeshFilter mf = filters[i];
+                    if (mf == null || mf.sharedMesh == null) continue;
+                    string rawName = mf.gameObject.name;
+                    int dotIdx = rawName.IndexOf('.');
+                    if (dotIdx > 0) rawName = rawName.Substring(0, dotIdx);
+                    int sep = rawName.IndexOf("__");
+                    string slot = sep > 0 ? rawName.Substring(0, sep) : "Body";
+                    float minY = mf.sharedMesh.bounds.min.y;
+                    if (hasArmSlots && (slot == "ArmL" || slot == "ArmR" || slot == "ArmL2" || slot == "ArmR2" || slot == "ArmLHand"))
+                    {
+                        if (minY < armMinY) armMinY = minY;
+                    }
+                    else if (hasLegSlots && (slot == "LegL" || slot == "LegR"))
+                    {
+                        if (minY < legMinY) legMinY = minY;
+                    }
+                }
+            }
+
+            float elbowY = armMinY < -0.20f ? Mathf.Clamp(armMinY * 0.41f, -0.95f, -0.15f) : -0.24f;
+            float kneeY = legMinY < -0.30f ? Mathf.Clamp(legMinY * 0.46f, -0.95f, -0.22f) : -0.37f;
+
+            Transform forearmL = hasArmSlots && armL != null ? EnsureJointChild(armL, "Forearm", elbowY) : null;
+            Transform forearmR = hasArmSlots && armR != null ? EnsureJointChild(armR, "Forearm", elbowY) : null;
+            Transform forearmL2 = hasArmSlots && armL2 != null ? EnsureJointChild(armL2, "Forearm", elbowY) : null;
+            Transform forearmR2 = hasArmSlots && armR2 != null ? EnsureJointChild(armR2, "Forearm", elbowY) : null;
+            Transform shinL = hasLegSlots && legL != null ? EnsureJointChild(legL, "Shin", kneeY) : null;
+            Transform shinR = hasLegSlots && legR != null ? EnsureJointChild(legR, "Shin", kneeY) : null;
+
+            // Keep Meguna's hideable severed left hand locked rigidly to forearmL while preserving rest pose
+            if (leftHandGroup != null && forearmL != null && leftHandGroup.parent == armL)
+            {
+                Vector3 lp = leftHandGroup.localPosition;
+                Quaternion lr = leftHandGroup.localRotation;
+                Vector3 ls = leftHandGroup.localScale;
+                leftHandGroup.SetParent(forearmL, false);
+                leftHandGroup.localPosition = lp - forearmL.localPosition;
+                leftHandGroup.localRotation = lr;
+                leftHandGroup.localScale = ls;
+            }
+
             int attached = 0;
             for (int i = 0; i < filters.Length; i++)
             {
@@ -61,17 +195,19 @@ namespace WarGod.Runtime
                 string matKey = sep > 0 ? rawName.Substring(sep + 2) : "default";
 
                 Transform parent = body;
+                Transform lowerJoint = null;
+                float jointY = 0f;
                 switch (slot)
                 {
                     case "Body": parent = body; break;
                     case "Head": parent = head; break;
-                    case "ArmL": parent = armL; break;
-                    case "ArmR": parent = armR; break;
-                    case "ArmL2": parent = armL2 != null ? armL2 : armL; break;
-                    case "ArmR2": parent = armR2 != null ? armR2 : armR; break;
+                    case "ArmL": parent = armL; lowerJoint = forearmL; jointY = elbowY; break;
+                    case "ArmR": parent = armR; lowerJoint = forearmR; jointY = elbowY; break;
+                    case "ArmL2": parent = armL2 != null ? armL2 : armL; lowerJoint = armL2 != null ? forearmL2 : forearmL; jointY = elbowY; break;
+                    case "ArmR2": parent = armR2 != null ? armR2 : armR; lowerJoint = armR2 != null ? forearmR2 : forearmR; jointY = elbowY; break;
                     case "ArmLHand": parent = leftHandGroup != null ? leftHandGroup : armL; break;
-                    case "LegL": parent = legL; break;
-                    case "LegR": parent = legR; break;
+                    case "LegL": parent = legL; lowerJoint = shinL; jointY = kneeY; break;
+                    case "LegR": parent = legR; lowerJoint = shinR; jointY = kneeY; break;
                     default: parent = body; break;
                 }
                 if (parent == null) continue;
@@ -82,7 +218,10 @@ namespace WarGod.Runtime
                 if (mat == null) continue;
 
                 bool castShadow = matKey != "face" && matKey != "glow" && matKey != "heart" && matKey != "eye" && matKey != "emissive";
-                AttachMesh(parent, rawName, mf.sharedMesh, Vector3.zero, Vector3.one, mat, Vector3.zero, castShadow);
+                if (lowerJoint != null)
+                    AttachSkinnedLimbMesh(parent, lowerJoint, rawName, mf.sharedMesh, jointY, mat, castShadow);
+                else
+                    AttachMesh(parent, rawName, mf.sharedMesh, Vector3.zero, Vector3.one, mat, Vector3.zero, castShadow);
                 attached++;
             }
             return attached > 0;

@@ -306,9 +306,10 @@ namespace WarGod.Runtime
             ApplyShinjukuLighting(true, false, false, false, false);
             if (_dirLight != null)
             {
-                _dirLight.transform.rotation = Quaternion.Euler(26f, 180f, 0f);
-                _dirLight.color = new Color(1f, 0.96f, 0.92f);
-                _dirLight.intensity = 1.25f;
+                // Classic 3/4 anime key light angle so cel-shading side steps, folds & rim highlights pop clearly!
+                _dirLight.transform.rotation = Quaternion.Euler(34f, 138f, 0f);
+                _dirLight.color = new Color(1f, 0.97f, 0.94f);
+                _dirLight.intensity = 1.10f;
             }
             if (_sukunaRig != null) _sukunaRig.root.SetActive(false);
             if (_heianRig != null) _heianRig.root.SetActive(false);
@@ -372,12 +373,19 @@ namespace WarGod.Runtime
                 if (r.infinitySphere != null) r.infinitySphere.gameObject.SetActive(false);
                 if (r.auraRing != null) r.auraRing.gameObject.SetActive(false);
                 if (r.body != null) { r.body.localEulerAngles = Vector3.zero; r.body.localPosition = Vector3.zero; }
-                if (r.armL != null) r.armL.localEulerAngles = Vector3.zero;
-                if (r.armR != null) r.armR.localEulerAngles = Vector3.zero;
-                if (r.armL2 != null) r.armL2.localEulerAngles = Vector3.zero;
-                if (r.armR2 != null) r.armR2.localEulerAngles = Vector3.zero;
-                if (r.legL != null) r.legL.localEulerAngles = Vector3.zero;
-                if (r.legR != null) r.legR.localEulerAngles = Vector3.zero;
+                // Unity LH coords for -Y hanging limbs: armL outward = -Z, armR outward = +Z!
+                if (r.armL != null) r.armL.localEulerAngles = new Vector3(-6f, 0f, -12f);
+                if (r.armR != null) r.armR.localEulerAngles = new Vector3(-16f, 0f, 13f);
+                if (r.armL2 != null) r.armL2.localEulerAngles = new Vector3(-10f, 0f, -18f);
+                if (r.armR2 != null) r.armR2.localEulerAngles = new Vector3(-10f, 0f, 18f);
+                if (r.forearmL != null) r.forearmL.localEulerAngles = new Vector3(-22f, 0f, 4f);
+                if (r.forearmR != null) r.forearmR.localEulerAngles = new Vector3(-28f, 0f, -4f);
+                if (r.forearmL2 != null) r.forearmL2.localEulerAngles = new Vector3(-26f, 0f, 5f);
+                if (r.forearmR2 != null) r.forearmR2.localEulerAngles = new Vector3(-26f, 0f, -5f);
+                if (r.legL != null) r.legL.localEulerAngles = new Vector3(-4f, 0f, -4f);
+                if (r.legR != null) r.legR.localEulerAngles = new Vector3(5f, 0f, 4f);
+                if (r.shinL != null) r.shinL.localEulerAngles = new Vector3(8f, 0f, 0f);
+                if (r.shinR != null) r.shinR.localEulerAngles = new Vector3(8f, 0f, 0f);
             }
             if (_cam != null)
             {
