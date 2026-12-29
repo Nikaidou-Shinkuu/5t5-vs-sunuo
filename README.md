@@ -1,6 +1,6 @@
 # 咒术回战 · 新宿决战（Unity 3D 独立版）
 
-> 一款基于 Unity 2022.3 LTS 制作的 Windows 3D Boss Rush 动作游戏。玩家将操控两面宿傩，从第 1 战「五条悟」一路打完整个新宿十二连战，直到第 12 战虎杖领域「神秘农家乐」、钉崎野蔷薇「共鸣」与双结局终幕。
+> 一款基于 Unity 2022.3 LTS 制作的 Windows 3D Boss Rush 动作游戏。玩家将操控两面宿傩，从第 1 战「五条悟」一路打完整个新宿十二连战，直到第 12 战虎杖领域「神秘农家乐」、钉崎野蔷薇「共鸣」与双结局终幕；在 IF 结局后还会触发**隐藏彩蛋第 13 战：漫威宇宙联动（胖蜘蛛侠 vs 终极宿傩）**。
 
 工程采用 **Unity 2022.3 LTS（Built-in 渲染管线 + Post Processing Stack v2）**、**Blender 5.x 程序化角色与道具管线**，以及 **纯 C# 5.0 零引擎依赖的战斗核心**，支持脱离 Unity 直接使用 `.NET Framework 4.0 csc.exe` 编译并运行无头回归测试。
 
@@ -10,9 +10,9 @@
 
 前往 Release 页面下载已打包好的独立客户端：
 
-- **Release 页面**：[新宿决战 · Unity 3D 独立版 1.2.0（`v1.2.0-unity`）](https://github.com/Nikaidou-Shinkuu/5t5-vs-sunuo/releases/tag/v1.2.0-unity)
-- **直接下载**：[ShinjukuShowdown-Unity-Win64.zip](https://github.com/Nikaidou-Shinkuu/5t5-vs-sunuo/releases/download/v1.2.0-unity/ShinjukuShowdown-Unity-Win64.zip)（约 43.51 MB，共 131 个文件，解压后约 97.56 MB）
-- **完整性校验**：[SHA256SUMS.txt](https://github.com/Nikaidou-Shinkuu/5t5-vs-sunuo/releases/download/v1.2.0-unity/SHA256SUMS.txt)
+- **Release 页面**：[新宿决战 · Unity 3D 独立版 1.3.0（`v1.3.0-unity`）](https://github.com/Nikaidou-Shinkuu/5t5-vs-sunuo/releases/tag/v1.3.0-unity)
+- **直接下载**：[ShinjukuShowdown-Unity-Win64.zip](https://github.com/Nikaidou-Shinkuu/5t5-vs-sunuo/releases/download/v1.3.0-unity/ShinjukuShowdown-Unity-Win64.zip)（约 45.56 MB，共 131 个文件，解压后约 101.99 MB）
+- **完整性校验**：[SHA256SUMS.txt](https://github.com/Nikaidou-Shinkuu/5t5-vs-sunuo/releases/download/v1.3.0-unity/SHA256SUMS.txt)
 
 ### 运行说明
 
@@ -24,7 +24,7 @@
 
 ## 新宿十二连战全关卡一览
 
-游戏包含完整的 **12 连战标题主菜单** 以及 **暂停菜单 11 关直跳** 功能，各关卡机制如下：
+游戏包含完整的 **12 连战标题主菜单**、**暂停菜单 12 关直跳**（含漫威联动彩蛋）以及 **标题直进彩蛋按钮**，各关卡机制如下：
 
 | 关卡 | 对手 | 核心机制与演出亮点 |
 | :--- | :--- | :--- |
@@ -40,6 +40,18 @@
 | **第 10 战** | 乙骨忧太（骨条悟 / Yujo） | 硬核原著无下限、篮球缩壳领域对拼、35% 血狗卷录音机「别动」、未完全掌控虚式·茈与 12s 熔断、120s 复制时限衔接第 11 战 |
 | **第 11 战** | 来栖华（天使）& 虎杖 & 东堂 | 高空悬停雅各布天梯、光柱内 `[Shift]` / `[RMB]` 踏碎石逆光攀梯破防 4.5s、15% 血 264 话逆光黑闪、东堂退场、宿傩四臂完整复原回满血蓝 |
 | **第 12 战** | 虎杖领域「神秘农家乐」& 钉崎野蔷薇「共鸣」 | 故乡雪原过场（可 `[Space]` 跳过）、四手 `[X]` 弥虚葛笼、65% 血伏黑惠「十影影潭」、25% 血高专暗室 3D 实机切镜共鸣演出、双结局：原著真结局「诅咒之王的落幕」 / IF 隐藏结局「天上天下唯我独尊」 |
+| **隐藏彩蛋 · 第 13 战** | 漫威联动：胖蜘蛛侠 vs 终极宿傩（Boss） | IF 结局自动触发，或由标题页 / 暂停菜单「漫威联动 (彩蛋)」直进。手机来电过场「我不行了，接下来靠你了」→ 新宿战场操作胖蜘蛛侠（`2,000 HP`）迎战 10 倍五条悟血量（`250,000 HP`、继承全部技能）的终极宿傩；详见下方技能表 |
+
+### 隐藏彩蛋 · 第 13 战（漫威联动）技能与演出
+
+- **入口**：通关第 12 战 IF 隐藏结局「天上天下唯我独尊」后自动进入，也可从标题主菜单或暂停菜单直接点选「漫威联动 (彩蛋)」。
+- **`[LMB]` 红肠**：甩动红色巨大火腿肠近战攻击，每攻击 10 下自动发射一束白蜘蛛丝附着宿傩 3 秒。
+- **`[RMB]` 蜘蛛丝**：发射蜘蛛丝减速宿傩并造成少量伤害。
+- **`[E]` 砸口**：召唤一群喊着「砸口」的白袜浣熊冲向宿傩并造成伤害。
+- **`[C]` 蚁人去哪里了**：定身宿傩 5 秒并持续造成伤害，5 秒后蚁人现身爆发并消失。
+- **`[F]` MJ！**：召唤蜘蛛侠并肩作战 5 秒，期间主角持续恢复 50% 最大生命值。
+- **`[Q]` 流逝凄惨庭（≤50% 血可释放）**：展开 10 秒「67 餐厅」结界，主角化身小丑，宿傩脸糊屎黄色物质陷入 30 秒中毒（每 `0.1s` 流失 `50` 生命）；领域内召唤汪汪警卫（人形狗头）与军装光头讲解师绕行攻击并射出白蜘蛛丝糊住敌人；可与宿傩领域对冲并消除伏魔御厨子；领域结束后永久封印宿傩的御厨子（黑闪亦无法恢复），并标出原因：「宿傩无法吃完67餐厅的所有食物，受到了惩罚」。
+- **≤5% 血终结技**：主角高喊「宿傩的爸爸是宿建国！」，宿傩哭喊「我不跟你们玩了」并化为一滩紫色「宿坨」，彩蛋胜利。
 
 ---
 
@@ -74,7 +86,7 @@
 | `1` / `2` / `3` | 第 3 战「诛伏赐死」法庭辩护选择 |
 | `Tab` | 切换锁定目标 |
 | `V` | 切换第一人称 / 第三人称视角 |
-| `Esc` / `P` | 暂停菜单（含选关直跳与返回标题） |
+| `Esc` / `P` | 暂停菜单（含选关直跳、鼠标水平反转开关与返回标题） |
 
 ---
 
@@ -83,11 +95,11 @@
 ```text
 5t5-vs-sunuo/
 ├── .github/workflows/
-│   └── headless-tests.yml                 # Windows csc.exe 自动跑全 7 套无头测试 CI
+│   └── headless-tests.yml                 # Windows csc.exe 自动跑全 8 套无头测试 CI
 ├── Assets/
 │   ├── Editor/
 │   │   └── ShinjukuBuildTool.cs           # 主场景生成、AlwaysIncludedShaders 与 Windows x64 打包工具
-│   ├── Resources/                         # 54 个 Blender 导出 FBX 模型与战斗/死亡 BGM
+│   ├── Resources/                         # 64 个 Blender 导出 FBX 模型与战斗/死亡 BGM
 │   └── Scripts/
 │       ├── Core/                          # 纯 C# 5.0 战斗核心逻辑（零 UnityEngine 依赖）
 │       │   ├── GameConfig.cs              # 全局数值配置
@@ -97,21 +109,24 @@
 │       │   ├── ShinjukuEngine.R3ToR4.cs   # 第 3 战虎杖&日车 & 第 4 战虎杖&乙骨
 │       │   ├── ShinjukuEngine.R5ToR8.cs   # 第 5～8 战真希、日下部、米格尔&拉鲁、觉醒虎杖&胀相
 │       │   ├── ShinjukuEngine.R9ToR10.cs  # 第 9 战东堂&虎杖 & 第 10 战骨条悟
-│       │   └── ShinjukuEngine.R11ToR12.cs # 第 11 战来栖华 & 第 12 战神秘农家乐与双结局
+│       │   ├── ShinjukuEngine.R11ToR12.cs # 第 11 战来栖华 & 第 12 战神秘农家乐与双结局
+│       │   └── ShinjukuEngine.Marvel.cs   # 隐藏彩蛋第 13 战漫威联动（胖蜘蛛侠 vs 25 万血终极宿傩）
 │       └── Runtime/
 │           ├── AudioManager.cs            # 音频管理
-│           ├── KeybindManager.cs          # 键位管理基建
+│           ├── KeybindManager.cs          # 键位管理与鼠标水平反转持久化
+│           ├── MarvelModels.cs            # 漫威联动 3D Rig、67 餐厅、手机道具与特效装配
+│           ├── MarvelTextures.cs          # 漫威联动 512×512 程序化角色/餐厅贴图
 │           ├── ProceduralMaterials.cs     # PBR / 动漫材质工具与全局静态 Shader 缓存
 │           ├── ProceduralMeshes.cs        # 多材质槽自动挂载工具
 │           ├── ShinjukuController.cs      # 战斗输入驱动、运镜、3D 切镜、闪电/斩击对象池
 │           ├── ShinjukuFaceTextures.cs    # 15 张 512×512 抗锯齿赛璐璐脸贴图
 │           ├── ShinjukuModels.cs          # 全员 3D Rig、场景、VFX 与暗室装配器
 │           ├── ShinjukuStandaloneBootstrap.cs  # 独立启动引导与 CLI 截图入口
-│           ├── ShinjukuUI.cs              # 12 连战标题页、暂停直跳、HUD 与双结局结算卡
+│           ├── ShinjukuUI.cs              # 12 连战+彩蛋标题页、暂停直跳/反转开关、HUD 与双结局结算卡
 │           └── VfxManager.cs              # GPU 粒子与斩击弧/冲击环对象池特效管理
 ├── Packages/                              # Unity 包依赖配置
 ├── ProjectSettings/                       # Unity 工程设置
-├── Tests/                                 # 7 套无头 C# 5.0 回归测试（R1To4 / Ce / R56 / R78 / R9 / R10 / Finale）
+├── Tests/                                 # 8 套无头 C# 5.0 回归测试（R1To4 / Ce / R56 / R78 / R9 / R10 / Finale / Marvel）
 ├── Tools/                                 # Blender 5.x 角色雕刻与场景道具导出脚本（基于仓库相对路径）
 └── 交接文案.md                            # 完整开发架构、数值规范与工程避坑清单
 ```
@@ -130,9 +145,9 @@
 > - 打包输出目录优先级：CLI 参数 `-buildOutDir` > 环境变量 `SHINJUKU_BUILD_OUT` > 默认工程相对路径 `Builds/Win64`。
 > - Blender 模型导出脚本（`Tools/char_sculpt_lib.py` 及 `Tools/generate_*_assets.py`）默认使用仓库相对路径，也可通过环境变量 `SHINJUKU_MODEL_OUT` 覆盖。
 
-### 运行 7 套无头 C# 5.0 测试
+### 运行 8 套无头 C# 5.0 测试
 
-核心逻辑 `Assets/Scripts/Core/ShinjukuEngine*.cs` 已无损拆分为 7 个 `partial class` 模块，仍严格遵循 **C# 5.0** 语法（禁用字符串插值 `$""`、`?.`、`=>` 表达式体成员），可脱离 Unity 直接编译并运行（GitHub Actions 亦会在每次 `push` / `pull_request` 自动校验）：
+核心逻辑 `Assets/Scripts/Core/ShinjukuEngine*.cs` 已拆分为 8 个 `partial class` 模块，仍严格遵循 **C# 5.0** 语法（禁用字符串插值 `$""`、`?.`、`=>` 表达式体成员），可脱离 Unity 直接编译并运行（GitHub Actions 亦会在每次 `push` / `pull_request` 自动校验）：
 
 ```powershell
 $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
@@ -182,6 +197,7 @@ if ($p.ExitCode -ne 0) { throw "Unity build failed: $($p.ExitCode)" }
 
 - `-captureTitle <png>`、`-testBattleCapture <png>`、`-testR3Capture <png>` .. `-testR12Capture <png>`
 - `-testNobaraCutscene <png>`（钉崎野蔷薇暗室共鸣切镜）
+- `-testMarvelPhone <png>`、`-testMarvelBattle <png>`、`-testMarvelUlt <png>`、`-testMarvelFinisher <png>`（漫威联动彩蛋 4 场景）
 - `-testCastShow0 <png>`（Hero 5 人）、`-testCastShow1 <png>`（R3–R9 9 人）、`-testCastShow2 <png>`（来栖华 + 眼罩野蔷薇 + 黑泥宿傩）
 
 更多关于材质粗糙度、Blender→Unity 坐标映射、Shader 裁剪避坑等细节，请查阅 [交接文案.md](./交接文案.md)。

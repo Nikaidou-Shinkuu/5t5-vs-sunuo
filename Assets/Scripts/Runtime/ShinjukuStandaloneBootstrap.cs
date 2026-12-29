@@ -76,6 +76,9 @@ namespace WarGod.Runtime
         private string _castShow0Path, _castShow1Path, _castShow2Path;
         private float _castShowTimer = -1f;
         private bool _castShowEntered, _castShowDone;
+        private string _testMarvelPhonePath, _testMarvelBattlePath, _testMarvelUltPath, _testMarvelFinisherPath;
+        private float _testMarvelTimer = -1f;
+        private bool _testMarvelEntered, _testMarvelCapDone;
 
 #if UNITY_POST_PROCESSING_STACK_V2
         public PostProcessResources postProcessResources;
@@ -170,6 +173,22 @@ namespace WarGod.Runtime
                 else if (string.Equals(cliArgs[i], "-testCastShow2", StringComparison.OrdinalIgnoreCase) && i + 1 < cliArgs.Length)
                 {
                     _castShow2Path = cliArgs[i + 1];
+                }
+                else if (string.Equals(cliArgs[i], "-testMarvelPhone", StringComparison.OrdinalIgnoreCase) && i + 1 < cliArgs.Length)
+                {
+                    _testMarvelPhonePath = cliArgs[i + 1];
+                }
+                else if (string.Equals(cliArgs[i], "-testMarvelBattle", StringComparison.OrdinalIgnoreCase) && i + 1 < cliArgs.Length)
+                {
+                    _testMarvelBattlePath = cliArgs[i + 1];
+                }
+                else if (string.Equals(cliArgs[i], "-testMarvelUlt", StringComparison.OrdinalIgnoreCase) && i + 1 < cliArgs.Length)
+                {
+                    _testMarvelUltPath = cliArgs[i + 1];
+                }
+                else if (string.Equals(cliArgs[i], "-testMarvelFinisher", StringComparison.OrdinalIgnoreCase) && i + 1 < cliArgs.Length)
+                {
+                    _testMarvelFinisherPath = cliArgs[i + 1];
                 }
             }
             if (!cliFullscreenOverride) SetDisplayMode(_displayMode, false);
@@ -316,6 +335,33 @@ namespace WarGod.Runtime
                 if (_titlePanel != null) _titlePanel.SetActive(false);
                 int g = !string.IsNullOrEmpty(_castShow0Path) ? 0 : (!string.IsNullOrEmpty(_castShow1Path) ? 1 : 2);
                 _shinjuku.EnterCastShowcase(g);
+            }
+
+            if (!_testMarvelEntered && _shinjuku != null && (!string.IsNullOrEmpty(_testMarvelPhonePath) || !string.IsNullOrEmpty(_testMarvelBattlePath) || !string.IsNullOrEmpty(_testMarvelUltPath) || !string.IsNullOrEmpty(_testMarvelFinisherPath)))
+            {
+                _testMarvelEntered = true;
+                if (_settingsModal != null) _settingsModal.SetActive(false);
+                if (_titlePanel != null) _titlePanel.SetActive(false);
+                if (!string.IsNullOrEmpty(_testMarvelPhonePath))
+                {
+                    _testMarvelTimer = 2.2f;
+                    _shinjuku.EnterMarvelPreview();
+                }
+                else if (!string.IsNullOrEmpty(_testMarvelBattlePath))
+                {
+                    _testMarvelTimer = 0.8f;
+                    _shinjuku.EnterMarvelBattlePreview();
+                }
+                else if (!string.IsNullOrEmpty(_testMarvelUltPath))
+                {
+                    _testMarvelTimer = 0.9f;
+                    _shinjuku.EnterMarvelUltPreview();
+                }
+                else
+                {
+                    _testMarvelTimer = 3.2f;
+                    _shinjuku.EnterMarvelFinisherPreview();
+                }
             }
 
             if (_shinjuku != null && _shinjuku.IsActive)
@@ -473,6 +519,19 @@ namespace WarGod.Runtime
                     Debug.Log("[ShinjukuStandalone] Captured cast showcase -> " + p);
                 }
             }
+            if (_testMarvelTimer > 0f && !_testMarvelCapDone)
+            {
+                _testMarvelTimer -= Mathf.Min(Time.unscaledDeltaTime, 0.05f);
+                if (_testMarvelTimer <= 0f)
+                {
+                    _testMarvelCapDone = true;
+                    string p = !string.IsNullOrEmpty(_testMarvelPhonePath) ? _testMarvelPhonePath
+                        : (!string.IsNullOrEmpty(_testMarvelBattlePath) ? _testMarvelBattlePath
+                        : (!string.IsNullOrEmpty(_testMarvelUltPath) ? _testMarvelUltPath : _testMarvelFinisherPath));
+                    ScreenCapture.CaptureScreenshot(p);
+                    Debug.Log("[ShinjukuStandalone] Captured Marvel screenshot -> " + p);
+                }
+            }
         }
 
         private void OnEnterBattle()
@@ -557,6 +616,13 @@ namespace WarGod.Runtime
             if (_settingsModal != null) _settingsModal.SetActive(false);
             if (_titlePanel != null) _titlePanel.SetActive(false);
             _shinjuku.EnterYujiDomainPreview();
+        }
+
+        private void OnEnterMarvelPreview()
+        {
+            if (_settingsModal != null) _settingsModal.SetActive(false);
+            if (_titlePanel != null) _titlePanel.SetActive(false);
+            _shinjuku.EnterMarvelPreview();
         }
 
         private void OnExitShinjukuToTitle()
@@ -757,10 +823,12 @@ namespace WarGod.Runtime
                 new Color(1f, 0.88f, 0.46f, 0.95f), new Vector2(0.062f, 0.286f), new Vector2(0.272f, 0.344f), OnEnterAngelPreview, 12);
             MakeMenuBtn(_titlePanel.transform, "第 12 战 · 神秘农家乐", new Color(0.18f, 0.44f, 0.66f, 0.95f),
                 new Color(0.78f, 0.94f, 1f, 0.95f), new Vector2(0.285f, 0.286f), new Vector2(0.495f, 0.344f), OnEnterYujiDomainPreview, 12);
+            MakeMenuBtn(_titlePanel.transform, "隐藏彩蛋 · 漫威联动（胖蜘蛛侠 vs 终极宿傩）", new Color(0.78f, 0.16f, 0.22f, 0.96f),
+                new Color(1f, 0.84f, 0.26f, 0.98f), new Vector2(0.062f, 0.218f), new Vector2(0.495f, 0.276f), OnEnterMarvelPreview, 13);
             MakeMenuBtn(_titlePanel.transform, "游戏设置", new Color(0.16f, 0.11f, 0.22f, 0.90f),
-                new Color(0.74f, 0.64f, 0.88f, 0.85f), new Vector2(0.062f, 0.214f), new Vector2(0.272f, 0.272f), () => _settingsModal.SetActive(true), 13);
+                new Color(0.74f, 0.64f, 0.88f, 0.85f), new Vector2(0.062f, 0.150f), new Vector2(0.272f, 0.208f), () => { RefreshSettingsVisuals(); _settingsModal.SetActive(true); }, 13);
             MakeMenuBtn(_titlePanel.transform, "退出游戏", new Color(0.10f, 0.08f, 0.12f, 0.84f),
-                new Color(0.55f, 0.42f, 0.48f, 0.75f), new Vector2(0.285f, 0.214f), new Vector2(0.495f, 0.272f), () => Application.Quit(), 13);
+                new Color(0.55f, 0.42f, 0.48f, 0.75f), new Vector2(0.285f, 0.150f), new Vector2(0.495f, 0.208f), () => Application.Quit(), 13);
 
             // Bottom-Right Compact Frosted Controls Card
             GameObject legend = MakePanel(_titlePanel.transform, "ControlsLegend", new Color(0.04f, 0.04f, 0.09f, 0.82f),

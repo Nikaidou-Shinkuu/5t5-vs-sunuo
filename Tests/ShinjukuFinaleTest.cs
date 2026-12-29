@@ -126,6 +126,6 @@ public static class ShinjukuFinaleTest
         e.DamageYuji(e.yujiHp, "捌");
         Assert(e.phase == ShinjukuPhase.IfEndingOutro && e.finaleEndingKind == 2, "Enters IfEndingOutro");
         for (int i = 0; i < 320; i++) e.Update(0.016f, new ShinjukuInput(), 0f);
-        Assert(e.phase == ShinjukuPhase.Victory && e.finaleEndingKind == 2, "IF Ending reaches Victory with endingKind=2");
+        Assert(e.phase == ShinjukuPhase.MarvelPhoneCutscene && e.finaleEndingKind == 2, "IF Ending seamlessly triggers MarvelPhoneCutscene");
     }
 }

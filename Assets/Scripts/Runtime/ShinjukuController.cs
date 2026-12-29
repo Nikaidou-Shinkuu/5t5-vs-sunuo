@@ -20,6 +20,7 @@ namespace WarGod.Runtime
         private VfxManager _vfx;
         private KeybindManager _kb;
         private Light _dirLight, _fillLight;
+        private Font _uiFontCache;
         private Action _onExitToTitle;
 
         private ShinjukuEngine _engine;
@@ -42,6 +43,16 @@ namespace WarGod.Runtime
         private GameObject _larueHandGo, _scissorLineGo, _supernovaGo, _fugaPillarGo, _bloodDomeGo, _boogieRingGo;
         private GameObject _yujoDomainDomeGo, _inumakiRecorderGo, _yujoPurpleOrbGo;
         private ShinjukuCharRig _angelRig, _nobaraChamberRig;
+        // Marvel Crossover Easter Egg (Round 13)
+        private ShinjukuCharRig _fatSpideyRig, _clownSpideyRig, _mjSpideyRig, _dogGuardRig, _narratorRig, _antManRig;
+        private Transform _fatSpideySausage, _clownSpideySausage;
+        private readonly GameObject[] _raccoonPool = new GameObject[ShinjukuEngine.ZAKOU_COUNT];
+        private GameObject _phoneRoomGo;
+        private ShinjukuCharRig _phoneRoomSpidey;
+        private Transform _phonePropPivot;
+        private Light _phoneRoomLight;
+        private GameObject _restaurant67Go, _poopFaceGo, _webWrapGo, _cryTearsGo;
+        private readonly Dictionary<int, GameObject> _webShotViews = new Dictionary<int, GameObject>();
         private GameObject _nobaraChamberGo, _nobaraChamberFlashGo, _blobkunaGo;
         private GameObject _yujiDomainEnvGo, _megumiPuddleGo, _resonanceNailsGo, _jacobStonesGo;
         private Light _nobaraChamberSpot;
@@ -90,6 +101,7 @@ namespace WarGod.Runtime
             _dirLight = dirLight;
             _fillLight = fillLight;
             _onExitToTitle = onExitToTitle;
+            _uiFontCache = font;
 
             _ui = gameObject.AddComponent<ShinjukuUI>();
             _ui.Init(canvasTransform, font, _audio);
@@ -111,6 +123,16 @@ namespace WarGod.Runtime
             _ui.onPreviewYujo = EnterYujoPreview;
             _ui.onPreviewAngel = EnterAngelPreview;
             _ui.onPreviewYujiDomain = EnterYujiDomainPreview;
+            _ui.onPreviewMarvel = EnterMarvelPreview;
+            _ui.onToggleInvertMouseX = () =>
+            {
+                if (_kb != null)
+                {
+                    _kb.SetInvertMouse(!_kb.invertMouseX, _kb.invertMouseY);
+                    _ui.SyncInvertMouseX(_kb.invertMouseX);
+                }
+            };
+            _ui.SyncInvertMouseX(_kb != null && _kb.invertMouseX);
             _ui.onTrialChoice = (c) => { if (_engine != null) _engine.SubmitTrialChoice(c); };
             _ui.onVolumesChanged = (m, b, s) => _audio.SetVolumes(m, b, s);
         }
@@ -315,6 +337,18 @@ namespace WarGod.Runtime
             if (_inumakiRecorderGo != null) _inumakiRecorderGo.SetActive(false);
             if (_yujoPurpleOrbGo != null) _yujoPurpleOrbGo.SetActive(false);
             for (int r = 0; r < _cursedRocks.Length; r++) if (_cursedRocks[r] != null) _cursedRocks[r].SetActive(false);
+            if (_fatSpideyRig != null) _fatSpideyRig.root.SetActive(false);
+            if (_clownSpideyRig != null) _clownSpideyRig.root.SetActive(false);
+            if (_mjSpideyRig != null) _mjSpideyRig.root.SetActive(false);
+            if (_dogGuardRig != null) _dogGuardRig.root.SetActive(false);
+            if (_narratorRig != null) _narratorRig.root.SetActive(false);
+            if (_antManRig != null) _antManRig.root.SetActive(false);
+            for (int r = 0; r < _raccoonPool.Length; r++) if (_raccoonPool[r] != null) _raccoonPool[r].SetActive(false);
+            if (_phoneRoomGo != null) _phoneRoomGo.SetActive(false);
+            if (_restaurant67Go != null) _restaurant67Go.SetActive(false);
+            if (_poopFaceGo != null) _poopFaceGo.SetActive(false);
+            if (_webWrapGo != null) _webWrapGo.SetActive(false);
+            if (_cryTearsGo != null) _cryTearsGo.SetActive(false);
             if (_gojoCorpseGo != null) _gojoCorpseGo.SetActive(true);
             if (_waffleScarsGo != null) _waffleScarsGo.SetActive(true);
             _engine.StartYutaYujiPreview();
@@ -423,6 +457,62 @@ namespace WarGod.Runtime
             _engine.DamageYuji(ShinjukuEngine.R12_YUJI_MAX_HP * 0.80f, "捌");
             for (int i = 0; i < 24; i++) _engine.Update(0.05f, new ShinjukuInput(), 0f);
             ApplyShinjukuLighting(true, false, false, false, true);
+            SetCursorLocked(false);
+        }
+
+        public void EnterMarvelPreview()
+        {
+            if (!IsActive) Enter();
+            _showcaseMode = false;
+            PreparePreviewArena();
+            _engine.StartMarvelPreview();
+            ApplyShinjukuLighting(true, false, false, false, false, false);
+            _audio.PlayMusic("shinjuku_boss", false);
+            SetCursorLocked(false);
+        }
+
+        public void EnterMarvelBattlePreview()
+        {
+            if (!IsActive) Enter();
+            _showcaseMode = false;
+            PreparePreviewArena();
+            _engine.StartMarvelBattlePreview();
+            _engine.spideyZ = 6.2f;
+            _engine.bossSukunaZ = -5.2f;
+            ApplyShinjukuLighting(true, false, false, false, false, false);
+            _audio.PlayMusic("shinjuku_boss", false);
+            SetCursorLocked(false);
+        }
+
+        public void EnterMarvelUltPreview()
+        {
+            if (!IsActive) Enter();
+            _showcaseMode = false;
+            PreparePreviewArena();
+            _engine.StartMarvelBattlePreview();
+            _engine.spideyZ = 7.0f;
+            _engine.bossSukunaZ = -5.5f;
+            _engine.spideyHp = 800f;
+            _engine.bossSukunaShrineActive = true;
+            _engine.bossSukunaShrineT = 6.0f;
+            _engine.TryCastMarvelUlt();
+            for (int i = 0; i < 12; i++) _engine.Update(0.05f, new ShinjukuInput(), 0f);
+            ProcessEvents();
+            ApplyShinjukuLighting(true, false, false, false, false, true);
+            _audio.PlayMusic("shinjuku_boss", false);
+            SetCursorLocked(false);
+        }
+
+        public void EnterMarvelFinisherPreview()
+        {
+            if (!IsActive) Enter();
+            _showcaseMode = false;
+            PreparePreviewArena();
+            _engine.StartMarvelBattlePreview();
+            _engine.TriggerMarvelFinisherOutro();
+            ProcessEvents();
+            ApplyShinjukuLighting(true, false, false, false, false, false);
+            _audio.PlayMusic("shinjuku_boss", false);
             SetCursorLocked(false);
         }
 
@@ -571,6 +661,18 @@ namespace WarGod.Runtime
             if (_inumakiRecorderGo != null) _inumakiRecorderGo.SetActive(false);
             if (_yujoPurpleOrbGo != null) _yujoPurpleOrbGo.SetActive(false);
             for (int r = 0; r < _cursedRocks.Length; r++) if (_cursedRocks[r] != null) _cursedRocks[r].SetActive(false);
+            if (_fatSpideyRig != null) _fatSpideyRig.root.SetActive(false);
+            if (_clownSpideyRig != null) _clownSpideyRig.root.SetActive(false);
+            if (_mjSpideyRig != null) _mjSpideyRig.root.SetActive(false);
+            if (_dogGuardRig != null) _dogGuardRig.root.SetActive(false);
+            if (_narratorRig != null) _narratorRig.root.SetActive(false);
+            if (_antManRig != null) _antManRig.root.SetActive(false);
+            for (int r = 0; r < _raccoonPool.Length; r++) if (_raccoonPool[r] != null) _raccoonPool[r].SetActive(false);
+            if (_phoneRoomGo != null) _phoneRoomGo.SetActive(false);
+            if (_restaurant67Go != null) _restaurant67Go.SetActive(false);
+            if (_poopFaceGo != null) _poopFaceGo.SetActive(false);
+            if (_webWrapGo != null) _webWrapGo.SetActive(false);
+            if (_cryTearsGo != null) _cryTearsGo.SetActive(false);
             if (_gojoCorpseGo != null) _gojoCorpseGo.SetActive(true);
             if (_waffleScarsGo != null) _waffleScarsGo.SetActive(true);
         }
@@ -643,6 +745,7 @@ namespace WarGod.Runtime
             if (_engine.phase == ShinjukuPhase.Victory || _engine.phase == ShinjukuPhase.Defeat) return;
             _paused = !_paused;
             _bufCleave = 0f;
+            if (_ui != null) _ui.SyncInvertMouseX(_kb != null && _kb.invertMouseX);
             SetCursorLocked(ShouldLockCursor());
         }
 
@@ -663,7 +766,8 @@ namespace WarGod.Runtime
                 || _engine.phase == ShinjukuPhase.YujoBattle
                 || _engine.phase == ShinjukuPhase.AngelBattle
                 || _engine.phase == ShinjukuPhase.YujiDomainBattle
-                || _engine.phase == ShinjukuPhase.FinaleLastStand;
+                || _engine.phase == ShinjukuPhase.FinaleLastStand
+                || _engine.phase == ShinjukuPhase.MarvelBattle;
         }
 
         private void SetCursorLocked(bool locked)
@@ -844,6 +948,35 @@ namespace WarGod.Runtime
             _jacobStonesGo.transform.SetParent(_root.transform, false);
             _jacobStonesGo.SetActive(false);
 
+            // Marvel Crossover Easter Egg (Round 13) rigs & environments
+            _fatSpideyRig = MarvelModels.CreateFatSpidey(out _fatSpideySausage);
+            _fatSpideyRig.root.transform.SetParent(_root.transform, false);
+            _clownSpideyRig = MarvelModels.CreateClownSpidey(out _clownSpideySausage);
+            _clownSpideyRig.root.transform.SetParent(_root.transform, false);
+            _mjSpideyRig = MarvelModels.CreateMjSpidey();
+            _mjSpideyRig.root.transform.SetParent(_root.transform, false);
+            _dogGuardRig = MarvelModels.CreateDogGuard();
+            _dogGuardRig.root.transform.SetParent(_root.transform, false);
+            _narratorRig = MarvelModels.CreateNarrator();
+            _narratorRig.root.transform.SetParent(_root.transform, false);
+            _antManRig = MarvelModels.CreateAntMan();
+            _antManRig.root.transform.SetParent(_root.transform, false);
+            for (int rc = 0; rc < _raccoonPool.Length; rc++)
+            {
+                _raccoonPool[rc] = MarvelModels.CreateRaccoon();
+                _raccoonPool[rc].transform.SetParent(_root.transform, false);
+            }
+            _phoneRoomGo = MarvelModels.CreatePhoneCutsceneRoom(out _phoneRoomSpidey, out _phonePropPivot, out _phoneRoomLight);
+            _phoneRoomGo.transform.SetParent(_root.transform, false);
+            _restaurant67Go = MarvelModels.CreateRestaurant67Env(_uiFontCache);
+            _restaurant67Go.transform.SetParent(_root.transform, false);
+            _poopFaceGo = MarvelModels.CreatePoopFaceSplatter();
+            _poopFaceGo.transform.SetParent(_root.transform, false);
+            _webWrapGo = MarvelModels.CreateWebWrapOverlay();
+            _webWrapGo.transform.SetParent(_root.transform, false);
+            _cryTearsGo = MarvelModels.CreateCryTearsEffect();
+            _cryTearsGo.transform.SetParent(_root.transform, false);
+
             for (int r = 0; r < _cursedRocks.Length; r++)
             {
                 _cursedRocks[r] = ShinjukuModels.CreateCursedRock(r);
@@ -940,6 +1073,8 @@ namespace WarGod.Runtime
                 }
             }
             _tempBolts.Clear();
+            foreach (var kv in _webShotViews) if (kv.Value != null) Destroy(kv.Value);
+            _webShotViews.Clear();
         }
 
         private void ClearSceneObjects()
@@ -983,6 +1118,19 @@ namespace WarGod.Runtime
             if (_megumiPuddleGo != null) { Destroy(_megumiPuddleGo); _megumiPuddleGo = null; }
             if (_resonanceNailsGo != null) { Destroy(_resonanceNailsGo); _resonanceNailsGo = null; }
             if (_jacobStonesGo != null) { Destroy(_jacobStonesGo); _jacobStonesGo = null; }
+            if (_fatSpideyRig != null) { _fatSpideyRig.Dispose(); _fatSpideyRig = null; }
+            if (_clownSpideyRig != null) { _clownSpideyRig.Dispose(); _clownSpideyRig = null; }
+            if (_mjSpideyRig != null) { _mjSpideyRig.Dispose(); _mjSpideyRig = null; }
+            if (_dogGuardRig != null) { _dogGuardRig.Dispose(); _dogGuardRig = null; }
+            if (_narratorRig != null) { _narratorRig.Dispose(); _narratorRig = null; }
+            if (_antManRig != null) { _antManRig.Dispose(); _antManRig = null; }
+            if (_phoneRoomSpidey != null) { _phoneRoomSpidey.Dispose(); _phoneRoomSpidey = null; }
+            for (int rc = 0; rc < _raccoonPool.Length; rc++) { if (_raccoonPool[rc] != null) { Destroy(_raccoonPool[rc]); _raccoonPool[rc] = null; } }
+            if (_phoneRoomGo != null) { Destroy(_phoneRoomGo); _phoneRoomGo = null; }
+            if (_restaurant67Go != null) { Destroy(_restaurant67Go); _restaurant67Go = null; }
+            if (_poopFaceGo != null) { Destroy(_poopFaceGo); _poopFaceGo = null; }
+            if (_webWrapGo != null) { Destroy(_webWrapGo); _webWrapGo = null; }
+            if (_cryTearsGo != null) { Destroy(_cryTearsGo); _cryTearsGo = null; }
             for (int r = 0; r < _cursedRocks.Length; r++)
             {
                 if (_cursedRocks[r] != null) { Destroy(_cursedRocks[r]); _cursedRocks[r] = null; }
@@ -1002,8 +1150,19 @@ namespace WarGod.Runtime
             if (_root != null) { Destroy(_root); _root = null; }
         }
 
-        private void ApplyShinjukuLighting(bool inRuins, bool shrineOpen, bool uvOpen, bool yutaDomainOpen = false, bool yujiDomainOpen = false)
+        private void ApplyShinjukuLighting(bool inRuins, bool shrineOpen, bool uvOpen, bool yutaDomainOpen = false, bool yujiDomainOpen = false, bool restaurant67Open = false)
         {
+            if (restaurant67Open)
+            {
+                RenderSettings.fog = true;
+                RenderSettings.fogColor = new Color(0.95f, 0.84f, 0.66f);
+                RenderSettings.fogDensity = 0.0062f;
+                RenderSettings.ambientSkyColor = new Color(1.0f, 0.90f, 0.72f);
+                RenderSettings.ambientEquatorColor = new Color(0.92f, 0.78f, 0.56f);
+                RenderSettings.ambientGroundColor = new Color(0.58f, 0.44f, 0.30f);
+                if (_dirLight != null) { _dirLight.color = new Color(1.0f, 0.92f, 0.78f); _dirLight.intensity = 1.25f; }
+                return;
+            }
             if (uvOpen)
             {
                 RenderSettings.fog = false;
@@ -1094,7 +1253,8 @@ namespace WarGod.Runtime
                 || _engine.phase == ShinjukuPhase.YujoBattle
                 || _engine.phase == ShinjukuPhase.AngelBattle
                 || _engine.phase == ShinjukuPhase.YujiDomainBattle
-                || _engine.phase == ShinjukuPhase.FinaleLastStand;
+                || _engine.phase == ShinjukuPhase.FinaleLastStand
+                || _engine.phase == ShinjukuPhase.MarvelBattle;
             if (!_paused && _engine.phase == ShinjukuPhase.DeadlySentencing && _engine.trialChoice < 0)
             {
                 if (Input.GetKeyDown(KeyCode.Alpha1)) _engine.SubmitTrialChoice(0);
@@ -1983,6 +2143,68 @@ namespace WarGod.Runtime
                     SetCursorLocked(false);
                     _audio.PlayDeathMusic(true);
                 }
+                else if (ev.type == "marvel_phone_to_shinjuku" || ev.type == "marvel_battle_start")
+                {
+                    if (_ruinsRoot != null) _ruinsRoot.SetActive(true);
+                    _camYaw = 0f; _camPitch = -0.10f;
+                    if (ev.type == "marvel_battle_start") SetCursorLocked(true);
+                }
+                else if (ev.type == "marvel_sausage_swing")
+                {
+                    _vfx.SpawnSlashArc(new Vector3(ev.x, ev.y, ev.z), ev.value, 3.8f, 0xff2838, 0xffb8a0);
+                }
+                else if (ev.type == "marvel_sausage_10_web" || ev.type == "marvel_antman_start" || ev.type == "marvel_mj_summon"
+                    || ev.type == "marvel_domain_clash" || ev.type == "marvel_ult_end" || ev.type == "marvel_boss_bf_blocked")
+                {
+                    _ui.ShowToast(ev.text, 2.8f);
+                    if (ev.type == "marvel_domain_clash")
+                        _vfx.SpawnShockRing(new Vector3(ev.x, 0.35f, ev.z), 18f, 0xffdc48, 0.75f, 0xffffff);
+                }
+                else if (ev.type == "marvel_zakou_cast")
+                {
+                    _ui.ShowToast(ev.text, 1.8f);
+                }
+                else if (ev.type == "marvel_zakou_hit")
+                {
+                    _ui.SpawnFloatText(new Vector3(ev.x, ev.y + 0.8f, ev.z), "砸口！-" + Mathf.RoundToInt(ev.value), new Color(1f, 0.92f, 0.36f), 25);
+                    _vfx.EmitBurst(new Vector3(ev.x, ev.y, ev.z), 0xffffff, 18, 9f);
+                }
+                else if (ev.type == "marvel_antman_appear")
+                {
+                    _vfx.SpawnShockRing(new Vector3(ev.x, 1.2f, ev.z), 5.6f, 0xff2e3a, 0.55f, 0xffffff);
+                    _ui.SpawnFloatText(new Vector3(ev.x, ev.y + 1.1f, ev.z), "蚁人现身！-" + Mathf.RoundToInt(ev.value), new Color(1f, 0.36f, 0.38f), 26);
+                }
+                else if (ev.type == "marvel_ult_open")
+                {
+                    _vfx.SpawnShockRing(new Vector3(ev.x, 0.35f, ev.z), 22f, 0xffd22e, 0.85f, 0xff2a3c);
+                    _ui.ShowToast("流逝凄惨庭 · 67 餐厅降临！", 2.8f);
+                }
+                else if (ev.type == "marvel_summon_web")
+                {
+                    SpawnLightningBolt(new Vector3(ev.x, ev.y, ev.z), new Vector3(ev.x2, ev.y2, ev.z2), 0xffffff);
+                }
+                else if (ev.type == "marvel_web_hit")
+                {
+                    _vfx.EmitBurst(new Vector3(ev.x, ev.y, ev.z), 0xf6f8ff, 14, 7f);
+                }
+                else if (ev.type == "marvel_boss_dmg")
+                {
+                    Color col = ev.text == "中毒" ? new Color(0.84f, 0.72f, 0.16f) : new Color(1f, 0.88f, 0.34f);
+                    _ui.SpawnFloatText(new Vector3(ev.x, ev.y, ev.z), "-" + Mathf.RoundToInt(ev.value) + " " + ev.text, col, ev.value >= 1200f ? 24 : 20);
+                }
+                else if (ev.type == "spidey_dmg")
+                {
+                    _ui.SpawnFloatText(new Vector3(ev.x, ev.y, ev.z), "-" + Mathf.RoundToInt(ev.value), new Color(1f, 0.28f, 0.34f), 22);
+                }
+                else if (ev.type == "marvel_finisher_shout")
+                {
+                    _ui.ShowToast("宿傩的爸爸是宿建国！", 2.4f);
+                }
+                else if (ev.type == "marvel_sukuna_sludge")
+                {
+                    _vfx.EmitBurst(new Vector3(ev.x, 0.8f, ev.z), 0x381224, 60, 14f);
+                    _vfx.EmitBurst(new Vector3(ev.x, 1.0f, ev.z), 0x52c8ff, 28, 10f);
+                }
                 else if (ev.type == "victory")
                 {
                     SetCursorLocked(false);
@@ -1993,6 +2215,23 @@ namespace WarGod.Runtime
         private void SyncVisuals(float dt)
         {
             ShinjukuEngine e = _engine;
+            if (e.IsMarvelPhase())
+            {
+                SyncMarvelVisuals(dt);
+                return;
+            }
+            if (_fatSpideyRig != null) _fatSpideyRig.root.SetActive(false);
+            if (_clownSpideyRig != null) _clownSpideyRig.root.SetActive(false);
+            if (_mjSpideyRig != null) _mjSpideyRig.root.SetActive(false);
+            if (_dogGuardRig != null) _dogGuardRig.root.SetActive(false);
+            if (_narratorRig != null) _narratorRig.root.SetActive(false);
+            if (_antManRig != null) _antManRig.root.SetActive(false);
+            for (int rc = 0; rc < _raccoonPool.Length; rc++) if (_raccoonPool[rc] != null) _raccoonPool[rc].SetActive(false);
+            if (_phoneRoomGo != null) _phoneRoomGo.SetActive(false);
+            if (_restaurant67Go != null) _restaurant67Go.SetActive(false);
+            if (_poopFaceGo != null) _poopFaceGo.SetActive(false);
+            if (_webWrapGo != null) _webWrapGo.SetActive(false);
+            if (_cryTearsGo != null) _cryTearsGo.SetActive(false);
             bool yutaDomVis = e.yutaDomainOpen && e.yutaDomainSuppressT <= 0f;
             bool yujiDomVis = e.IsRound12Phase() && e.phase != ShinjukuPhase.IfEndingOutro;
             ApplyShinjukuLighting(e.inRuins, e.shrineActive, e.uvActive, yutaDomVis, yujiDomVis);
@@ -2993,6 +3232,337 @@ namespace WarGod.Runtime
             RecycleViews(_slashViews, aliveSl, _slashPool, MAX_SLASH_POOL);
         }
 
+        private void SyncMarvelVisuals(float dt)
+        {
+            ShinjukuEngine e = _engine;
+            bool showPhoneRoom = e.phase == ShinjukuPhase.MarvelPhoneCutscene && e.marvelCutsceneStage < 2;
+            ApplyShinjukuLighting(true, e.bossSukunaShrineActive, false, false, false, e.marvelDomainActive);
+
+            // Hide R1-12 cast cleanly
+            if (_rooftopView != null) _rooftopView.root.SetActive(false);
+            if (_ruinsRoot != null) _ruinsRoot.SetActive(!showPhoneRoom);
+            if (_sukunaRig != null) _sukunaRig.root.SetActive(false);
+            if (_gojoRig != null) _gojoRig.root.SetActive(false);
+            if (_kashimoRig != null) _kashimoRig.root.SetActive(false);
+            if (_yujiRig != null) _yujiRig.root.SetActive(false);
+            if (_higuRig != null) _higuRig.root.SetActive(false);
+            if (_yutaRig != null) _yutaRig.root.SetActive(false);
+            if (_rikaRig != null) _rikaRig.root.SetActive(false);
+            if (_makiRig != null) _makiRig.root.SetActive(false);
+            if (_kusaRig != null) _kusaRig.root.SetActive(false);
+            if (_miguelRig != null) _miguelRig.root.SetActive(false);
+            if (_larueRig != null) _larueRig.root.SetActive(false);
+            if (_chosoRig != null) _chosoRig.root.SetActive(false);
+            if (_todoRig != null) _todoRig.root.SetActive(false);
+            if (_yujoRig != null) _yujoRig.root.SetActive(false);
+            if (_angelRig != null) _angelRig.root.SetActive(false);
+            if (_yujiDomainEnvGo != null) _yujiDomainEnvGo.SetActive(false);
+            if (_megumiPuddleGo != null) _megumiPuddleGo.SetActive(false);
+            if (_nobaraChamberGo != null) _nobaraChamberGo.SetActive(false);
+            if (_resonanceNailsGo != null) _resonanceNailsGo.SetActive(false);
+            if (_yutaDomainGo != null) _yutaDomainGo.SetActive(false);
+            if (_yujoDomainDomeGo != null) _yujoDomainDomeGo.SetActive(false);
+            if (_hwbSphereGo != null) _hwbSphereGo.SetActive(false);
+            if (_jacobPillarGo != null) _jacobPillarGo.SetActive(false);
+            if (_simpleDomainGo != null) _simpleDomainGo.SetActive(false);
+            if (_courtroomGo != null) _courtroomGo.SetActive(false);
+            if (_fpHands != null) _fpHands.SetActive(false);
+            if (_healTetherLr != null) _healTetherLr.enabled = false;
+            if (_gojoCorpseGo != null) _gojoCorpseGo.SetActive(false);
+            if (_waffleScarsGo != null) _waffleScarsGo.SetActive(true);
+            if (_lockReticleGo != null)
+            {
+                bool showRet = e.phase == ShinjukuPhase.MarvelBattle && e.lockOn;
+                _lockReticleGo.SetActive(showRet);
+                if (showRet)
+                {
+                    _lockReticleGo.transform.position = new Vector3(e.bossSukunaX, 2.75f + Mathf.Sin(e.realT * 6f) * 0.14f, e.bossSukunaZ);
+                    _lockReticleGo.transform.Rotate(0f, 140f * dt, 0f);
+                }
+            }
+
+            // Phone cutscene room (240, 0, 0)
+            if (_phoneRoomGo != null)
+            {
+                _phoneRoomGo.SetActive(showPhoneRoom);
+                if (showPhoneRoom && _phonePropPivot != null)
+                {
+                    float buzz = e.marvelCutsceneStage == 1 ? Mathf.Sin(e.realT * 42f) * 0.015f : 0f;
+                    _phonePropPivot.localPosition = new Vector3(buzz, 1.24f, 0.62f);
+                }
+            }
+
+            // 67 Restaurant Domain
+            if (_restaurant67Go != null) _restaurant67Go.SetActive(e.marvelDomainActive);
+
+            // Player: Fat Spider-Man <-> Clown Form during [Q] 流逝凄惨庭
+            bool showPlayer = !showPhoneRoom && !(_isFps && e.phase == ShinjukuPhase.MarvelBattle);
+            ShinjukuCharRig pRig = e.spideyClownForm ? _clownSpideyRig : _fatSpideyRig;
+            if (_fatSpideyRig != null) _fatSpideyRig.root.SetActive(showPlayer && !e.spideyClownForm);
+            if (_clownSpideyRig != null) _clownSpideyRig.root.SetActive(showPlayer && e.spideyClownForm);
+            if (pRig != null && showPlayer)
+            {
+                pRig.root.transform.position = new Vector3(e.spideyX, e.spideyY, e.spideyZ);
+                pRig.root.transform.rotation = Quaternion.Euler(0f, e.spideyYaw * Mathf.Rad2Deg, 0f);
+                float mv = GameMath.Hypot(e.spideyVx, e.spideyVz);
+                float sw = mv > 0.5f ? Mathf.Sin(e.realT * 13f) * 28f : 0f;
+                pRig.legL.localEulerAngles = new Vector3(sw, 0f, 0f);
+                pRig.legR.localEulerAngles = new Vector3(-sw, 0f, 0f);
+                if (e.spideyAtkAnimT > 0f)
+                {
+                    float swingA = Mathf.Sin((e.spideyAtkAnimT / 0.28f) * Mathf.PI) * 95f;
+                    pRig.armR.localEulerAngles = new Vector3(-86f, -35f + swingA, 0f);
+                    pRig.armL.localEulerAngles = new Vector3(-30f, 12f, 14f);
+                }
+                else
+                {
+                    pRig.armR.localEulerAngles = new Vector3(-22f, -18f, -12f);
+                    pRig.armL.localEulerAngles = new Vector3(-sw * 0.5f, 0f, 14f);
+                }
+            }
+
+            // Boss Ultimate Sukuna (reuses 4-Armed Heian Rig) or Crying Sludge Form (宿坨)
+            if (_heianRig != null)
+            {
+                bool showBoss = !showPhoneRoom && !e.bossSukunaSludgeForm;
+                _heianRig.root.SetActive(showBoss);
+                if (showBoss)
+                {
+                    _heianRig.root.transform.position = new Vector3(e.bossSukunaX, e.bossSukunaY, e.bossSukunaZ);
+                    _heianRig.root.transform.rotation = Quaternion.Euler(0f, e.bossSukunaYaw * Mathf.Rad2Deg, 0f);
+                    float bw = e.marvelAntManT > 0f ? Mathf.Sin(e.realT * 28f) * 8f : Mathf.Sin(e.realT * 8f) * 18f;
+                    _heianRig.legL.localEulerAngles = new Vector3(bw, 0f, 0f);
+                    _heianRig.legR.localEulerAngles = new Vector3(-bw, 0f, 0f);
+                    if (e.bossSukunaShrineActive || e.bossSukunaWorldSlashChantT > 0f)
+                    {
+                        _heianRig.armL.localEulerAngles = new Vector3(-84f, 20f, 0f);
+                        _heianRig.armR.localEulerAngles = new Vector3(-84f, -20f, 0f);
+                        if (_heianRig.armL2 != null) _heianRig.armL2.localEulerAngles = new Vector3(-78f, 44f, -22f);
+                        if (_heianRig.armR2 != null) _heianRig.armR2.localEulerAngles = new Vector3(-78f, -44f, 22f);
+                    }
+                    else
+                    {
+                        float bAtk = e.bossSukunaAtkAnimT > 0f ? -98f : -26f;
+                        _heianRig.armR.localEulerAngles = new Vector3(bAtk, 0f, -8f);
+                        _heianRig.armL.localEulerAngles = new Vector3(-bw * 0.5f, 0f, 8f);
+                        if (_heianRig.armL2 != null) _heianRig.armL2.localEulerAngles = new Vector3(bw * 0.4f, 0f, 14f);
+                        if (_heianRig.armR2 != null) _heianRig.armR2.localEulerAngles = new Vector3(-bw * 0.4f, 0f, -14f);
+                    }
+                }
+            }
+            if (_shrineGo != null)
+            {
+                _shrineGo.SetActive(!showPhoneRoom && e.bossSukunaShrineActive);
+                if (e.bossSukunaShrineActive)
+                    _shrineGo.transform.position = new Vector3(e.bossSukunaX, 0f, e.bossSukunaZ - 5.5f);
+            }
+            if (_blobkunaGo != null)
+            {
+                bool showSludge = !showPhoneRoom && e.bossSukunaSludgeForm;
+                _blobkunaGo.SetActive(showSludge);
+                if (showSludge)
+                {
+                    _blobkunaGo.transform.position = new Vector3(e.bossSukunaX, 0f, e.bossSukunaZ);
+                    float pulse = 1f + Mathf.Sin(e.realT * 12f) * 0.09f;
+                    _blobkunaGo.transform.localScale = Vector3.one * (1.65f * pulse);
+                }
+                if (_cryTearsGo != null)
+                {
+                    _cryTearsGo.SetActive(showSludge);
+                    if (showSludge)
+                    {
+                        _cryTearsGo.transform.position = new Vector3(e.bossSukunaX, 0.05f, e.bossSukunaZ);
+                        _cryTearsGo.transform.rotation = Quaternion.Euler(0f, e.bossSukunaYaw * Mathf.Rad2Deg, 0f);
+                    }
+                }
+            }
+
+            // Poop-yellow splatter on Boss Sukuna's face during [Q] 流逝凄惨庭
+            if (_poopFaceGo != null)
+            {
+                bool showPoop = !showPhoneRoom && e.marvelPoopFaceActive && !e.bossSukunaSludgeForm;
+                _poopFaceGo.SetActive(showPoop);
+                if (showPoop)
+                {
+                    if (_heianRig != null && _heianRig.head != null)
+                    {
+                        _poopFaceGo.transform.position = _heianRig.head.position + _heianRig.head.forward * 0.16f;
+                        _poopFaceGo.transform.rotation = _heianRig.head.rotation;
+                    }
+                    else
+                    {
+                        Quaternion rot = Quaternion.Euler(0f, e.bossSukunaYaw * Mathf.Rad2Deg, 0f);
+                        _poopFaceGo.transform.position = new Vector3(e.bossSukunaX, e.bossSukunaY + 1.62f, e.bossSukunaZ) + rot * new Vector3(0f, 0f, 0.14f);
+                        _poopFaceGo.transform.rotation = rot;
+                    }
+                }
+            }
+
+            // White spider-web wrap overlay on Boss Sukuna
+            if (_webWrapGo != null)
+            {
+                bool showWeb = !showPhoneRoom && e.marvelSukunaWebT > 0f && !e.bossSukunaSludgeForm;
+                _webWrapGo.SetActive(showWeb);
+                if (showWeb)
+                {
+                    _webWrapGo.transform.position = new Vector3(e.bossSukunaX, e.bossSukunaY, e.bossSukunaZ);
+                    _webWrapGo.transform.Rotate(0f, 24f * dt, 0f);
+                }
+            }
+
+            // Summons: Dog Guard & Bald Military Narrator
+            if (_dogGuardRig != null)
+            {
+                _dogGuardRig.root.SetActive(!showPhoneRoom && e.dogGuardAlive);
+                if (e.dogGuardAlive)
+                {
+                    _dogGuardRig.root.transform.position = new Vector3(e.dogGuardX, 0f, e.dogGuardZ);
+                    _dogGuardRig.root.transform.rotation = Quaternion.Euler(0f, e.dogGuardYaw * Mathf.Rad2Deg, 0f);
+                    float w = Mathf.Sin(e.realT * 14f) * 28f;
+                    _dogGuardRig.legL.localEulerAngles = new Vector3(w, 0f, 0f);
+                    _dogGuardRig.legR.localEulerAngles = new Vector3(-w, 0f, 0f);
+                    _dogGuardRig.armR.localEulerAngles = new Vector3(-80f, 0f, 0f);
+                }
+            }
+            if (_narratorRig != null)
+            {
+                _narratorRig.root.SetActive(!showPhoneRoom && e.narratorAlive);
+                if (e.narratorAlive)
+                {
+                    _narratorRig.root.transform.position = new Vector3(e.narratorX, 0f, e.narratorZ);
+                    _narratorRig.root.transform.rotation = Quaternion.Euler(0f, e.narratorYaw * Mathf.Rad2Deg, 0f);
+                    float w = Mathf.Sin(e.realT * 14f + 1.5f) * 28f;
+                    _narratorRig.legL.localEulerAngles = new Vector3(w, 0f, 0f);
+                    _narratorRig.legR.localEulerAngles = new Vector3(-w, 0f, 0f);
+                    _narratorRig.armR.localEulerAngles = new Vector3(-86f, 0f, 0f);
+                }
+            }
+
+            // Summon: [F] MJ! Spider-Man ally
+            if (_mjSpideyRig != null)
+            {
+                _mjSpideyRig.root.SetActive(!showPhoneRoom && e.mjSpideyAlive);
+                if (e.mjSpideyAlive)
+                {
+                    _mjSpideyRig.root.transform.position = new Vector3(e.mjSpideyX, 0f, e.mjSpideyZ);
+                    _mjSpideyRig.root.transform.rotation = Quaternion.Euler(0f, e.mjSpideyYaw * Mathf.Rad2Deg, 0f);
+                    float w = Mathf.Sin(e.realT * 18f) * 32f;
+                    _mjSpideyRig.legL.localEulerAngles = new Vector3(w, 0f, 0f);
+                    _mjSpideyRig.legR.localEulerAngles = new Vector3(-w, 0f, 0f);
+                    _mjSpideyRig.armR.localEulerAngles = new Vector3(e.mjSpideyAnimT > 0f ? -115f : -45f, 0f, 0f);
+                }
+            }
+
+            // Ant-Man popping out on Boss Sukuna after 5s root!
+            if (_antManRig != null)
+            {
+                bool showAnt = !showPhoneRoom && e.marvelAntManAppearT > 0f && !e.bossSukunaSludgeForm;
+                _antManRig.root.SetActive(showAnt);
+                if (showAnt)
+                {
+                    float u = 1f - Mathf.Clamp01(e.marvelAntManAppearT / ShinjukuEngine.ANTMAN_APPEAR_VISUAL_DUR);
+                    float sc = u < 0.25f ? Mathf.Lerp(0.15f, 0.95f, u / 0.25f) : (u > 0.72f ? Mathf.Lerp(0.95f, 0.05f, (u - 0.72f) / 0.28f) : 0.95f);
+                    _antManRig.root.transform.position = new Vector3(e.bossSukunaX + 0.55f, e.bossSukunaY + 1.55f + u * 0.85f, e.bossSukunaZ + 0.35f);
+                    _antManRig.root.transform.rotation = Quaternion.Euler(0f, e.bossSukunaYaw * Mathf.Rad2Deg, 0f);
+                    _antManRig.root.transform.localScale = Vector3.one * sc;
+                }
+            }
+
+            // White-sock raccoons charging toward Boss Sukuna!
+            for (int rc = 0; rc < _raccoonPool.Length; rc++)
+            {
+                GameObject rGo = _raccoonPool[rc];
+                if (rGo == null) continue;
+                bool active = !showPhoneRoom && rc < e.marvelRaccoons.Count;
+                rGo.SetActive(active);
+                if (active)
+                {
+                    MarvelRaccoon m = e.marvelRaccoons[rc];
+                    float hop = Mathf.Abs(Mathf.Sin(e.realT * 22f + rc * 1.1f)) * 0.35f;
+                    rGo.transform.position = new Vector3(m.x, hop, m.z);
+                    rGo.transform.rotation = Quaternion.Euler(0f, m.yaw * Mathf.Rad2Deg, 0f);
+                }
+            }
+
+            // Flying white spider web shots
+            HashSet<int> aliveWebs = new HashSet<int>();
+            for (int i = 0; i < e.marvelWebShots.Count; i++)
+            {
+                MarvelWebShot ws = e.marvelWebShots[i];
+                aliveWebs.Add(ws.id);
+                if (!_webShotViews.TryGetValue(ws.id, out GameObject wGo) || wGo == null)
+                {
+                    wGo = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                    Destroy(wGo.GetComponent<Collider>());
+                    wGo.transform.SetParent(_root.transform, false);
+                    wGo.transform.localScale = new Vector3(0.45f, 0.45f, 1.35f);
+                    wGo.GetComponent<Renderer>().sharedMaterial = ProceduralMaterials.Unlit(0xfafcff, 2.8f);
+                    wGo.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                    _webShotViews[ws.id] = wGo;
+                }
+                wGo.transform.position = new Vector3(ws.x, ws.y, ws.z);
+                wGo.transform.rotation = Quaternion.Euler(0f, Mathf.Atan2(ws.vx, ws.vz) * Mathf.Rad2Deg, 0f);
+            }
+            CleanupViews(_webShotViews, aliveWebs);
+
+            // Boss Mahoraga & Agito
+            if (_mahoRig != null)
+            {
+                _mahoRig.root.SetActive(!showPhoneRoom && e.bossMahoAlive);
+                if (e.bossMahoAlive)
+                {
+                    _mahoRig.root.transform.position = new Vector3(e.bossMahoX, 0f, e.bossMahoZ);
+                    _mahoRig.root.transform.rotation = Quaternion.Euler(0f, e.bossMahoYaw * Mathf.Rad2Deg, 0f);
+                }
+            }
+            if (_agitoRig != null)
+            {
+                _agitoRig.root.SetActive(!showPhoneRoom && e.bossAgitoAlive);
+                if (e.bossAgitoAlive)
+                {
+                    _agitoRig.root.transform.position = new Vector3(e.bossAgitoX, 0.45f, e.bossAgitoZ);
+                    _agitoRig.root.transform.rotation = Quaternion.Euler(0f, e.bossAgitoYaw * Mathf.Rad2Deg, 0f);
+                }
+            }
+
+            // Boss Sukuna flying slashes / Fuga / World Slash
+            HashSet<int> aliveSl = new HashSet<int>();
+            for (int i = 0; i < e.slashes.Count; i++)
+            {
+                ShinjukuSlash sl = e.slashes[i]; aliveSl.Add(sl.id);
+                if (!_slashViews.TryGetValue(sl.id, out GameObject go))
+                {
+                    if (_slashPool.Count > 0) { go = _slashPool.Pop(); if (go != null) go.SetActive(true); }
+                    if (go == null)
+                    {
+                        go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                        Destroy(go.GetComponent<Collider>());
+                        go.transform.SetParent(_root.transform, false);
+                    }
+                    if (sl.type == "boss_fuga")
+                    {
+                        go.transform.localScale = new Vector3(0.95f, 0.95f, 4.4f);
+                        go.GetComponent<Renderer>().sharedMaterial = ProceduralMaterials.Unlit(0xff8818, 3.6f);
+                    }
+                    else if (sl.type == "boss_world_slash")
+                    {
+                        go.transform.localScale = new Vector3(4.2f, 0.24f, 0.72f);
+                        go.GetComponent<Renderer>().sharedMaterial = ProceduralMaterials.Unlit(0xffffff, 3.8f);
+                    }
+                    else
+                    {
+                        go.transform.localScale = new Vector3(2.24f, 0.14f, 0.52f);
+                        go.GetComponent<Renderer>().sharedMaterial = ProceduralMaterials.Unlit(0xff4252, 2.8f);
+                    }
+                    go.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                    _slashViews[sl.id] = go;
+                }
+                go.transform.position = new Vector3(sl.x, sl.y, sl.z);
+                go.transform.eulerAngles = new Vector3(0f, sl.yaw * Mathf.Rad2Deg, 0f);
+            }
+            RecycleViews(_slashViews, aliveSl, _slashPool, MAX_SLASH_POOL);
+        }
+
         private void UpdateCamera(float dt)
         {
             if (_cam == null || _engine == null) return;
@@ -3268,6 +3838,75 @@ namespace WarGod.Runtime
                 Vector3 ip = new Vector3(e.sukunaX + 6.2f, 2.1f, e.sukunaZ + 7.2f) + shakeOff;
                 _cam.transform.position = Vector3.Lerp(_cam.transform.position, ip, Mathf.Clamp01(dt * 4.0f));
                 _cam.transform.LookAt(new Vector3(e.sukunaX, 1.8f, e.sukunaZ));
+                return;
+            }
+            if (e.phase == ShinjukuPhase.MarvelPhoneCutscene)
+            {
+                if (e.marvelCutsceneStage == 0)
+                {
+                    _cam.fieldOfView = 44f;
+                    _cam.transform.position = new Vector3(241.35f, 1.65f, 3.35f);
+                    _cam.transform.LookAt(new Vector3(240f, 1.28f, 0.25f));
+                }
+                else if (e.marvelCutsceneStage == 1)
+                {
+                    // Looking toward -Z: screen-left is +X, screen-right is -X. Aim at 239.20 so Fat Spidey (240.0) stands cleanly on the left half!
+                    _cam.fieldOfView = 42f;
+                    _cam.transform.position = new Vector3(239.35f, 1.48f, 3.65f);
+                    _cam.transform.LookAt(new Vector3(239.20f, 1.12f, 0.0f));
+                }
+                else
+                {
+                    _cam.fieldOfView = 56f;
+                    _cam.transform.position = Vector3.Lerp(_cam.transform.position, new Vector3(e.spideyX + 4.8f, 3.2f, e.spideyZ + 8.5f), Mathf.Clamp01(dt * 4f));
+                    _cam.transform.LookAt(new Vector3(e.bossSukunaX, 1.6f, e.bossSukunaZ));
+                }
+                return;
+            }
+            if (e.phase == ShinjukuPhase.MarvelFinisherOutro)
+            {
+                if (e.marvelFinisherStage == 0)
+                {
+                    _cam.fieldOfView = 48f;
+                    _cam.transform.position = new Vector3(e.spideyX + 2.2f, 1.75f, e.spideyZ - 3.8f) + shakeOff * 0.4f;
+                    _cam.transform.LookAt(new Vector3(e.spideyX, 1.25f, e.spideyZ));
+                }
+                else
+                {
+                    _cam.fieldOfView = 46f;
+                    _cam.transform.position = new Vector3(e.bossSukunaX + 2.5f, 1.55f, e.bossSukunaZ + 3.2f) + shakeOff * 0.35f;
+                    _cam.transform.LookAt(new Vector3(e.bossSukunaX, 0.55f, e.bossSukunaZ));
+                }
+                return;
+            }
+            if (e.phase == ShinjukuPhase.MarvelBattle)
+            {
+                float mDist = GameMath.Hypot(e.bossSukunaX - e.spideyX, e.bossSukunaZ - e.spideyZ);
+                if (e.lockOn && mDist > 0.65f)
+                {
+                    float tYaw = Mathf.Atan2(-(e.bossSukunaX - e.spideyX), -(e.bossSukunaZ - e.spideyZ));
+                    _camYaw += GameMath.AngleDiff(_camYaw, tYaw) * Mathf.Clamp01(dt * 8.5f);
+                }
+                if (_isFps)
+                {
+                    _cam.fieldOfView = 72f;
+                    float cp = Mathf.Cos(_camPitch);
+                    Vector3 fwd = new Vector3(-Mathf.Sin(_camYaw) * cp, Mathf.Sin(_camPitch), -Mathf.Cos(_camYaw) * cp);
+                    _cam.transform.position = new Vector3(e.spideyX, 1.68f, e.spideyZ) + shakeOff;
+                    _cam.transform.LookAt(_cam.transform.position + fwd * 12f);
+                }
+                else
+                {
+                    _cam.fieldOfView = e.marvelDomainActive ? 58f : 52f;
+                    float dist = e.marvelDomainActive ? 12.2f : 10.6f;
+                    Vector3 back = new Vector3(Mathf.Sin(_camYaw) * dist, (e.marvelDomainActive ? 5.6f : 4.8f) - _camPitch * 4.5f, Mathf.Cos(_camYaw) * dist);
+                    Vector3 want = new Vector3(e.spideyX, 0f, e.spideyZ) + back;
+                    _cam.transform.position = Vector3.Lerp(_cam.transform.position, want, Mathf.Clamp01(dt * 12f)) + shakeOff;
+                    Vector3 lookAt = e.lockOn
+                        ? Vector3.Lerp(new Vector3(e.spideyX, 1.45f, e.spideyZ), new Vector3(e.bossSukunaX, 1.55f, e.bossSukunaZ), 0.48f)
+                        : new Vector3(e.spideyX, 1.6f, e.spideyZ);
+                    _cam.transform.LookAt(lookAt);
+                }
                 return;
             }
 

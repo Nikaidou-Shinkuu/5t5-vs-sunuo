@@ -54,7 +54,10 @@ namespace WarGod.Core
         NobaraResonanceCutscene = 43,
         FinaleLastStand = 44,
         CanonEndingOutro = 45,
-        IfEndingOutro = 46
+        IfEndingOutro = 46,
+        MarvelPhoneCutscene = 47,
+        MarvelBattle = 48,
+        MarvelFinisherOutro = 49
     }
 
     public class ShinjukuInput
@@ -707,6 +710,7 @@ namespace WarGod.Core
             unlimitedPurpleTriggered = false;
             specialCollideDelay = -1f;
 
+            ResetMarvelFields();
             subtitleText = "时间很快来到12月24号";
             subtitleTimer = 2.8f;
             subtitleColorKind = 0f;
@@ -755,6 +759,8 @@ namespace WarGod.Core
 
         public float DistSukunaGojo()
         {
+            if (IsMarvelPhase())
+                return GameMath.Hypot(bossSukunaX - spideyX, bossSukunaZ - spideyZ);
             return GameMath.Hypot(ActiveEnemyX() - sukunaX, ActiveEnemyZ() - sukunaZ);
         }
 
@@ -845,6 +851,12 @@ namespace WarGod.Core
             yujiScissorTeleT = 0f; chosoSupernovaTeleT = 0f; chosoBeamTeleT = 0f; yujiBloodShieldT = 0f;
             todoSwapTeleT = 0f; hwbActive = false; hwbT = 0f;
             yujoDomainActive = false; yujoClashWarnT = 0f; yujoClashActiveT = 0f;
+            marvelActive = false; marvelDomainActive = false; spideyClownForm = false;
+            dogGuardAlive = false; narratorAlive = false; mjSpideyAlive = false;
+            bossSukunaShrineActive = false; bossSukunaShrinePermDisabled = false;
+            marvelPoopFaceActive = false; marvelPoisonT = 0f;
+            marvelAntManT = 0f; marvelAntManAppearT = 0f; marvelSukunaWebT = 0f;
+            marvelRaccoons.Clear(); marvelWebShots.Clear();
             orbs.Clear(); slashes.Clear();
         }
 
@@ -896,6 +908,7 @@ namespace WarGod.Core
                 if (todoAlive) return todoX;
             }
             if (IsRound12Phase()) return yujiX;
+            if (IsMarvelPhase()) return bossSukunaX;
             return gojoX;
         }
 
@@ -946,6 +959,7 @@ namespace WarGod.Core
                 if (todoAlive) return todoZ;
             }
             if (IsRound12Phase()) return yujiZ;
+            if (IsMarvelPhase()) return bossSukunaZ;
             return gojoZ;
         }
 
@@ -995,6 +1009,7 @@ namespace WarGod.Core
                 if (todoAlive) return todoMaxHp;
             }
             if (IsRound12Phase()) return yujiMaxHp;
+            if (IsMarvelPhase()) return bossSukunaMaxHp;
             return gojoMaxHp;
         }
 
@@ -1767,6 +1782,21 @@ namespace WarGod.Core
             if (phase == ShinjukuPhase.IfEndingOutro)
             {
                 UpdateIfEndingOutro(dt);
+                return;
+            }
+            if (phase == ShinjukuPhase.MarvelPhoneCutscene)
+            {
+                UpdateMarvelPhoneCutscene(dt, input);
+                return;
+            }
+            if (phase == ShinjukuPhase.MarvelBattle)
+            {
+                UpdateMarvelBattle(dt, input, camYaw);
+                return;
+            }
+            if (phase == ShinjukuPhase.MarvelFinisherOutro)
+            {
+                UpdateMarvelFinisherOutro(dt);
                 return;
             }
 

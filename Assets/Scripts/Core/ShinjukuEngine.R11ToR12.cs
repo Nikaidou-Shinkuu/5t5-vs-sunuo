@@ -547,9 +547,7 @@ namespace WarGod.Core
             r12EndingT += dt;
             if (r12EndingT >= 4.5f)
             {
-                phase = ShinjukuPhase.Victory;
-                phaseT = 0f;
-                Emit("victory", "IF 隐藏结局 · 天上天下唯我独尊", sukunaX, 0f, sukunaZ, 2f, 0f);
+                BeginMarvelPhoneCutscene();
             }
         }
 

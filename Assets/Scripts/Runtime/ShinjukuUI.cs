@@ -54,8 +54,11 @@ namespace WarGod.Runtime
         private readonly RectTransform[] _skMasks = new RectTransform[9];
         private readonly Text[] _skCdLbls = new Text[9];
         private readonly Text[] _skSubLbls = new Text[9];
+        private readonly Text[] _skKeyLbls = new Text[9];
+        private readonly Text[] _skNameLbls = new Text[9];
         private RectTransform _skBarRt;
-        private int _skBarLayoutMode = -1; // 0=Meguna8, 1=Heian7, 2=Round4HeianHwb8
+        private int _skBarLayoutMode = -1; // 0=Meguna8, 1=Heian7, 2=Round4HeianHwb8, 3=MarvelSpidey7
+        private GameObject _phoneMsgPanel;
 
         private GameObject _subtitleBox;
         private Text _subtitleLbl;
@@ -74,7 +77,7 @@ namespace WarGod.Runtime
         private Image _worldSlashBtnImg;
 
         private GameObject _pauseModal, _endModal;
-        private Text _endTitleLbl, _endSubLbl;
+        private Text _endTitleLbl, _endSubLbl, _pauseInvXLbl;
         private Slider _slMaster, _slBgm, _slSfx;
 
         private class FloatItem
@@ -106,6 +109,8 @@ namespace WarGod.Runtime
         public Action onPreviewYujo;
         public Action onPreviewAngel;
         public Action onPreviewYujiDomain;
+        public Action onPreviewMarvel;
+        public Action onToggleInvertMouseX;
         public Action<int> onTrialChoice;
         public Action<float, float, float> onVolumesChanged;
 
@@ -375,8 +380,8 @@ namespace WarGod.Runtime
                     Vector2.zero, new Vector2(1f, 0f), Vector2.zero, Vector2.zero);
                 mask.GetComponent<Image>().raycastTarget = false;
                 _skMasks[i] = mask.GetComponent<RectTransform>();
-                MakeLabel(inner.transform, "[" + keys[i] + "]", 10, new Color(1f, 0.84f, 0.42f), TextAnchor.UpperLeft, new Vector2(0.04f, 0.66f), new Vector2(0.96f, 0.98f));
-                MakeLabel(inner.transform, names[i], 13, Color.white, TextAnchor.MiddleCenter, new Vector2(0f, 0.28f), new Vector2(1f, 0.70f));
+                _skKeyLbls[i] = MakeLabel(inner.transform, "[" + keys[i] + "]", 10, new Color(1f, 0.84f, 0.42f), TextAnchor.UpperLeft, new Vector2(0.04f, 0.66f), new Vector2(0.96f, 0.98f));
+                _skNameLbls[i] = MakeLabel(inner.transform, names[i], 13, Color.white, TextAnchor.MiddleCenter, new Vector2(0f, 0.28f), new Vector2(1f, 0.70f));
                 _skSubLbls[i] = MakeLabel(inner.transform, "就绪", 10, new Color(0.76f, 0.95f, 0.80f), TextAnchor.LowerCenter, new Vector2(0f, 0.02f), new Vector2(1f, 0.30f));
                 _skCdLbls[i] = MakeLabel(inner.transform, "", 16, new Color(1f, 0.56f, 0.36f), TextAnchor.MiddleCenter, Vector2.zero, Vector2.one);
             }
@@ -452,9 +457,12 @@ namespace WarGod.Runtime
             _pauseModal = MakePanel(_root.transform, "ShinjukuPause", new Color(0.02f, 0.01f, 0.04f, 0.82f), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             GameObject pc = MakePanel(_pauseModal.transform, "Card", new Color(0.10f, 0.06f, 0.12f, 0.96f), new Vector2(0.24f, 0.20f), new Vector2(0.76f, 0.80f), Vector2.zero, Vector2.zero);
             MakeLabel(pc.transform, "新宿决战 · 暂 停", 28, new Color(1f, 0.84f, 0.38f), TextAnchor.MiddleCenter, new Vector2(0f, 0.80f), new Vector2(1f, 0.96f));
-            _slMaster = MakeSlider(pc.transform, "主音量", 0.66f, audio.volMaster);
-            _slBgm = MakeSlider(pc.transform, "BGM", 0.54f, audio.volBgm);
-            _slSfx = MakeSlider(pc.transform, "音效", 0.42f, audio.volSfx);
+            _slMaster = MakeSlider(pc.transform, "主音量", 0.71f, audio.volMaster);
+            _slBgm = MakeSlider(pc.transform, "BGM", 0.61f, audio.volBgm);
+            _slSfx = MakeSlider(pc.transform, "音效", 0.51f, audio.volSfx);
+            GameObject invXBtn = MakeBtn(pc.transform, "鼠标水平反转：关（点击切换）", new Color(0.24f, 0.20f, 0.34f),
+                new Vector2(0.05f, 0.420f), new Vector2(0.95f, 0.490f), Vector2.zero, Vector2.zero, () => onToggleInvertMouseX?.Invoke(), 13);
+            _pauseInvXLbl = invXBtn.GetComponentInChildren<Text>();
             MakeBtn(pc.transform, "鹿紫云一", new Color(0.16f, 0.44f, 0.62f), new Vector2(0.05f, 0.340f), new Vector2(0.265f, 0.402f), Vector2.zero, Vector2.zero, () => onPreviewKashimo?.Invoke(), 11);
             MakeBtn(pc.transform, "虎杖 & 日车", new Color(0.56f, 0.18f, 0.24f), new Vector2(0.278f, 0.340f), new Vector2(0.493f, 0.402f), Vector2.zero, Vector2.zero, () => onPreviewYujiHiguruma?.Invoke(), 11);
             MakeBtn(pc.transform, "虎杖 & 乙骨", new Color(0.58f, 0.22f, 0.46f), new Vector2(0.507f, 0.340f), new Vector2(0.722f, 0.402f), Vector2.zero, Vector2.zero, () => onPreviewYutaYuji?.Invoke(), 11);
@@ -463,13 +471,34 @@ namespace WarGod.Runtime
             MakeBtn(pc.transform, "米格尔 & 拉鲁", new Color(0.54f, 0.34f, 0.12f), new Vector2(0.278f, 0.268f), new Vector2(0.493f, 0.330f), Vector2.zero, Vector2.zero, () => onPreviewMiguelLarue?.Invoke(), 11);
             MakeBtn(pc.transform, "觉醒虎杖 & 胀相", new Color(0.62f, 0.12f, 0.20f), new Vector2(0.507f, 0.268f), new Vector2(0.722f, 0.330f), Vector2.zero, Vector2.zero, () => onPreviewAwakenedYuji?.Invoke(), 11);
             MakeBtn(pc.transform, "东堂葵 & 虎杖", new Color(0.14f, 0.44f, 0.58f), new Vector2(0.735f, 0.268f), new Vector2(0.95f, 0.330f), Vector2.zero, Vector2.zero, () => onPreviewTodoYuji?.Invoke(), 11);
-            MakeBtn(pc.transform, "骨条悟 (第10战)", new Color(0.34f, 0.20f, 0.60f), new Vector2(0.05f, 0.196f), new Vector2(0.335f, 0.258f), Vector2.zero, Vector2.zero, () => onPreviewYujo?.Invoke(), 11);
-            MakeBtn(pc.transform, "天使 (第11战)", new Color(0.66f, 0.48f, 0.14f), new Vector2(0.355f, 0.196f), new Vector2(0.645f, 0.258f), Vector2.zero, Vector2.zero, () => onPreviewAngel?.Invoke(), 11);
-            MakeBtn(pc.transform, "神秘农家乐 (终章)", new Color(0.20f, 0.46f, 0.66f), new Vector2(0.665f, 0.196f), new Vector2(0.95f, 0.258f), Vector2.zero, Vector2.zero, () => onPreviewYujiDomain?.Invoke(), 11);
+            MakeBtn(pc.transform, "骨条悟 (第10战)", new Color(0.34f, 0.20f, 0.60f), new Vector2(0.05f, 0.212f), new Vector2(0.265f, 0.266f), Vector2.zero, Vector2.zero, () => onPreviewYujo?.Invoke(), 11);
+            MakeBtn(pc.transform, "天使 (第11战)", new Color(0.66f, 0.48f, 0.14f), new Vector2(0.278f, 0.212f), new Vector2(0.493f, 0.266f), Vector2.zero, Vector2.zero, () => onPreviewAngel?.Invoke(), 11);
+            MakeBtn(pc.transform, "神秘农家乐 (12)", new Color(0.20f, 0.46f, 0.66f), new Vector2(0.507f, 0.212f), new Vector2(0.722f, 0.266f), Vector2.zero, Vector2.zero, () => onPreviewYujiDomain?.Invoke(), 11);
+            MakeBtn(pc.transform, "漫威联动 (彩蛋)", new Color(0.82f, 0.18f, 0.22f), new Vector2(0.735f, 0.212f), new Vector2(0.95f, 0.266f), Vector2.zero, Vector2.zero, () => onPreviewMarvel?.Invoke(), 11);
             MakeBtn(pc.transform, "继续战斗 [Esc]", new Color(0.84f, 0.36f, 0.12f), new Vector2(0.06f, 0.05f), new Vector2(0.36f, 0.17f), Vector2.zero, Vector2.zero, () => onTogglePause?.Invoke(), 15);
             MakeBtn(pc.transform, "重新决战", new Color(0.34f, 0.22f, 0.52f), new Vector2(0.38f, 0.05f), new Vector2(0.64f, 0.17f), Vector2.zero, Vector2.zero, () => onRestart?.Invoke(), 15);
             MakeBtn(pc.transform, "返回标题", new Color(0.56f, 0.16f, 0.22f), new Vector2(0.66f, 0.05f), new Vector2(0.94f, 0.17f), Vector2.zero, Vector2.zero, () => onExitTitle?.Invoke(), 15);
             _pauseModal.SetActive(false);
+
+            // Marvel Crossover Smartphone Incoming Message Card (sits cleanly above subtitle on the right half!)
+            _phoneMsgPanel = MakePanel(_root.transform, "MarvelPhoneMsg", new Color(0.06f, 0.08f, 0.14f, 0.96f),
+                new Vector2(0.56f, 0.33f), new Vector2(0.94f, 0.84f), Vector2.zero, Vector2.zero);
+            _phoneMsgPanel.GetComponent<Image>().raycastTarget = false;
+            MakePanel(_phoneMsgPanel.transform, "PhoneRim", new Color(0.32f, 0.68f, 1f, 0.95f),
+                new Vector2(0f, 0.985f), Vector2.one, Vector2.zero, Vector2.zero).GetComponent<Image>().raycastTarget = false;
+            MakePanel(_phoneMsgPanel.transform, "PhoneScreen", new Color(0.11f, 0.15f, 0.24f, 1f),
+                new Vector2(0.05f, 0.06f), new Vector2(0.95f, 0.92f), Vector2.zero, Vector2.zero).GetComponent<Image>().raycastTarget = false;
+            MakeLabel(_phoneMsgPanel.transform, "📱 多元宇宙紧急消息 · 23:59", 14, new Color(0.56f, 0.86f, 1f), TextAnchor.MiddleCenter,
+                new Vector2(0.08f, 0.76f), new Vector2(0.92f, 0.90f));
+            GameObject bubble = MakePanel(_phoneMsgPanel.transform, "Bubble", new Color(0.98f, 0.96f, 0.92f, 1f),
+                new Vector2(0.10f, 0.34f), new Vector2(0.90f, 0.68f), Vector2.zero, Vector2.zero);
+            bubble.GetComponent<Image>().raycastTarget = false;
+            Text msgTxt = MakeLabel(bubble.transform, "我不行了，\n接下来靠你了", 28, new Color(0.12f, 0.10f, 0.14f), TextAnchor.MiddleCenter,
+                new Vector2(0.06f, 0.06f), new Vector2(0.94f, 0.94f));
+            msgTxt.fontStyle = FontStyle.Bold;
+            MakeLabel(_phoneMsgPanel.transform, "来自：宿主 / 五条悟群聊 · 按 [Space] 跳过", 12, new Color(0.76f, 0.82f, 0.94f), TextAnchor.MiddleCenter,
+                new Vector2(0.08f, 0.10f), new Vector2(0.92f, 0.24f));
+            _phoneMsgPanel.SetActive(false);
 
             // Victory / Defeat Modal
             _endModal = MakePanel(_root.transform, "ShinjukuEnd", new Color(0.02f, 0.01f, 0.04f, 0.84f), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
@@ -662,6 +691,14 @@ namespace WarGod.Runtime
             bool isR10 = e.IsRound10Phase();
             bool isR11 = e.IsRound11Phase();
             bool isR12 = e.IsRound12Phase();
+            bool isMarvel = e.IsMarvelPhase();
+            if (_phoneMsgPanel != null)
+                _phoneMsgPanel.SetActive(e.phase == ShinjukuPhase.MarvelPhoneCutscene && e.marvelCutsceneStage == 1 && !paused);
+            if (isMarvel)
+            {
+                SyncMarvelHud(e, paused, isFps, showCursorHint);
+                return;
+            }
             bool isDualBoss = isR3 || isR4 || isR7 || isR8 || isR9 || isR11;
             bool showHud = e.phase == ShinjukuPhase.Battle || e.phase == ShinjukuPhase.WorldSlash || isKashimo || isR3 || isR4 || isR5 || isR6 || isR7 || isR8 || isR9 || isR10 || isR11 || isR12;
             _hudRoot.SetActive(showHud);
@@ -1377,7 +1414,12 @@ namespace WarGod.Runtime
             {
                 if (e.phase == ShinjukuPhase.Victory)
                 {
-                    if (e.finaleEndingKind == 1)
+                    if (e.finaleEndingKind == 3)
+                    {
+                        _endTitleLbl.text = "漫威联动大胜利 · 宿傩化作宿坨！";
+                        _endSubLbl.text = "胖蜘蛛侠高喊「宿傩的爸爸是宿建国！」终结了 250,000 HP 终极宿傩！\n宿傩哭喊「我不跟你们玩了」化作一滩宿坨——多元宇宙与新宿双双获救！";
+                    }
+                    else if (e.finaleEndingKind == 1)
                     {
                         _endTitleLbl.text = "原著真结局 · 诅咒之王的落幕";
                         _endSubLbl.text = "钉崎野蔷薇「共鸣」贯穿灵魂，虎杖悠仁在「神秘农家乐」以终极黑闪剥离伏黑惠。\n两面宿傩化作黑泥嘶吼消散——《新宿决战》十二连战全章完结！";
@@ -1431,7 +1473,12 @@ namespace WarGod.Runtime
                 }
                 else
                 {
-                    if (e.r12Active)
+                    if (e.marvelActive)
+                    {
+                        _endTitleLbl.text = "败 北 · 胖蜘蛛侠力竭";
+                        _endSubLbl.text = "250,000 HP 全技能宿傩过于强大……半血开启 [Q] 流逝凄惨庭可封印其御厨子并施加30s剧毒！";
+                    }
+                    else if (e.r12Active)
                     {
                         _endTitleLbl.text = "败 北 · 陨落于「神秘农家乐」";
                         _endSubLbl.text = "灵魂境界的斩击与伏黑惠影潭联手终结了两面宿傩……点击再战新宿重试！";
@@ -1500,6 +1547,36 @@ namespace WarGod.Runtime
         {
             _skBarLayoutMode = mode;
             if (_skBarRt == null || _skBorders[4] == null || _skBorders[8] == null) return;
+            if (mode == 3)
+            {
+                // Marvel Fat Spider-Man 7-slot bar
+                string[] mKeys = { "左键", "右键", "E", "Q", "C", "F", "Shift" };
+                string[] mNames = { "红肠", "蜘蛛丝", "砸口", "流逝凄惨庭", "蚁人去哪里了", "MJ！", "闪避" };
+                _skBarRt.offsetMin = new Vector2(-438f, 10f);
+                _skBarRt.offsetMax = new Vector2(438f, 84f);
+                for (int i = 0; i < 7; i++)
+                {
+                    _skBorders[i].gameObject.SetActive(true);
+                    if (_skKeyLbls[i] != null) _skKeyLbls[i].text = "[" + mKeys[i] + "]";
+                    if (_skNameLbls[i] != null) _skNameLbls[i].text = mNames[i];
+                    RectTransform rt = _skBorders[i].rectTransform;
+                    float x0 = 0.008f + i * 0.141f;
+                    rt.anchorMin = new Vector2(x0, 0.08f);
+                    rt.anchorMax = new Vector2(x0 + 0.134f, 0.92f);
+                }
+                _skBorders[7].gameObject.SetActive(false);
+                _skBorders[8].gameObject.SetActive(false);
+                return;
+            }
+            // Restore original Sukuna skill labels
+            string[] sKeys = { "左键", "右键", "E", "Q", "C", "F", "Shift", "Z", "X" };
+            string[] sNames = { "解", "捌", "灶「开」", "伏魔御厨子", "十种影法术", "反转术式", "闪避", "世界斩", "弥虚葛笼" };
+            for (int i = 0; i < 9; i++)
+            {
+                if (_skKeyLbls[i] != null) _skKeyLbls[i].text = "[" + sKeys[i] + "]";
+                if (_skNameLbls[i] != null) _skNameLbls[i].text = sNames[i];
+            }
+            _skBorders[7].gameObject.SetActive(true);
             bool showTen = (mode == 0);
             bool showHwb = (mode == 2);
             _skBorders[4].gameObject.SetActive(showTen);
@@ -1543,6 +1620,172 @@ namespace WarGod.Runtime
                     rt.anchorMax = new Vector2(x0 + 0.117f, 0.92f);
                 }
             }
+        }
+
+        private void SyncMarvelHud(ShinjukuEngine e, bool paused, bool isFps, bool showCursorHint)
+        {
+            if (_heianBannerBox != null) _heianBannerBox.SetActive(false);
+            if (_kashimoPlaqueRight != null) _kashimoPlaqueRight.SetActive(false);
+            if (_kashimoPlaqueLeft != null) _kashimoPlaqueLeft.SetActive(false);
+            if (_trialModal != null) _trialModal.SetActive(false);
+            if (_adaptBox != null) _adaptBox.SetActive(false);
+            if (_adaptHintBox != null) _adaptHintBox.SetActive(false);
+            if (_mahoMiniBox != null) _mahoMiniBox.SetActive(false);
+            if (_agitoMiniBox != null) _agitoMiniBox.SetActive(false);
+            if (_r3SecondBarBox != null) _r3SecondBarBox.SetActive(false);
+            if (_uvClashBox != null) _uvClashBox.SetActive(false);
+            if (_uvStunOverlay != null) _uvStunOverlay.SetActive(false);
+            if (_worldSlashBtnGo != null) _worldSlashBtnGo.SetActive(false);
+            if (_chantBox != null) _chantBox.SetActive(false);
+            if (_heartCatchOverlay != null) _heartCatchOverlay.color = new Color(0f, 0f, 0f, 0f);
+
+            bool inBattle = e.phase == ShinjukuPhase.MarvelBattle;
+            _hudRoot.SetActive(inBattle);
+            if (inBattle)
+            {
+                _sukunaNameLbl.text = e.spideyClownForm ? "小丑蜘蛛侠 · 流逝凄惨庭" : "胖蜘蛛侠 · 漫威援军";
+                _sukunaNameLbl.color = e.spideyClownForm ? new Color(1f, 0.88f, 0.24f) : new Color(1f, 0.42f, 0.46f);
+                _sukunaHpFill.anchorMax = new Vector2(Mathf.Clamp01(e.spideyHp / e.spideyMaxHp), 1f);
+                _sukunaHpLag.anchorMax = new Vector2(Mathf.Clamp01(e.spideyHpLag / e.spideyMaxHp), 1f);
+                int hpPct = Mathf.RoundToInt(e.spideyHp / e.spideyMaxHp * 100f);
+                _sukunaHpLbl.text = $"{Mathf.CeilToInt(e.spideyHp)} / {(int)e.spideyMaxHp} ({hpPct}%)";
+
+                if (_sukunaCeFill != null)
+                {
+                    int mod = e.spideySausageCount % ShinjukuEngine.SAUSAGE_WEB_EVERY;
+                    float frac = mod / (float)ShinjukuEngine.SAUSAGE_WEB_EVERY;
+                    _sukunaCeFill.anchorMax = new Vector2(frac, 1f);
+                    _sukunaCeLag.anchorMax = new Vector2(frac, 1f);
+                    bool canUlt = e.spideyHp <= e.spideyMaxHp * 0.50f && e.cdMarvelUlt <= 0.02f;
+                    _sukunaCeFillImg.color = canUlt ? new Color(1f, 0.80f, 0.22f) : new Color(0.92f, 0.26f, 0.30f);
+                    _sukunaCeLbl.text = canUlt
+                        ? "★ 半血已达！按 [Q] 开启「流逝凄惨庭」！"
+                        : $"红肠连击 {mod} / 10（满10下发射蜘蛛丝附着3s）";
+                }
+
+                if (_lightningBox != null)
+                {
+                    bool showStat = e.bossSukunaShrinePermDisabled || e.marvelPoisonT > 0f || e.marvelAntManT > 0f || e.mjSpideyAlive;
+                    _lightningBox.SetActive(showStat);
+                    if (showStat)
+                    {
+                        if (e.bossSukunaShrinePermDisabled)
+                        {
+                            _lightningBox.GetComponent<Image>().color = new Color(0.32f, 0.14f, 0.06f, 0.94f);
+                            _lightningLbl.text = e.marvelPoisonT > 0f
+                                ? $"毒{e.marvelPoisonT:F1}s(-50/0.1s) | {e.bossSukunaShrineSealReason}"
+                                : $"御厨子永久失效：{e.bossSukunaShrineSealReason}";
+                            _lightningLbl.color = new Color(1f, 0.88f, 0.38f);
+                        }
+                        else if (e.marvelPoisonT > 0f)
+                        {
+                            _lightningBox.GetComponent<Image>().color = new Color(0.28f, 0.24f, 0.06f, 0.92f);
+                            _lightningLbl.text = $"☠ 屎黄剧毒 {e.marvelPoisonT:F1}s（每0.1秒 -50生命）";
+                            _lightningLbl.color = new Color(1f, 0.92f, 0.36f);
+                        }
+                        else if (e.marvelAntManT > 0f)
+                        {
+                            _lightningBox.GetComponent<Image>().color = new Color(0.32f, 0.08f, 0.12f, 0.92f);
+                            _lightningLbl.text = $"🐜 蚁人潜入定身中 {e.marvelAntManT:F1}s";
+                            _lightningLbl.color = new Color(1f, 0.62f, 0.62f);
+                        }
+                        else
+                        {
+                            _lightningBox.GetComponent<Image>().color = new Color(0.08f, 0.28f, 0.20f, 0.92f);
+                            _lightningLbl.text = $"🕷 MJ！助阵中 {e.mjSpideyT:F1}s（持续回血50%）";
+                            _lightningLbl.color = new Color(0.56f, 1f, 0.78f);
+                        }
+                    }
+                }
+
+                if (_execWarnBox != null)
+                {
+                    bool wShrine = e.bossSukunaShrineActive;
+                    bool wWs = e.bossSukunaWorldSlashChantT > 0f;
+                    bool wFuga = e.bossSukunaFugaChargeT > 0f;
+                    _execWarnBox.SetActive(wShrine || wWs || wFuga);
+                    if (wShrine)
+                    {
+                        _execWarnBox.GetComponent<Image>().color = new Color(0.38f, 0.06f, 0.10f, 0.94f);
+                        _execWarnLbl.text = "⚠ 宿傩展开「伏魔御厨子」！半血按 [Q] 流逝凄惨庭对冲消除！";
+                    }
+                    else if (wWs)
+                    {
+                        _execWarnBox.GetComponent<Image>().color = new Color(0.36f, 0.12f, 0.06f, 0.94f);
+                        _execWarnLbl.text = $"⚠ 宿傩吟唱「世界斩」({e.bossSukunaWorldSlashChantT:F1}s) — 闪避或 [C] 蚁人打断！";
+                    }
+                    else if (wFuga)
+                    {
+                        _execWarnBox.GetComponent<Image>().color = new Color(0.38f, 0.18f, 0.04f, 0.94f);
+                        _execWarnLbl.text = $"⚠ 宿傩蓄力「灶·开」({e.bossSukunaFugaChargeT:F1}s)！";
+                    }
+                }
+
+                _gojoBarBox.SetActive(true);
+                _gojoBarBgImg.color = new Color(0.14f, 0.04f, 0.08f, 0.88f);
+                _gojoNameLbl.text = "终极两面宿傩 · 全技能形态 (10倍五条悟)";
+                _gojoHpFill.anchorMax = new Vector2(Mathf.Clamp01(e.bossSukunaHp / e.bossSukunaMaxHp), 1f);
+                _gojoHpFill.GetComponent<Image>().color = e.marvelPoisonT > 0f ? new Color(0.76f, 0.62f, 0.14f) : new Color(0.92f, 0.16f, 0.24f);
+                _gojoHpLag.anchorMax = new Vector2(Mathf.Clamp01(e.bossSukunaHpLag / e.bossSukunaMaxHp), 1f);
+                int bPct = Mathf.RoundToInt(e.bossSukunaHp / e.bossSukunaMaxHp * 100f);
+                _gojoHpLbl.text = $"{Mathf.CeilToInt(e.bossSukunaHp)} / {(int)e.bossSukunaMaxHp} ({bPct}%)";
+                if (e.bossSukunaShrinePermDisabled)
+                {
+                    _gojoStateBadge.text = "[御厨子永久失效]";
+                    _gojoStateBadge.color = new Color(1f, 0.72f, 0.32f);
+                }
+                else if (e.marvelAntManT > 0f)
+                {
+                    _gojoStateBadge.text = $"[定身 {e.marvelAntManT:F1}s]";
+                    _gojoStateBadge.color = new Color(1f, 0.42f, 0.42f);
+                }
+                else if (e.marvelSukunaWebT > 0f)
+                {
+                    _gojoStateBadge.text = $"[蛛丝减速 {e.marvelSukunaWebT:F1}s]";
+                    _gojoStateBadge.color = new Color(0.88f, 0.94f, 1f);
+                }
+                else
+                {
+                    _gojoStateBadge.text = "[5%血终结]";
+                    _gojoStateBadge.color = new Color(1f, 0.84f, 0.38f);
+                }
+
+                if (_skBarLayoutMode != 3) ApplySkillBarLayout(3);
+                SyncSkill(0, e.cdSausage, ShinjukuEngine.SAUSAGE_CD, $"{e.spideySausageCount % 10}/10出丝", e.spideySausageCount % 10 == 9);
+                SyncSkill(1, e.cdSpideyWeb, ShinjukuEngine.SPIDEY_WEB_CD, "减速/微伤", false);
+                SyncSkill(2, e.cdZakou, ShinjukuEngine.ZAKOU_CD, "白袜浣熊×6", false);
+                bool canUltNow = e.spideyHp <= e.spideyMaxHp * 0.50f && e.cdMarvelUlt <= 0.02f;
+                SyncSkill(3, e.cdMarvelUlt, ShinjukuEngine.MARVEL_ULT_CD, e.marvelDomainActive ? $"维持{e.marvelUltT:F1}s" : (e.spideyHp <= e.spideyMaxHp * 0.50f ? "可开大!" : "需半血"), canUltNow);
+                SyncSkill(4, e.cdAntMan, ShinjukuEngine.ANTMAN_CD, e.marvelAntManT > 0f ? $"定身{e.marvelAntManT:F1}s" : "定身5s", false);
+                SyncSkill(5, e.cdMj, ShinjukuEngine.MJ_CD, e.mjSpideyAlive ? $"回血{e.mjSpideyT:F1}s" : "回50%血", false);
+                SyncSkill(6, e.cdSpideyDash, ShinjukuEngine.SPIDEY_DASH_CD, "闪避", false);
+
+                _camBtnLbl.text = isFps ? "第三人称 [V]" : "第一人称 [V]";
+                _lockBtnLbl.text = e.lockOn ? "锁定:开 [Tab]" : "锁定:关 [Tab]";
+                _cursorHintBox.SetActive(showCursorHint);
+            }
+
+            bool showSub = !string.IsNullOrEmpty(e.subtitleText);
+            _subtitleBox.SetActive(showSub);
+            if (showSub)
+            {
+                RectTransform sRt = _subtitleBox.GetComponent<RectTransform>();
+                sRt.offsetMin = new Vector2(-470f, 152f);
+                sRt.offsetMax = new Vector2(470f, 218f);
+                _subtitleLbl.text = e.subtitleText;
+                _subtitleAccent.color = e.subtitleColorKind == 4f ? new Color(1f, 0.24f, 0.28f)
+                    : (e.subtitleColorKind == 1f ? new Color(0.45f, 0.85f, 1f) : new Color(1f, 0.84f, 0.36f));
+            }
+            if (_toastBox != null && _toastBox.activeSelf)
+            {
+                RectTransform trt = _toastBox.GetComponent<RectTransform>();
+                float tb = showSub ? 228f : 206f;
+                trt.offsetMin = new Vector2(-280f, tb);
+                trt.offsetMax = new Vector2(280f, tb + 34f);
+            }
+
+            _pauseModal.SetActive(paused);
+            _endModal.SetActive(false);
         }
 
         private void SyncSkill(int idx, float cd, float maxCd, string sub, bool highlightGold)
@@ -1598,6 +1841,12 @@ namespace WarGod.Runtime
             b.onClick.AddListener(delegate { onClick?.Invoke(); });
             MakeLabel(go.transform, label, fs, Color.white, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one);
             return go;
+        }
+
+        public void SyncInvertMouseX(bool inv)
+        {
+            if (_pauseInvXLbl != null)
+                _pauseInvXLbl.text = inv ? "鼠标水平反转：开（点击切换）" : "鼠标水平反转：关（点击切换）";
         }
 
         private Slider MakeSlider(Transform parent, string label, float yAnchor, float val)
