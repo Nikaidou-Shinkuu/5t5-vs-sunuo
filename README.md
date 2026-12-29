@@ -10,9 +10,9 @@
 
 前往 Release 页面下载已打包好的独立客户端：
 
-- **Release 页面**：[新宿决战 · Unity 3D 独立版 1.5.0（`v1.5.0-unity`）](https://github.com/Nikaidou-Shinkuu/5t5-vs-sunuo/releases/tag/v1.5.0-unity)
-- **直接下载**：[ShinjukuShowdown-Unity-Win64.zip](https://github.com/Nikaidou-Shinkuu/5t5-vs-sunuo/releases/download/v1.5.0-unity/ShinjukuShowdown-Unity-Win64.zip)（约 56.26 MB，共 131 个文件，解压后约 113.59 MB）
-- **完整性校验**：[SHA256SUMS.txt](https://github.com/Nikaidou-Shinkuu/5t5-vs-sunuo/releases/download/v1.5.0-unity/SHA256SUMS.txt)
+- **Release 页面**：[新宿决战 · Unity 3D 独立版 1.6.0（`v1.6.0-unity`）](https://github.com/Nikaidou-Shinkuu/5t5-vs-sunuo/releases/tag/v1.6.0-unity)
+- **直接下载**：[ShinjukuShowdown-Unity-Win64.zip](https://github.com/Nikaidou-Shinkuu/5t5-vs-sunuo/releases/download/v1.6.0-unity/ShinjukuShowdown-Unity-Win64.zip)（约 59.02 MB，共 131 个文件，解压后约 139.42 MB）
+- **完整性校验**：[SHA256SUMS.txt](https://github.com/Nikaidou-Shinkuu/5t5-vs-sunuo/releases/download/v1.6.0-unity/SHA256SUMS.txt)
 
 ### 运行说明
 
@@ -99,7 +99,7 @@
 - **Blender 5.3 高模细分雕刻 + 顶点 AO + 新宿废墟 2.0**：角色躯干与头部 Catmull-Clark 二级细分、四肢含密集肘膝变形环一级细分并烘焙曲率顶点 AO（单角色 4.5 万～6.6 万三角面，四手宿傩 10.5 万面）；战场全面升级为裸露扭曲钢筋断柱、御厨子斩裂镂空多层办公大厦、倾倒微光路灯残骸堆与破碎沥青弹坑环。
 - **全员双段肘膝 `SkinnedMeshRenderer` + 外部 Humanoid FBX 热替换**：运行时为全员手臂与双腿构建平滑权重双骨蒙皮（`Arm → Forearm`、`Leg → Shin`），全部手持武器/拳套/红肠锁定至前臂手腕，奔跑屈膝、攻击屈肘挥砍、结印双臂内收自然衔接；将外部 VRoid / MMD / Sketchfab 的 Humanoid FBX 放入 `Assets/Resources/CustomModels/<角色ID>.fbx` 即可零代码自动热替换（详见 [CustomModels/README.md](Assets/Resources/CustomModels/README.md)）。
 
-### 全链路性能与渲染优化
+### 全链路性能与渲染优化（`v1.6.0-unity`）
 
 - **离线高清贴图预烘焙 + 蒙皮瘦身 + 13 战按章懒加载**：编辑器构建期自动将全部 21 张 `1024×1024` / `512×512` 角色与漫威贴图预烘焙至 `Assets/Resources/Textures/BakedFaces/` 并以 `CompressedHQ`（BC7/DXT）+ `MipMap` + `isReadable = false` 导入（省去启动期 2000 万+ 像素绘制与约 80–90 MB 显存）；双骨蒙皮上传 GPU 后通过 `Mesh.UploadMeshData(true)` 释放重复 CPU 顶点缓冲；进入模式时仅优先加载第 1 战，第 2–13 战按章懒加载并在开场非战斗帧里静默预热。
 - **硬件 GPU Instancing + 静态合批 + 零对象实例化车流**：`WarGod/AnimeToon` 全通道与新增 `WarGod/InstancedUnlit` 均开启 `#pragma multi_compile_instancing`，共享材质统一启用 `enableInstancing = true`；天台 58 座摩天楼、审判法庭柱阵与地面网格裂痕执行 `StaticBatchingUtility.Combine` 静态合批，天台 64 辆动态车流改由双批次 `Graphics.DrawMeshInstanced` 无 `GameObject` 直接绘制。
