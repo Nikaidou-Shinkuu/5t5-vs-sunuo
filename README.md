@@ -10,9 +10,9 @@
 
 前往 Release 页面下载已打包好的独立客户端：
 
-- **Release 页面**：[新宿决战 · Unity 3D 独立版 1.3.0（`v1.3.0-unity`）](https://github.com/Nikaidou-Shinkuu/5t5-vs-sunuo/releases/tag/v1.3.0-unity)
-- **直接下载**：[ShinjukuShowdown-Unity-Win64.zip](https://github.com/Nikaidou-Shinkuu/5t5-vs-sunuo/releases/download/v1.3.0-unity/ShinjukuShowdown-Unity-Win64.zip)（约 45.56 MB，共 131 个文件，解压后约 101.99 MB）
-- **完整性校验**：[SHA256SUMS.txt](https://github.com/Nikaidou-Shinkuu/5t5-vs-sunuo/releases/download/v1.3.0-unity/SHA256SUMS.txt)
+- **Release 页面**：[新宿决战 · Unity 3D 独立版 1.4.0（`v1.4.0-unity`）](https://github.com/Nikaidou-Shinkuu/5t5-vs-sunuo/releases/tag/v1.4.0-unity)
+- **直接下载**：[ShinjukuShowdown-Unity-Win64.zip](https://github.com/Nikaidou-Shinkuu/5t5-vs-sunuo/releases/download/v1.4.0-unity/ShinjukuShowdown-Unity-Win64.zip)（约 46.34 MB，共 132 个文件，解压后约 104.23 MB）
+- **完整性校验**：[SHA256SUMS.txt](https://github.com/Nikaidou-Shinkuu/5t5-vs-sunuo/releases/download/v1.4.0-unity/SHA256SUMS.txt)
 
 ### 运行说明
 
@@ -88,6 +88,15 @@
 | `V` | 切换第一人称 / 第三人称视角 |
 | `Esc` / `P` | 暂停菜单（含选关直跳、鼠标水平反转开关与返回标题） |
 
+> **自定义键位与 Xbox / XInput 手柄适配（`v1.4.0-unity`）**：
+> - 标题页「游戏设置 → 自定义键位 & 手柄」支持对 15 项核心移动/战斗动作一键重绑并自动解决冲突交换，技能栏按键提示随设备实时切换。
+> - **Xbox / XInput 手柄即插即用**：左摇杆移动、右摇杆旋转视角（无需锁鼠标）、`RB/RT` 解/红肠、`LT/Y` 捌/蜘蛛丝、`B` 闪避/攀梯、`A` 空间斩/跳过、`LB` 灶开/砸口、`X` 反转术式/MJ、`十字↑` 御厨子/流逝凄惨庭、`十字←` 十影/蚁人、`十字→` 世界斩、`十字↓/L3` 弥虚葛笼、`R3` 锁定、`View` 切换视角、`Menu` 暂停。
+
+### 讨伐战绩、最短用时与结局收集徽章（本地 JSON 存档）
+
+- 本地存档保存于 `%USERPROFILE%\AppData\LocalLow\<CompanyName>\<ProductName>\shinjuku_records.json`（原子写入 UTF-8 JSON）。
+- 自动记录全部 **13 战** 的讨伐次数与最短讨伐用时（`mm:ss.ff`）、**十二连战全程最佳总耗时**，以及三枚结局收集徽章：**原著真结局**（诅咒之王的落幕）、**IF 隐藏结局**（天上天下唯我独尊）与 **漫威彩蛋结局**（宿建国之威），并在标题页战绩卡片、13 战讨伐档案弹窗与战斗结算卡实时展示。
+
 ---
 
 ## 项目结构
@@ -95,13 +104,14 @@
 ```text
 5t5-vs-sunuo/
 ├── .github/workflows/
-│   └── headless-tests.yml                 # Windows csc.exe 自动跑全 8 套无头测试 CI
+│   └── headless-tests.yml                 # Windows csc.exe 自动跑全 9 套无头测试 CI
 ├── Assets/
 │   ├── Editor/
-│   │   └── ShinjukuBuildTool.cs           # 主场景生成、AlwaysIncludedShaders 与 Windows x64 打包工具
+│   │   └── ShinjukuBuildTool.cs           # 主场景生成、TMP 资源/AlwaysIncludedShaders 与 Windows x64 打包工具
 │   ├── Resources/                         # 64 个 Blender 导出 FBX 模型与战斗/死亡 BGM
+│   ├── TextMesh Pro/                      # TMP 3.0.7 Essential Resources 与 SDF 着色器
 │   └── Scripts/
-│       ├── Core/                          # 纯 C# 5.0 战斗核心逻辑（零 UnityEngine 依赖）
+│       ├── Core/                          # 纯 C# 5.0 战斗核心与战绩模型（零 UnityEngine 依赖）
 │       │   ├── GameConfig.cs              # 全局数值配置
 │       │   ├── ShinjukuEngine.cs          # 核心状态、Reset、阶段调度与物理工具
 │       │   ├── ShinjukuEngine.Sukuna.cs   # 宿傩控制、咒力条、御厨子、十影法与灶开
@@ -110,23 +120,26 @@
 │       │   ├── ShinjukuEngine.R5ToR8.cs   # 第 5～8 战真希、日下部、米格尔&拉鲁、觉醒虎杖&胀相
 │       │   ├── ShinjukuEngine.R9ToR10.cs  # 第 9 战东堂&虎杖 & 第 10 战骨条悟
 │       │   ├── ShinjukuEngine.R11ToR12.cs # 第 11 战来栖华 & 第 12 战神秘农家乐与双结局
-│       │   └── ShinjukuEngine.Marvel.cs   # 隐藏彩蛋第 13 战漫威联动（胖蜘蛛侠 vs 25 万血终极宿傩）
+│       │   ├── ShinjukuEngine.Marvel.cs   # 隐藏彩蛋第 13 战漫威联动（胖蜘蛛侠 vs 25 万血终极宿傩）
+│       │   └── ShinjukuRecords.cs         # 13 战最短用时、双结局+彩蛋徽章与无依赖 JSON 序列化核心
 │       └── Runtime/
 │           ├── AudioManager.cs            # 音频管理
-│           ├── KeybindManager.cs          # 键位管理与鼠标水平反转持久化
+│           ├── KeybindManager.cs          # 全量键位收口、自定义改键、鼠标反转与 Xbox/XInput 手柄适配
 │           ├── MarvelModels.cs            # 漫威联动 3D Rig、67 餐厅、手机道具与特效装配
 │           ├── MarvelTextures.cs          # 漫威联动 512×512 程序化角色/餐厅贴图
 │           ├── ProceduralMaterials.cs     # PBR / 动漫材质工具与全局静态 Shader 缓存
 │           ├── ProceduralMeshes.cs        # 多材质槽自动挂载工具
-│           ├── ShinjukuController.cs      # 战斗输入驱动、运镜、3D 切镜、闪电/斩击对象池
+│           ├── ShinjukuController.cs      # 主控制器核心、生命周期、Keybind 驱动 Tick 与战绩追踪（+ Previews/Events/Visuals/Camera 共 5 个 partial 模块）
 │           ├── ShinjukuFaceTextures.cs    # 15 张 512×512 抗锯齿赛璐璐脸贴图
-│           ├── ShinjukuModels.cs          # 全员 3D Rig、场景、VFX 与暗室装配器
-│           ├── ShinjukuStandaloneBootstrap.cs  # 独立启动引导与 CLI 截图入口
-│           ├── ShinjukuUI.cs              # 12 连战+彩蛋标题页、暂停直跳/反转开关、HUD 与双结局结算卡
+│           ├── ShinjukuModels.cs          # 核心/第 1 战 3D Rig 与场景（+ R2ToR6 / R7ToR12 共 3 个 partial 模块）
+│           ├── ShinjukuRecordStore.cs     # 本地 shinjuku_records.json 原子持久化存档
+│           ├── ShinjukuStandaloneBootstrap.cs  # 独立启动引导、TMP 标题/战绩档案/改键设置弹窗与 CLI 截图入口
+│           ├── ShinjukuUI.cs              # 全 TMP SDF 战斗 HUD、脏值比对零冗余分配优化与结算卡
+│           ├── TmpFontHelper.cs           # 动态 Windows CJK/符号 TMP SDF 字体与共享描边材质工具
 │           └── VfxManager.cs              # GPU 粒子与斩击弧/冲击环对象池特效管理
-├── Packages/                              # Unity 包依赖配置
-├── ProjectSettings/                       # Unity 工程设置
-├── Tests/                                 # 8 套无头 C# 5.0 回归测试（R1To4 / Ce / R56 / R78 / R9 / R10 / Finale / Marvel）
+├── Packages/                              # Unity 包依赖配置（含 com.unity.textmeshpro@3.0.7）
+├── ProjectSettings/                       # Unity 工程设置（含 6 条 XInput 手柄轴与 TMP 常驻 Shader）
+├── Tests/                                 # 9 套无头 C# 5.0 回归测试（R1To4 / Ce / R56 / R78 / R9 / R10 / Finale / Marvel / Records）
 ├── Tools/                                 # Blender 5.x 角色雕刻与场景道具导出脚本（基于仓库相对路径）
 └── 交接文案.md                            # 完整开发架构、数值规范与工程避坑清单
 ```
@@ -145,9 +158,9 @@
 > - 打包输出目录优先级：CLI 参数 `-buildOutDir` > 环境变量 `SHINJUKU_BUILD_OUT` > 默认工程相对路径 `Builds/Win64`。
 > - Blender 模型导出脚本（`Tools/char_sculpt_lib.py` 及 `Tools/generate_*_assets.py`）默认使用仓库相对路径，也可通过环境变量 `SHINJUKU_MODEL_OUT` 覆盖。
 
-### 运行 8 套无头 C# 5.0 测试
+### 运行 9 套无头 C# 5.0 测试
 
-核心逻辑 `Assets/Scripts/Core/ShinjukuEngine*.cs` 已拆分为 8 个 `partial class` 模块，仍严格遵循 **C# 5.0** 语法（禁用字符串插值 `$""`、`?.`、`=>` 表达式体成员），可脱离 Unity 直接编译并运行（GitHub Actions 亦会在每次 `push` / `pull_request` 自动校验）：
+核心逻辑 `Assets/Scripts/Core/ShinjukuEngine*.cs`（8 个 `partial class`）与战绩存档核心 `ShinjukuRecords.cs` 均严格遵循 **C# 5.0** 语法（禁用字符串插值 `$""`、`?.`、`=>` 表达式体成员），可脱离 Unity 直接编译并运行（GitHub Actions 亦会在每次 `push` / `pull_request` 自动校验）：
 
 ```powershell
 $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"

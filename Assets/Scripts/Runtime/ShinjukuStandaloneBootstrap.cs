@@ -3,6 +3,7 @@
 // preserves 100% of the original Shinjuku battle / pause / defeat / victory UI,
 // and provides standalone Settings (Quality / Display / Audio / Mouse Sensitivity).
 using System;
+using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -20,16 +21,26 @@ namespace WarGod.Runtime
         private AudioManager _audio;
         private VfxManager _vfx;
         private KeybindManager _keybinds;
+        private ShinjukuRecordStore _records;
         private ShinjukuController _shinjuku;
 
         private Canvas _canvas;
         private Font _uiFont;
-        private GameObject _titlePanel, _settingsModal;
+        private TMP_FontAsset _tmpFont;
+        private GameObject _titlePanel, _settingsModal, _recordsModal, _keybindModal;
         private RectTransform _titleWheelRt;
         private Slider _slMaster, _slBgm, _slSfx, _slSens;
-        private Text _sensLbl, _invXLbl, _invYLbl;
+        private TextMeshProUGUI _sensLbl, _invXLbl, _invYLbl;
         private readonly Image[] _qBtns = new Image[4];
         private readonly Image[] _dBtns = new Image[3];
+        private Image _badgeCanonImg, _badgeIfImg, _badgeMarvelImg;
+        private TextMeshProUGUI _badgeCanonLbl, _badgeIfLbl, _badgeMarvelLbl, _titleRecSummaryLbl;
+        private TextMeshProUGUI _recordsHeaderLbl, _recordsPathLbl;
+        private readonly TextMeshProUGUI[] _recordRowLbls = new TextMeshProUGUI[ShinjukuRecordData.ROUND_COUNT];
+        private TextMeshProUGUI _kbStatusLbl, _kbGamepadLbl;
+        private readonly TextMeshProUGUI[] _kbBtnLbls = new TextMeshProUGUI[15];
+        private readonly Image[] _kbBtnImgs = new Image[15];
+        private int _rebindingIndex = -1;
         private string _qualityId = "high";
         private int _displayMode; // 0 = FullScreenWindow, 1 = ExclusiveFullScreen, 2 = Windowed 1280x720
 
@@ -240,14 +251,29 @@ namespace WarGod.Runtime
             _keybinds = new KeybindManager();
             _keybinds.Load();
 
+            bool hasCliCap = !string.IsNullOrEmpty(_captureTitlePath) || !string.IsNullOrEmpty(_testBattleCapPath)
+                || !string.IsNullOrEmpty(_testR3CapPath) || !string.IsNullOrEmpty(_testR4CapPath)
+                || !string.IsNullOrEmpty(_testR5CapPath) || !string.IsNullOrEmpty(_testR6CapPath)
+                || !string.IsNullOrEmpty(_testR7CapPath) || !string.IsNullOrEmpty(_testR8CapPath)
+                || !string.IsNullOrEmpty(_testR9CapPath) || !string.IsNullOrEmpty(_testR10CapPath)
+                || !string.IsNullOrEmpty(_testR11CapPath) || !string.IsNullOrEmpty(_testR12CapPath)
+                || !string.IsNullOrEmpty(_testNobaraCapPath) || !string.IsNullOrEmpty(_castShow0Path)
+                || !string.IsNullOrEmpty(_castShow1Path) || !string.IsNullOrEmpty(_castShow2Path)
+                || !string.IsNullOrEmpty(_testMarvelPhonePath) || !string.IsNullOrEmpty(_testMarvelBattlePath)
+                || !string.IsNullOrEmpty(_testMarvelUltPath) || !string.IsNullOrEmpty(_testMarvelFinisherPath);
+            _records = new ShinjukuRecordStore(hasCliCap);
+
             SetupPostProcessing();
             SetupCanvas();
             BuildTitleScreen();
             BuildSettingsModal();
+            BuildRecordsModal();
+            BuildKeybindModal();
+            RefreshRecordsVisuals();
             ApplyQuality(_qualityId);
 
             _shinjuku = gameObject.AddComponent<ShinjukuController>();
-            _shinjuku.Init(_cam, _audio, _vfx, _keybinds, _canvas.transform, _uiFont, _dirLight, _fillLight, OnExitShinjukuToTitle);
+            _shinjuku.Init(_cam, _audio, _vfx, _keybinds, _canvas.transform, _uiFont, _dirLight, _fillLight, OnExitShinjukuToTitle, _records);
             _shinjuku.SetTitleButtonVisible(false);
         }
 
@@ -374,8 +400,36 @@ namespace WarGod.Runtime
                     _titleWheelRt.Rotate(0f, 0f, -22f * Time.unscaledDeltaTime);
                 if (_shinjuku != null)
                     _shinjuku.SetTitleButtonVisible(false);
-                if (_settingsModal != null && _settingsModal.activeSelf && Input.GetKeyDown(KeyCode.Escape))
-                    _settingsModal.SetActive(false);
+
+                if (_keybindModal != null && _keybindModal.activeSelf && _rebindingIndex >= 0)
+                {
+                    if (_keybinds.IsEscapeOrBackDown())
+                    {
+                        _rebindingIndex = -1;
+                        RefreshKeybindVisuals("已取消改键。");
+                    }
+                    else
+                    {
+                        KeyCode captured;
+                        if (_keybinds.TryCaptureRebindKey(out captured))
+                        {
+                            KeyAction act = KeybindManager.EditableActions[_rebindingIndex];
+                            KeyAction? swapped = _keybinds.SetBinding(act, captured);
+                            _rebindingIndex = -1;
+                            string msg = swapped.HasValue
+                                ? $"已将「{KeybindManager.GetActionLabel(act)}」设为 [{KeybindManager.FormatKey(captured, true)}]（并与「{KeybindManager.GetActionLabel(swapped.Value)}」互换）"
+                                : $"已将「{KeybindManager.GetActionLabel(act)}」设为 [{KeybindManager.FormatKey(captured, true)}]";
+                            RefreshKeybindVisuals(msg);
+                            if (_shinjuku != null) _shinjuku.RefreshUiKeyLabels();
+                        }
+                    }
+                }
+                else if (_keybinds != null && _keybinds.IsEscapeOrBackDown())
+                {
+                    if (_keybindModal != null && _keybindModal.activeSelf) _keybindModal.SetActive(false);
+                    else if (_recordsModal != null && _recordsModal.activeSelf) _recordsModal.SetActive(false);
+                    else if (_settingsModal != null && _settingsModal.activeSelf) _settingsModal.SetActive(false);
+                }
             }
 
             if (_captureTimer > 0f && !_captureDone && !string.IsNullOrEmpty(_captureTitlePath))
@@ -534,102 +588,38 @@ namespace WarGod.Runtime
             }
         }
 
-        private void OnEnterBattle()
+        private void HideTitleModals()
         {
+            _rebindingIndex = -1;
             if (_settingsModal != null) _settingsModal.SetActive(false);
+            if (_recordsModal != null) _recordsModal.SetActive(false);
+            if (_keybindModal != null) _keybindModal.SetActive(false);
             if (_titlePanel != null) _titlePanel.SetActive(false);
-            _shinjuku.Enter();
         }
 
-        private void OnEnterKashimoPreview()
-        {
-            if (_settingsModal != null) _settingsModal.SetActive(false);
-            if (_titlePanel != null) _titlePanel.SetActive(false);
-            _shinjuku.EnterKashimoPreview();
-        }
-
-        private void OnEnterYujiHigurumaPreview()
-        {
-            if (_settingsModal != null) _settingsModal.SetActive(false);
-            if (_titlePanel != null) _titlePanel.SetActive(false);
-            _shinjuku.EnterYujiHigurumaPreview();
-        }
-
-        private void OnEnterYutaYujiPreview()
-        {
-            if (_settingsModal != null) _settingsModal.SetActive(false);
-            if (_titlePanel != null) _titlePanel.SetActive(false);
-            _shinjuku.EnterYutaYujiPreview();
-        }
-
-        private void OnEnterMakiPreview()
-        {
-            if (_settingsModal != null) _settingsModal.SetActive(false);
-            if (_titlePanel != null) _titlePanel.SetActive(false);
-            _shinjuku.EnterMakiPreview();
-        }
-
-        private void OnEnterKusakabePreview()
-        {
-            if (_settingsModal != null) _settingsModal.SetActive(false);
-            if (_titlePanel != null) _titlePanel.SetActive(false);
-            _shinjuku.EnterKusakabePreview();
-        }
-
-        private void OnEnterMiguelLaruePreview()
-        {
-            if (_settingsModal != null) _settingsModal.SetActive(false);
-            if (_titlePanel != null) _titlePanel.SetActive(false);
-            _shinjuku.EnterMiguelLaruePreview();
-        }
-
-        private void OnEnterAwakenedYujiPreview()
-        {
-            if (_settingsModal != null) _settingsModal.SetActive(false);
-            if (_titlePanel != null) _titlePanel.SetActive(false);
-            _shinjuku.EnterAwakenedYujiPreview();
-        }
-
-        private void OnEnterTodoYujiPreview()
-        {
-            if (_settingsModal != null) _settingsModal.SetActive(false);
-            if (_titlePanel != null) _titlePanel.SetActive(false);
-            _shinjuku.EnterTodoYujiPreview();
-        }
-
-        private void OnEnterYujoPreview()
-        {
-            if (_settingsModal != null) _settingsModal.SetActive(false);
-            if (_titlePanel != null) _titlePanel.SetActive(false);
-            _shinjuku.EnterYujoPreview();
-        }
-
-        private void OnEnterAngelPreview()
-        {
-            if (_settingsModal != null) _settingsModal.SetActive(false);
-            if (_titlePanel != null) _titlePanel.SetActive(false);
-            _shinjuku.EnterAngelPreview();
-        }
-
-        private void OnEnterYujiDomainPreview()
-        {
-            if (_settingsModal != null) _settingsModal.SetActive(false);
-            if (_titlePanel != null) _titlePanel.SetActive(false);
-            _shinjuku.EnterYujiDomainPreview();
-        }
-
-        private void OnEnterMarvelPreview()
-        {
-            if (_settingsModal != null) _settingsModal.SetActive(false);
-            if (_titlePanel != null) _titlePanel.SetActive(false);
-            _shinjuku.EnterMarvelPreview();
-        }
+        private void OnEnterBattle() { HideTitleModals(); _shinjuku.Enter(); }
+        private void OnEnterKashimoPreview() { HideTitleModals(); _shinjuku.EnterKashimoPreview(); }
+        private void OnEnterYujiHigurumaPreview() { HideTitleModals(); _shinjuku.EnterYujiHigurumaPreview(); }
+        private void OnEnterYutaYujiPreview() { HideTitleModals(); _shinjuku.EnterYutaYujiPreview(); }
+        private void OnEnterMakiPreview() { HideTitleModals(); _shinjuku.EnterMakiPreview(); }
+        private void OnEnterKusakabePreview() { HideTitleModals(); _shinjuku.EnterKusakabePreview(); }
+        private void OnEnterMiguelLaruePreview() { HideTitleModals(); _shinjuku.EnterMiguelLaruePreview(); }
+        private void OnEnterAwakenedYujiPreview() { HideTitleModals(); _shinjuku.EnterAwakenedYujiPreview(); }
+        private void OnEnterTodoYujiPreview() { HideTitleModals(); _shinjuku.EnterTodoYujiPreview(); }
+        private void OnEnterYujoPreview() { HideTitleModals(); _shinjuku.EnterYujoPreview(); }
+        private void OnEnterAngelPreview() { HideTitleModals(); _shinjuku.EnterAngelPreview(); }
+        private void OnEnterYujiDomainPreview() { HideTitleModals(); _shinjuku.EnterYujiDomainPreview(); }
+        private void OnEnterMarvelPreview() { HideTitleModals(); _shinjuku.EnterMarvelPreview(); }
 
         private void OnExitShinjukuToTitle()
         {
+            _rebindingIndex = -1;
             if (_titlePanel != null) _titlePanel.SetActive(true);
             if (_settingsModal != null) _settingsModal.SetActive(false);
+            if (_recordsModal != null) _recordsModal.SetActive(false);
+            if (_keybindModal != null) _keybindModal.SetActive(false);
             if (_shinjuku != null) _shinjuku.SetTitleButtonVisible(false);
+            RefreshRecordsVisuals();
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
         }
@@ -742,6 +732,7 @@ namespace WarGod.Runtime
             _uiFont = Font.CreateDynamicFontFromOSFont(new[] { "Microsoft YaHei", "SimHei", "Arial" }, 24);
             if (_uiFont == null) _uiFont = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             if (_uiFont == null) _uiFont = Resources.GetBuiltinResource<Font>("Arial.ttf");
+            _tmpFont = TmpFontHelper.GetMainFont(_uiFont);
         }
 
         private void BuildTitleScreen()
@@ -792,9 +783,9 @@ namespace WarGod.Runtime
 
             MakeLabel(_titlePanel.transform, "12月24日 · 新宿人外魔境 · 独立版", 14, new Color(1f, 0.76f, 0.42f),
                 TextAnchor.MiddleLeft, new Vector2(0.132f, 0.82f), new Vector2(0.48f, 0.875f));
-            Text mainTitle = MakeLabel(_titlePanel.transform, "咒术回战 · 新宿决战", 46, new Color(1f, 0.96f, 0.88f),
+            TextMeshProUGUI mainTitle = MakeLabel(_titlePanel.transform, "咒术回战 · 新宿决战", 46, new Color(1f, 0.96f, 0.88f),
                 TextAnchor.MiddleLeft, new Vector2(0.130f, 0.725f), new Vector2(0.58f, 0.835f));
-            AddOutline(mainTitle.gameObject, new Color(0.10f, 0.02f, 0.04f, 0.95f), new Vector2(2.5f, -2.5f));
+            TmpFontHelper.ConfigureOutline(mainTitle, new Color(0.10f, 0.02f, 0.04f, 0.95f), 0.22f);
             MakeLabel(_titlePanel.transform, "两面宿傩 · 新宿十二连战（五条悟 → 骨条悟 → 天使 · 雅各布天梯 → 神秘农家乐 · 野蔷薇共鸣大结局）", 12, new Color(0.72f, 0.92f, 1f),
                 TextAnchor.MiddleLeft, new Vector2(0.062f, 0.642f), new Vector2(0.68f, 0.696f));
 
@@ -830,20 +821,52 @@ namespace WarGod.Runtime
             MakeMenuBtn(_titlePanel.transform, "退出游戏", new Color(0.10f, 0.08f, 0.12f, 0.84f),
                 new Color(0.55f, 0.42f, 0.48f, 0.75f), new Vector2(0.285f, 0.150f), new Vector2(0.495f, 0.208f), () => Application.Quit(), 13);
 
+            // Right-Side Frosted Records & Dual-Ending Badges Card (sits cleanly above ControlsLegend)
+            GameObject recCard = MakePanel(_titlePanel.transform, "TitleRecordsCard", new Color(0.05f, 0.04f, 0.10f, 0.84f),
+                new Vector2(0.565f, 0.192f), new Vector2(0.975f, 0.436f), Vector2.zero, Vector2.zero);
+            recCard.GetComponent<Image>().raycastTarget = false;
+            MakePanel(recCard.transform, "TopRim", new Color(1f, 0.78f, 0.34f, 0.85f),
+                new Vector2(0f, 0.965f), Vector2.one, Vector2.zero, Vector2.zero).GetComponent<Image>().raycastTarget = false;
+            MakeLabel(recCard.transform, "★ 讨伐战绩 & 双结局收集徽章", 14, new Color(1f, 0.86f, 0.42f), TextAnchor.MiddleLeft,
+                new Vector2(0.035f, 0.78f), new Vector2(0.96f, 0.95f));
+
+            GameObject bCanon = MakePanel(recCard.transform, "BadgeCanon", new Color(0.14f, 0.12f, 0.18f, 0.92f),
+                new Vector2(0.035f, 0.48f), new Vector2(0.345f, 0.76f), Vector2.zero, Vector2.zero);
+            _badgeCanonImg = bCanon.GetComponent<Image>(); _badgeCanonImg.raycastTarget = false;
+            _badgeCanonLbl = MakeLabel(bCanon.transform, "原著真结局\n未解锁", 11, new Color(0.70f, 0.72f, 0.78f), TextAnchor.MiddleCenter,
+                new Vector2(0.04f, 0.04f), new Vector2(0.96f, 0.96f), true);
+
+            GameObject bIf = MakePanel(recCard.transform, "BadgeIf", new Color(0.14f, 0.12f, 0.18f, 0.92f),
+                new Vector2(0.355f, 0.48f), new Vector2(0.665f, 0.76f), Vector2.zero, Vector2.zero);
+            _badgeIfImg = bIf.GetComponent<Image>(); _badgeIfImg.raycastTarget = false;
+            _badgeIfLbl = MakeLabel(bIf.transform, "IF 隐藏结局\n未解锁", 11, new Color(0.70f, 0.72f, 0.78f), TextAnchor.MiddleCenter,
+                new Vector2(0.04f, 0.04f), new Vector2(0.96f, 0.96f), true);
+
+            GameObject bMarvel = MakePanel(recCard.transform, "BadgeMarvel", new Color(0.14f, 0.12f, 0.18f, 0.92f),
+                new Vector2(0.675f, 0.48f), new Vector2(0.965f, 0.76f), Vector2.zero, Vector2.zero);
+            _badgeMarvelImg = bMarvel.GetComponent<Image>(); _badgeMarvelImg.raycastTarget = false;
+            _badgeMarvelLbl = MakeLabel(bMarvel.transform, "漫威彩蛋\n未解锁", 11, new Color(0.70f, 0.72f, 0.78f), TextAnchor.MiddleCenter,
+                new Vector2(0.04f, 0.04f), new Vector2(0.96f, 0.96f), true);
+
+            _titleRecSummaryLbl = MakeLabel(recCard.transform, "已讨伐关卡 0/13  |  十二连战最佳 --:--  |  总胜/败 0/0", 12, new Color(0.78f, 0.92f, 1f),
+                TextAnchor.MiddleLeft, new Vector2(0.035f, 0.28f), new Vector2(0.965f, 0.46f));
+
+            MakePlainBtn(recCard.transform, "查看讨伐档案（13 战最短用时 & 徽章详情）", new Color(0.22f, 0.16f, 0.34f, 0.95f),
+                new Vector2(0.035f, 0.06f), new Vector2(0.965f, 0.25f), () => { RefreshRecordsVisuals(); _recordsModal.SetActive(true); }, 12);
+
             // Bottom-Right Compact Frosted Controls Card
             GameObject legend = MakePanel(_titlePanel.transform, "ControlsLegend", new Color(0.04f, 0.04f, 0.09f, 0.82f),
                 new Vector2(0.515f, 0.035f), new Vector2(0.975f, 0.175f), Vector2.zero, Vector2.zero);
             legend.GetComponent<Image>().raycastTarget = false;
             MakePanel(legend.transform, "TopRim", new Color(0.42f, 0.88f, 1f, 0.75f), new Vector2(0f, 0.96f), Vector2.one, Vector2.zero, Vector2.zero).GetComponent<Image>().raycastTarget = false;
-            MakeLabel(legend.transform, "操作指南", 14, new Color(1f, 0.86f, 0.44f), TextAnchor.MiddleLeft,
+            MakeLabel(legend.transform, "操作指南（支持键鼠自定义 & Xbox/XInput 手柄）", 14, new Color(1f, 0.86f, 0.44f), TextAnchor.MiddleLeft,
                 new Vector2(0.028f, 0.68f), new Vector2(0.97f, 0.94f));
-            Text legendBody = MakeLabel(legend.transform,
+            TextMeshProUGUI legendBody = MakeLabel(legend.transform,
                 "WASD 移动  |  左键 解  |  右键 捌  |  E 灶「开」  |  Q 伏魔御厨子  |  C 十种影法术\n" +
                 "F 反转术式  |  Shift 闪避  |  Z 世界斩  |  X 弥虚葛笼  |  V 视角  |  Tab 锁定  |  Esc 暂停",
                 12, new Color(0.86f, 0.92f, 0.98f), TextAnchor.MiddleLeft,
-                new Vector2(0.028f, 0.10f), new Vector2(0.972f, 0.70f));
-            legendBody.horizontalOverflow = HorizontalWrapMode.Wrap;
-            legendBody.lineSpacing = 1.25f;
+                new Vector2(0.028f, 0.08f), new Vector2(0.972f, 0.70f), true);
+            legendBody.lineSpacing = 8f;
         }
 
         private static Texture2D CreateHorizontalFadeTexture()
@@ -917,7 +940,7 @@ namespace WarGod.Runtime
                     _keybinds.Save();
                     RefreshSettingsVisuals();
                 }, 13);
-            _invXLbl = ix.GetComponentInChildren<Text>();
+            _invXLbl = ix.GetComponentInChildren<TextMeshProUGUI>();
 
             GameObject iy = MakePlainBtn(card.transform, "垂直反转: 关", new Color(0.22f, 0.18f, 0.30f),
                 new Vector2(0.52f, 0.13f), new Vector2(0.94f, 0.20f), () =>
@@ -926,13 +949,181 @@ namespace WarGod.Runtime
                     _keybinds.Save();
                     RefreshSettingsVisuals();
                 }, 13);
-            _invYLbl = iy.GetComponentInChildren<Text>();
+            _invYLbl = iy.GetComponentInChildren<TextMeshProUGUI>();
 
+            MakePlainBtn(card.transform, "自定义键位 & 手柄", new Color(0.20f, 0.34f, 0.56f),
+                new Vector2(0.06f, 0.03f), new Vector2(0.48f, 0.105f), () => { RefreshKeybindVisuals("点击下方任意动作即可按下新键绑定（Esc 取消）"); _keybindModal.SetActive(true); }, 15);
             MakePlainBtn(card.transform, "完 成", new Color(0.76f, 0.20f, 0.24f),
-                new Vector2(0.32f, 0.03f), new Vector2(0.68f, 0.105f), () => _settingsModal.SetActive(false), 16);
+                new Vector2(0.52f, 0.03f), new Vector2(0.94f, 0.105f), () => _settingsModal.SetActive(false), 16);
 
             _settingsModal.SetActive(false);
             RefreshSettingsVisuals();
+        }
+
+        private void BuildRecordsModal()
+        {
+            _recordsModal = MakePanel(_canvas.transform, "StandaloneRecordsModal", new Color(0.01f, 0.01f, 0.03f, 0.84f),
+                Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            GameObject card = MakePanel(_recordsModal.transform, "Card", new Color(0.08f, 0.06f, 0.13f, 0.97f),
+                new Vector2(0.14f, 0.09f), new Vector2(0.86f, 0.91f), Vector2.zero, Vector2.zero);
+            MakePanel(card.transform, "Rim", new Color(1f, 0.78f, 0.32f, 0.90f), new Vector2(0f, 0.99f), Vector2.one, Vector2.zero, Vector2.zero).GetComponent<Image>().raycastTarget = false;
+            MakeLabel(card.transform, "讨伐档案 · 全 13 战最短用时 & 结局收集徽章", 24, new Color(1f, 0.86f, 0.40f), TextAnchor.MiddleCenter,
+                new Vector2(0.03f, 0.89f), new Vector2(0.97f, 0.98f));
+            _recordsHeaderLbl = MakeLabel(card.transform, "", 13, new Color(0.74f, 0.92f, 1f), TextAnchor.MiddleCenter,
+                new Vector2(0.04f, 0.80f), new Vector2(0.96f, 0.89f), true);
+
+            // 13-round grid (2 columns: 1..7 on left, 8..13 on right)
+            for (int i = 0; i < ShinjukuRecordData.ROUND_COUNT; i++)
+            {
+                bool rightCol = i >= 7;
+                int row = rightCol ? (i - 7) : i;
+                float x0 = rightCol ? 0.515f : 0.035f;
+                float x1 = rightCol ? 0.965f : 0.485f;
+                float y1 = 0.785f - row * 0.088f;
+                float y0 = y1 - 0.076f;
+                GameObject rowBox = MakePanel(card.transform, "RecRow_" + (i + 1), new Color(0.12f, 0.10f, 0.18f, 0.90f),
+                    new Vector2(x0, y0), new Vector2(x1, y1), Vector2.zero, Vector2.zero);
+                rowBox.GetComponent<Image>().raycastTarget = false;
+                _recordRowLbls[i] = MakeLabel(rowBox.transform, "", 13, Color.white, TextAnchor.MiddleLeft,
+                    new Vector2(0.03f, 0.04f), new Vector2(0.97f, 0.96f));
+            }
+
+            _recordsPathLbl = MakeLabel(card.transform, "", 11, new Color(0.62f, 0.66f, 0.76f), TextAnchor.MiddleCenter,
+                new Vector2(0.04f, 0.115f), new Vector2(0.96f, 0.165f));
+            MakePlainBtn(card.transform, "关 闭", new Color(0.76f, 0.20f, 0.24f),
+                new Vector2(0.36f, 0.025f), new Vector2(0.64f, 0.10f), () => _recordsModal.SetActive(false), 15);
+            _recordsModal.SetActive(false);
+        }
+
+        private void RefreshRecordsVisuals()
+        {
+            if (_records == null || _records.Data == null) return;
+            ShinjukuRecordData d = _records.Data;
+
+            if (_badgeCanonImg != null && _badgeCanonLbl != null)
+            {
+                _badgeCanonImg.color = d.endingCanonUnlocked ? new Color(0.42f, 0.14f, 0.20f, 0.96f) : new Color(0.12f, 0.11f, 0.16f, 0.88f);
+                _badgeCanonLbl.color = d.endingCanonUnlocked ? new Color(1f, 0.88f, 0.46f) : new Color(0.56f, 0.58f, 0.64f);
+                _badgeCanonLbl.text = d.endingCanonUnlocked ? $"★ 原著真结局\n已解锁 (×{d.endingCanonCount})" : "原著真结局\n未解锁";
+            }
+            if (_badgeIfImg != null && _badgeIfLbl != null)
+            {
+                _badgeIfImg.color = d.endingIfUnlocked ? new Color(0.44f, 0.30f, 0.08f, 0.96f) : new Color(0.12f, 0.11f, 0.16f, 0.88f);
+                _badgeIfLbl.color = d.endingIfUnlocked ? new Color(1f, 0.94f, 0.50f) : new Color(0.56f, 0.58f, 0.64f);
+                _badgeIfLbl.text = d.endingIfUnlocked ? $"★ IF 隐藏结局\n已解锁 (×{d.endingIfCount})" : "IF 隐藏结局\n未解锁";
+            }
+            if (_badgeMarvelImg != null && _badgeMarvelLbl != null)
+            {
+                _badgeMarvelImg.color = d.endingMarvelUnlocked ? new Color(0.50f, 0.12f, 0.16f, 0.96f) : new Color(0.12f, 0.11f, 0.16f, 0.88f);
+                _badgeMarvelLbl.color = d.endingMarvelUnlocked ? new Color(1f, 0.86f, 0.42f) : new Color(0.56f, 0.58f, 0.64f);
+                _badgeMarvelLbl.text = d.endingMarvelUnlocked ? $"★ 漫威彩蛋\n宿建国 (×{d.endingMarvelCount})" : "漫威彩蛋\n未解锁";
+            }
+            if (_titleRecSummaryLbl != null)
+            {
+                string bestG = ShinjukuRecordData.FormatTime(d.bestFullGauntletSec);
+                _titleRecSummaryLbl.text = $"已讨伐 {d.ClearedRoundCount()}/13 战  |  十二连战最佳 {bestG}  |  胜/败 {d.totalVictories}/{d.totalDefeats}";
+            }
+            if (_recordsHeaderLbl != null)
+            {
+                string bestG = ShinjukuRecordData.FormatTime(d.bestFullGauntletSec);
+                _recordsHeaderLbl.text = $"双结局徽章：{d.DualEndingBadgeCount()}/2   |   漫威彩蛋徽章：{(d.endingMarvelUnlocked ? "已解锁" : "未解锁")}   |   十二连战全程通关：{d.fullGauntletClears} 次（最佳 {bestG}）";
+            }
+            for (int i = 0; i < ShinjukuRecordData.ROUND_COUNT; i++)
+            {
+                if (_recordRowLbls[i] == null) continue;
+                int clears = d.roundClears[i];
+                string best = ShinjukuRecordData.FormatTime(d.roundBestSec[i]);
+                string title = ShinjukuRecordData.GetRoundTitle(i + 1);
+                _recordRowLbls[i].color = clears > 0 ? new Color(0.95f, 0.96f, 0.88f) : new Color(0.62f, 0.66f, 0.74f);
+                _recordRowLbls[i].text = clears > 0
+                    ? $"★ {title}   |   最短 {best}  (胜 {clears} 次)"
+                    : $"   {title}   |   尚未讨伐 (--:--)";
+            }
+            if (_recordsPathLbl != null)
+            {
+                _recordsPathLbl.text = "本地 JSON 存档路径：" + (_records.FilePath ?? "");
+            }
+        }
+
+        private void BuildKeybindModal()
+        {
+            _keybindModal = MakePanel(_canvas.transform, "StandaloneKeybindModal", new Color(0.01f, 0.01f, 0.03f, 0.86f),
+                Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            GameObject card = MakePanel(_keybindModal.transform, "Card", new Color(0.08f, 0.06f, 0.13f, 0.97f),
+                new Vector2(0.12f, 0.08f), new Vector2(0.88f, 0.92f), Vector2.zero, Vector2.zero);
+            MakePanel(card.transform, "Rim", new Color(0.45f, 0.88f, 1f, 0.90f), new Vector2(0f, 0.99f), Vector2.one, Vector2.zero, Vector2.zero).GetComponent<Image>().raycastTarget = false;
+            MakeLabel(card.transform, "自定义键位 & Xbox / XInput 手柄适配", 24, new Color(0.68f, 0.94f, 1f), TextAnchor.MiddleCenter,
+                new Vector2(0.03f, 0.89f), new Vector2(0.97f, 0.98f));
+            _kbStatusLbl = MakeLabel(card.transform, "点击下方任意动作即可按下新键绑定（Esc 取消）", 13, new Color(1f, 0.88f, 0.44f), TextAnchor.MiddleCenter,
+                new Vector2(0.04f, 0.82f), new Vector2(0.96f, 0.89f));
+
+            // 15 editable actions in 3 columns x 5 rows
+            for (int i = 0; i < KeybindManager.EditableActions.Length && i < _kbBtnLbls.Length; i++)
+            {
+                int col = i % 3;
+                int row = i / 3;
+                int cap = i;
+                float x0 = 0.035f + col * 0.315f;
+                float x1 = x0 + 0.300f;
+                float y1 = 0.80f - row * 0.095f;
+                float y0 = y1 - 0.082f;
+                GameObject b = MakePlainBtn(card.transform, "", new Color(0.16f, 0.14f, 0.24f),
+                    new Vector2(x0, y0), new Vector2(x1, y1), () =>
+                    {
+                        _rebindingIndex = cap;
+                        RefreshKeybindVisuals($"正在重绑「{KeybindManager.GetActionLabel(KeybindManager.EditableActions[cap])}」，请按下键盘或鼠标按键（Esc 取消）...");
+                    }, 12);
+                _kbBtnImgs[i] = b.GetComponent<Image>();
+                _kbBtnLbls[i] = b.GetComponentInChildren<TextMeshProUGUI>();
+            }
+
+            // Connected gamepad status + XInput legend
+            GameObject gpBox = MakePanel(card.transform, "GamepadLegend", new Color(0.06f, 0.10f, 0.18f, 0.92f),
+                new Vector2(0.035f, 0.12f), new Vector2(0.965f, 0.31f), Vector2.zero, Vector2.zero);
+            gpBox.GetComponent<Image>().raycastTarget = false;
+            _kbGamepadLbl = MakeLabel(gpBox.transform, "", 13, new Color(0.58f, 0.96f, 0.78f), TextAnchor.MiddleLeft,
+                new Vector2(0.025f, 0.68f), new Vector2(0.975f, 0.95f));
+            TextMeshProUGUI gpHelp = MakeLabel(gpBox.transform,
+                "左摇杆 移动  |  右摇杆 旋转视角（无需锁鼠标）  |  RB/RT 解/红肠  |  LT/Y 捌/蜘蛛丝  |  B 闪避/攀梯\n" +
+                "A 空间斩/跳过  |  LB 灶开/砸口  |  X 反转术式/MJ  |  十字↑ 御厨子/凄惨庭  |  十字← 十影/蚁人  |  十字→ 世界斩  |  十字↓/L3 弥虚葛笼  |  R3 锁定  |  View 视角  |  Menu 暂停",
+                11, new Color(0.84f, 0.90f, 0.96f), TextAnchor.MiddleLeft,
+                new Vector2(0.025f, 0.06f), new Vector2(0.975f, 0.68f), true);
+            gpHelp.lineSpacing = 6f;
+
+            MakePlainBtn(card.transform, "恢复默认键位", new Color(0.42f, 0.24f, 0.16f),
+                new Vector2(0.14f, 0.025f), new Vector2(0.46f, 0.10f), () =>
+                {
+                    _rebindingIndex = -1;
+                    _keybinds.ResetDefaults();
+                    RefreshKeybindVisuals("已恢复全部默认键位。");
+                    if (_shinjuku != null) _shinjuku.RefreshUiKeyLabels();
+                }, 14);
+            MakePlainBtn(card.transform, "返 回", new Color(0.76f, 0.20f, 0.24f),
+                new Vector2(0.54f, 0.025f), new Vector2(0.86f, 0.10f), () => { _rebindingIndex = -1; _keybindModal.SetActive(false); }, 15);
+            _keybindModal.SetActive(false);
+        }
+
+        private void RefreshKeybindVisuals(string statusMsg = null)
+        {
+            if (_kbStatusLbl != null && statusMsg != null) _kbStatusLbl.text = statusMsg;
+            if (_kbGamepadLbl != null && _keybinds != null)
+            {
+                string pad = _keybinds.GetConnectedGamepadName();
+                _kbGamepadLbl.text = string.IsNullOrEmpty(pad)
+                    ? "手柄状态：未检测到手柄（插入 Xbox / XInput 手柄即插即用）"
+                    : "手柄状态：已连接 [" + pad + "]";
+            }
+            for (int i = 0; i < KeybindManager.EditableActions.Length && i < _kbBtnLbls.Length; i++)
+            {
+                if (_kbBtnLbls[i] == null) continue;
+                KeyAction act = KeybindManager.EditableActions[i];
+                bool activeRebind = (i == _rebindingIndex);
+                if (_kbBtnImgs[i] != null)
+                    _kbBtnImgs[i].color = activeRebind ? new Color(0.72f, 0.42f, 0.10f) : new Color(0.16f, 0.14f, 0.24f);
+                _kbBtnLbls[i].text = activeRebind
+                    ? $"{KeybindManager.GetActionLabel(act)}：[ 请按键... ]"
+                    : $"{KeybindManager.GetActionLabel(act)}：[{KeybindManager.FormatKey(_keybinds.Get(act), true)}]";
+            }
         }
 
         private void RefreshSettingsVisuals()
@@ -961,25 +1152,25 @@ namespace WarGod.Runtime
             return go;
         }
 
-        private Text MakeLabel(Transform parent, string text, int size, Color col, TextAnchor align, Vector2 aMin, Vector2 aMax)
+        private TextMeshProUGUI MakeLabel(Transform parent, string text, int size, Color col, TextAnchor align, Vector2 aMin, Vector2 aMax, bool wrap = false)
         {
             GameObject go = new GameObject("Lbl");
             go.transform.SetParent(parent, false);
-            Text t = go.AddComponent<Text>();
-            t.font = _uiFont; t.text = text; t.fontSize = size; t.color = col;
-            t.alignment = align; t.raycastTarget = false;
-            t.horizontalOverflow = HorizontalWrapMode.Overflow;
-            t.verticalOverflow = VerticalWrapMode.Overflow;
+            TextMeshProUGUI t = go.AddComponent<TextMeshProUGUI>();
+            if (_tmpFont != null) t.font = _tmpFont;
+            t.text = text;
+            t.fontSize = size;
+            t.color = col;
+            t.alignment = TmpFontHelper.ToTmpAlign(align);
+            t.raycastTarget = false;
+            t.richText = true;
+            t.enableAutoSizing = false;
+            t.enableWordWrapping = wrap;
+            t.overflowMode = TextOverflowModes.Overflow;
             RectTransform rt = t.rectTransform;
             rt.anchorMin = aMin; rt.anchorMax = aMax;
             rt.offsetMin = Vector2.zero; rt.offsetMax = Vector2.zero;
             return t;
-        }
-
-        private void AddOutline(GameObject go, Color col, Vector2 dist)
-        {
-            Outline ol = go.AddComponent<Outline>();
-            ol.effectColor = col; ol.effectDistance = dist;
         }
 
         private GameObject MakeMenuBtn(Transform parent, string label, Color bg, Color rim, Vector2 aMin, Vector2 aMax, Action onClick, int fontSize)
@@ -993,8 +1184,8 @@ namespace WarGod.Runtime
             cb.pressedColor = new Color(0.84f, 0.80f, 0.84f);
             btn.colors = cb;
             btn.onClick.AddListener(delegate { _audio.PlaySfx("select"); onClick?.Invoke(); });
-            Text t = MakeLabel(go.transform, label, fontSize, Color.white, TextAnchor.MiddleLeft, new Vector2(0.06f, 0f), new Vector2(0.96f, 1f));
-            AddOutline(t.gameObject, new Color(0f, 0f, 0f, 0.8f), new Vector2(1.2f, -1.2f));
+            TextMeshProUGUI t = MakeLabel(go.transform, label, fontSize, Color.white, TextAnchor.MiddleLeft, new Vector2(0.06f, 0f), new Vector2(0.96f, 1f));
+            TmpFontHelper.ConfigureOutline(t, new Color(0f, 0f, 0f, 0.82f), 0.16f);
             return go;
         }
 

@@ -10,8 +10,21 @@ namespace Shinjuku.Editor
 {
     public static class ShinjukuBuildTool
     {
+        public static void EnsureTmpEssentials()
+        {
+            string settingsPath = "Assets/TextMesh Pro/Resources/TMP Settings.asset";
+            string pkgPath = Path.GetFullPath("Packages/com.unity.textmeshpro/Package Resources/TMP Essential Resources.unitypackage");
+            if (!File.Exists(settingsPath) && File.Exists(pkgPath))
+            {
+                Debug.Log("[ShinjukuBuildTool] Importing TMP Essential Resources from " + pkgPath);
+                AssetDatabase.ImportPackage(pkgPath, false);
+                AssetDatabase.Refresh(ImportAssetOptions.ForceUpdate);
+            }
+        }
+
         private static void EnsureAlwaysIncludedShaders()
         {
+            EnsureTmpEssentials();
             string[] required = new[]
             {
                 "Standard",
@@ -20,6 +33,11 @@ namespace Shinjuku.Editor
                 "Legacy Shaders/Particles/Additive",
                 "Particles/Additive",
                 "Sprites/Default",
+                "TextMeshPro/Mobile/Distance Field",
+                "TextMeshPro/Distance Field",
+                "TextMeshPro/Mobile/Bitmap",
+                "TextMeshPro/Bitmap",
+                "TextMeshPro/Sprite",
                 "WarGod/FireVortex",
                 "WarGod/WaterWave",
                 "WarGod/SteamDome",
@@ -56,6 +74,14 @@ namespace Shinjuku.Editor
                 }
             }
             if (changed) { so.ApplyModifiedProperties(); AssetDatabase.SaveAssets(); }
+        }
+
+        public static void SetupTmpEssentialsCLI()
+        {
+            EnsureTmpEssentials();
+            EnsureAlwaysIncludedShaders();
+            AssetDatabase.SaveAssets();
+            Debug.Log("[ShinjukuBuildTool] TMP essentials & shaders verified!");
         }
 
         [MenuItem("Shinjuku/1. 生成主场景 (ShinjukuMain.unity)")]

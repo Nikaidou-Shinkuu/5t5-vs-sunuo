@@ -1,4 +1,5 @@
-// Persistent custom keybindings (separate 1P & 3P profiles) + mouse sensitivity manager.
+// Unified Shinjuku Showdown keybinding & Xbox/XInput gamepad manager.
+// All UnityEngine.Input calls in the game are centralized here so ShinjukuController has zero hardcoded Input calls.
 using System;
 using System.Collections.Generic;
 using UnityEngine;
@@ -11,89 +12,92 @@ namespace WarGod.Runtime
         MoveDown,
         MoveLeft,
         MoveRight,
-        Jump,
-        Attack,
-        Heavy,
+        Dismantle,
+        Cleave,
         Dash,
-        Parry,
-        Heal,
+        Fuga,
+        Domain,
+        TenShadows,
+        Rct,
+        WorldSlashZ,
+        Hwb,
+        WorldSlashConfirm,
         LockOn,
-        Whirl,
-        Rise,
-        Wave,
-        Ult,
-        Summon,
-        CamLeft,
-        CamRight,
         CamToggle,
-        MusicToggle,
-        WeaponTransform
+        Pause,
+        Trial1,
+        Trial2,
+        Trial3
     }
 
     public class KeybindManager
     {
-        private const string PREF_FP_PREFIX = "wgb_kb_fp_";
-        private const string PREF_TP_PREFIX = "wgb_kb_tp_";
+        private const string PREF_KB_PREFIX = "jjk_kb_";
         private const string PREF_MOUSE_SENS = "wgb_mouse_sens";
+        private const string PREF_GP_SENS = "jjk_gp_sens";
         private const string PREF_INVERT_X = "wgb_invert_x";
         private const string PREF_INVERT_Y = "wgb_invert_y";
 
-        private readonly Dictionary<KeyAction, KeyCode> _fp = new Dictionary<KeyAction, KeyCode>();
-        private readonly Dictionary<KeyAction, KeyCode> _tp = new Dictionary<KeyAction, KeyCode>();
+        private readonly Dictionary<KeyAction, KeyCode> _map = new Dictionary<KeyAction, KeyCode>();
+        private readonly HashSet<string> _missingAxes = new HashSet<string>();
 
         public float mouseSensitivity = 1f;
+        public float gamepadSensitivity = 1f;
         public bool invertMouseX = false;
         public bool invertMouseY = false;
+        public bool LastInputWasGamepad { get; private set; }
 
-        public static readonly KeyAction[] FpActions = new[]
+        // Per-frame gamepad axis states & previous-frame values for clean rising-edge detection
+        private float _curMoveX, _curMoveY;
+        private float _curLookX, _curLookY;
+        private float _curDpadX, _curDpadY, _prevDpadX, _prevDpadY;
+        private float _curLt, _curRt, _prevLt, _prevRt;
+
+        public static readonly KeyAction[] AllActions = new[]
         {
             KeyAction.MoveUp,
             KeyAction.MoveDown,
             KeyAction.MoveLeft,
             KeyAction.MoveRight,
-            KeyAction.Jump,
-            KeyAction.Attack,
-            KeyAction.Heavy,
+            KeyAction.Dismantle,
+            KeyAction.Cleave,
             KeyAction.Dash,
-            KeyAction.Parry,
-            KeyAction.Heal,
+            KeyAction.Fuga,
+            KeyAction.Domain,
+            KeyAction.TenShadows,
+            KeyAction.Rct,
+            KeyAction.WorldSlashZ,
+            KeyAction.Hwb,
+            KeyAction.WorldSlashConfirm,
             KeyAction.LockOn,
-            KeyAction.Whirl,
-            KeyAction.Rise,
-            KeyAction.Wave,
-            KeyAction.Ult,
-            KeyAction.Summon,
-            KeyAction.WeaponTransform,
             KeyAction.CamToggle,
-            KeyAction.MusicToggle
+            KeyAction.Pause,
+            KeyAction.Trial1,
+            KeyAction.Trial2,
+            KeyAction.Trial3
         };
 
-        public static readonly KeyAction[] TpActions = new[]
+        // 15 primary bindings exposed in the Settings -> Custom Keybinds modal
+        public static readonly KeyAction[] EditableActions = new[]
         {
             KeyAction.MoveUp,
             KeyAction.MoveDown,
             KeyAction.MoveLeft,
             KeyAction.MoveRight,
-            KeyAction.Jump,
-            KeyAction.Attack,
-            KeyAction.Heavy,
+            KeyAction.Dismantle,
+            KeyAction.Cleave,
             KeyAction.Dash,
-            KeyAction.Parry,
-            KeyAction.Heal,
+            KeyAction.Fuga,
+            KeyAction.Domain,
+            KeyAction.TenShadows,
+            KeyAction.Rct,
+            KeyAction.WorldSlashZ,
+            KeyAction.Hwb,
             KeyAction.LockOn,
-            KeyAction.Whirl,
-            KeyAction.Rise,
-            KeyAction.Wave,
-            KeyAction.Ult,
-            KeyAction.Summon,
-            KeyAction.WeaponTransform,
-            KeyAction.CamLeft,
-            KeyAction.CamRight,
-            KeyAction.CamToggle,
-            KeyAction.MusicToggle
+            KeyAction.CamToggle
         };
 
-        // Escape is intentionally excluded so menus remain reachable.
+        // Escape is intentionally excluded from capture so menus remain reachable.
         public static readonly KeyCode[] CapturableKeys = new[]
         {
             KeyCode.Mouse0, KeyCode.Mouse1, KeyCode.Mouse2, KeyCode.Mouse3, KeyCode.Mouse4,
@@ -113,184 +117,103 @@ namespace WarGod.Runtime
             KeyCode.UpArrow, KeyCode.DownArrow, KeyCode.LeftArrow, KeyCode.RightArrow,
             KeyCode.Minus, KeyCode.Equals, KeyCode.LeftBracket, KeyCode.RightBracket,
             KeyCode.Backslash, KeyCode.Semicolon, KeyCode.Quote, KeyCode.Comma, KeyCode.Period,
-            KeyCode.Slash, KeyCode.BackQuote,
-            KeyCode.Insert, KeyCode.Delete, KeyCode.Home, KeyCode.End, KeyCode.PageUp, KeyCode.PageDown
+            KeyCode.Slash, KeyCode.BackQuote
         };
 
         public KeybindManager()
         {
-            ApplyDefaults(_fp, true);
-            ApplyDefaults(_tp, false);
+            ApplyDefaults();
         }
 
-        private static void ApplyDefaults(Dictionary<KeyAction, KeyCode> map, bool fps)
+        private void ApplyDefaults()
         {
-            map.Clear();
-            map[KeyAction.MoveUp] = KeyCode.W;
-            map[KeyAction.MoveDown] = KeyCode.S;
-            map[KeyAction.MoveLeft] = KeyCode.A;
-            map[KeyAction.MoveRight] = KeyCode.D;
-            map[KeyAction.Jump] = KeyCode.Space;
-            map[KeyAction.Parry] = KeyCode.G;
-            map[KeyAction.Heal] = KeyCode.H;
-            map[KeyAction.LockOn] = KeyCode.Tab;
-            map[KeyAction.Ult] = KeyCode.R;
-            map[KeyAction.Summon] = KeyCode.C;
-            map[KeyAction.WeaponTransform] = KeyCode.X;
-            map[KeyAction.CamToggle] = KeyCode.V;
-            map[KeyAction.MusicToggle] = KeyCode.M;
-
-            if (fps)
-            {
-                map[KeyAction.Attack] = KeyCode.Mouse0;
-                map[KeyAction.Heavy] = KeyCode.Mouse1;
-                map[KeyAction.Dash] = KeyCode.LeftShift;
-                map[KeyAction.Whirl] = KeyCode.Q;
-                map[KeyAction.Rise] = KeyCode.E;
-                map[KeyAction.Wave] = KeyCode.F;
-                map[KeyAction.CamLeft] = KeyCode.None;
-                map[KeyAction.CamRight] = KeyCode.None;
-            }
-            else
-            {
-                map[KeyAction.Attack] = KeyCode.J;
-                map[KeyAction.Heavy] = KeyCode.K;
-                map[KeyAction.Dash] = KeyCode.L;
-                map[KeyAction.Whirl] = KeyCode.U;
-                map[KeyAction.Rise] = KeyCode.I;
-                map[KeyAction.Wave] = KeyCode.O;
-                map[KeyAction.CamLeft] = KeyCode.Q;
-                map[KeyAction.CamRight] = KeyCode.E;
-            }
-        }
-
-        public static KeyAction[] GetEditableActions(bool fps)
-        {
-            return fps ? FpActions : TpActions;
-        }
-
-        private Dictionary<KeyAction, KeyCode> GetMap(bool fps)
-        {
-            return fps ? _fp : _tp;
+            _map.Clear();
+            _map[KeyAction.MoveUp] = KeyCode.W;
+            _map[KeyAction.MoveDown] = KeyCode.S;
+            _map[KeyAction.MoveLeft] = KeyCode.A;
+            _map[KeyAction.MoveRight] = KeyCode.D;
+            _map[KeyAction.Dismantle] = KeyCode.Mouse0;
+            _map[KeyAction.Cleave] = KeyCode.Mouse1;
+            _map[KeyAction.Dash] = KeyCode.LeftShift;
+            _map[KeyAction.Fuga] = KeyCode.E;
+            _map[KeyAction.Domain] = KeyCode.Q;
+            _map[KeyAction.TenShadows] = KeyCode.C;
+            _map[KeyAction.Rct] = KeyCode.F;
+            _map[KeyAction.WorldSlashZ] = KeyCode.Z;
+            _map[KeyAction.Hwb] = KeyCode.X;
+            _map[KeyAction.WorldSlashConfirm] = KeyCode.R;
+            _map[KeyAction.LockOn] = KeyCode.Tab;
+            _map[KeyAction.CamToggle] = KeyCode.V;
+            _map[KeyAction.Pause] = KeyCode.P;
+            _map[KeyAction.Trial1] = KeyCode.Alpha1;
+            _map[KeyAction.Trial2] = KeyCode.Alpha2;
+            _map[KeyAction.Trial3] = KeyCode.Alpha3;
         }
 
         public void Load()
         {
-            ApplyDefaults(_fp, true);
-            ApplyDefaults(_tp, false);
-
-            for (int i = 0; i < FpActions.Length; i++)
+            ApplyDefaults();
+            for (int i = 0; i < AllActions.Length; i++)
             {
-                KeyAction a = FpActions[i];
-                string key = PREF_FP_PREFIX + a;
-                if (PlayerPrefs.HasKey(key))
+                KeyAction a = AllActions[i];
+                string prefKey = PREF_KB_PREFIX + a;
+                if (PlayerPrefs.HasKey(prefKey))
                 {
-                    int raw = PlayerPrefs.GetInt(key);
+                    int raw = PlayerPrefs.GetInt(prefKey);
                     if (Enum.IsDefined(typeof(KeyCode), raw) && raw != (int)KeyCode.Escape)
-                        _fp[a] = (KeyCode)raw;
-                }
-            }
-            for (int i = 0; i < TpActions.Length; i++)
-            {
-                KeyAction a = TpActions[i];
-                string key = PREF_TP_PREFIX + a;
-                if (PlayerPrefs.HasKey(key))
-                {
-                    int raw = PlayerPrefs.GetInt(key);
-                    if (Enum.IsDefined(typeof(KeyCode), raw) && raw != (int)KeyCode.Escape)
-                        _tp[a] = (KeyCode)raw;
+                        _map[a] = (KeyCode)raw;
                 }
             }
             mouseSensitivity = Mathf.Clamp(PlayerPrefs.GetFloat(PREF_MOUSE_SENS, 1f), 0.3f, 2.5f);
+            gamepadSensitivity = Mathf.Clamp(PlayerPrefs.GetFloat(PREF_GP_SENS, 1f), 0.3f, 2.5f);
             invertMouseX = PlayerPrefs.GetInt(PREF_INVERT_X, 0) != 0;
             invertMouseY = PlayerPrefs.GetInt(PREF_INVERT_Y, 0) != 0;
         }
 
         public void Save()
         {
-            for (int i = 0; i < FpActions.Length; i++)
+            for (int i = 0; i < AllActions.Length; i++)
             {
-                KeyAction a = FpActions[i];
-                PlayerPrefs.SetInt(PREF_FP_PREFIX + a, (int)_fp[a]);
-            }
-            for (int i = 0; i < TpActions.Length; i++)
-            {
-                KeyAction a = TpActions[i];
-                PlayerPrefs.SetInt(PREF_TP_PREFIX + a, (int)_tp[a]);
+                KeyAction a = AllActions[i];
+                PlayerPrefs.SetInt(PREF_KB_PREFIX + a, (int)_map[a]);
             }
             PlayerPrefs.SetFloat(PREF_MOUSE_SENS, mouseSensitivity);
+            PlayerPrefs.SetFloat(PREF_GP_SENS, gamepadSensitivity);
             PlayerPrefs.SetInt(PREF_INVERT_X, invertMouseX ? 1 : 0);
             PlayerPrefs.SetInt(PREF_INVERT_Y, invertMouseY ? 1 : 0);
             PlayerPrefs.Save();
         }
 
-        public KeyCode Get(bool fps, KeyAction a)
+        public KeyCode Get(KeyAction a)
         {
-            Dictionary<KeyAction, KeyCode> map = GetMap(fps);
             KeyCode k;
-            return map.TryGetValue(a, out k) ? k : KeyCode.None;
+            return _map.TryGetValue(a, out k) ? k : KeyCode.None;
         }
 
-        public bool GetKey(bool fps, KeyAction a)
-        {
-            KeyCode k = Get(fps, a);
-            return k != KeyCode.None && Input.GetKey(k);
-        }
-
-        public bool GetKeyDown(bool fps, KeyAction a)
-        {
-            KeyCode k = Get(fps, a);
-            return k != KeyCode.None && Input.GetKeyDown(k);
-        }
-
-        public bool IsKeyUsedInProfile(bool fps, KeyCode k)
-        {
-            if (k == KeyCode.None) return false;
-            KeyAction[] actions = GetEditableActions(fps);
-            Dictionary<KeyAction, KeyCode> map = GetMap(fps);
-            for (int i = 0; i < actions.Length; i++)
-            {
-                KeyCode bound;
-                if (map.TryGetValue(actions[i], out bound) && bound == k)
-                    return true;
-            }
-            return false;
-        }
-
-        public KeyAction? SetWithSwap(bool fps, KeyAction action, KeyCode newKey)
+        public KeyAction? SetBinding(KeyAction action, KeyCode newKey)
         {
             if (newKey == KeyCode.Escape || newKey == KeyCode.None) return null;
-            Dictionary<KeyAction, KeyCode> map = GetMap(fps);
-            KeyAction[] actions = GetEditableActions(fps);
-            KeyCode oldKey = Get(fps, action);
+            KeyCode oldKey = Get(action);
             KeyAction? swapped = null;
-
-            for (int i = 0; i < actions.Length; i++)
+            for (int i = 0; i < EditableActions.Length; i++)
             {
-                KeyAction other = actions[i];
+                KeyAction other = EditableActions[i];
                 if (other == action) continue;
-                if (map[other] == newKey)
+                if (Get(other) == newKey)
                 {
-                    map[other] = oldKey;
+                    _map[other] = oldKey;
                     swapped = other;
                     break;
                 }
             }
-
-            map[action] = newKey;
+            _map[action] = newKey;
             Save();
             return swapped;
         }
 
-        public void ResetProfile(bool fps)
+        public void ResetDefaults()
         {
-            ApplyDefaults(GetMap(fps), fps);
-            if (fps)
-            {
-                mouseSensitivity = 1f;
-                invertMouseX = false;
-                invertMouseY = false;
-            }
+            ApplyDefaults();
             Save();
         }
 
@@ -298,6 +221,13 @@ namespace WarGod.Runtime
         {
             mouseSensitivity = Mathf.Clamp(v, 0.3f, 2.5f);
             PlayerPrefs.SetFloat(PREF_MOUSE_SENS, mouseSensitivity);
+            PlayerPrefs.Save();
+        }
+
+        public void SetGamepadSensitivity(float v)
+        {
+            gamepadSensitivity = Mathf.Clamp(v, 0.3f, 2.5f);
+            PlayerPrefs.SetFloat(PREF_GP_SENS, gamepadSensitivity);
             PlayerPrefs.Save();
         }
 
@@ -310,6 +240,282 @@ namespace WarGod.Runtime
             PlayerPrefs.Save();
         }
 
+        private float SafeGetAxis(string axisName)
+        {
+            if (_missingAxes.Contains(axisName)) return 0f;
+            try
+            {
+                return Input.GetAxisRaw(axisName);
+            }
+            catch (ArgumentException)
+            {
+                _missingAxes.Add(axisName);
+                return 0f;
+            }
+        }
+
+        private float SafeGetMouseAxis(string axisName)
+        {
+            if (_missingAxes.Contains(axisName)) return 0f;
+            try
+            {
+                return Input.GetAxis(axisName);
+            }
+            catch (ArgumentException)
+            {
+                _missingAxes.Add(axisName);
+                return 0f;
+            }
+        }
+
+        // Must be called once per Unity Update frame before querying actions.
+        public void UpdateFrameState()
+        {
+            _prevDpadX = _curDpadX;
+            _prevDpadY = _curDpadY;
+            _prevLt = _curLt;
+            _prevRt = _curRt;
+
+            // Left stick (Horizontal / Vertical joystick axes share names with keyboard in InputManager,
+            // so only treat stick as gamepad when a controller is connected and no keyboard move key is held)
+            bool hasPad = HasConnectedGamepad();
+            if (hasPad)
+            {
+                float hx = SafeGetAxis("Horizontal");
+                float hy = SafeGetAxis("Vertical");
+                bool kbMove = IsBoundKey(KeyAction.MoveLeft) || IsBoundKey(KeyAction.MoveRight)
+                    || IsBoundKey(KeyAction.MoveUp) || IsBoundKey(KeyAction.MoveDown)
+                    || Input.GetKey(KeyCode.LeftArrow) || Input.GetKey(KeyCode.RightArrow)
+                    || Input.GetKey(KeyCode.UpArrow) || Input.GetKey(KeyCode.DownArrow);
+                _curMoveX = kbMove ? 0f : hx;
+                _curMoveY = kbMove ? 0f : hy;
+                _curLookX = SafeGetAxis("GamepadLookX");
+                _curLookY = SafeGetAxis("GamepadLookY");
+                _curDpadX = SafeGetAxis("GamepadDpadX");
+                _curDpadY = SafeGetAxis("GamepadDpadY");
+                _curLt = SafeGetAxis("GamepadLT");
+                _curRt = SafeGetAxis("GamepadRT");
+
+                bool padActive = Mathf.Abs(_curMoveX) > 0.30f || Mathf.Abs(_curMoveY) > 0.30f
+                    || Mathf.Abs(_curLookX) > 0.25f || Mathf.Abs(_curLookY) > 0.25f
+                    || Mathf.Abs(_curDpadX) > 0.45f || Mathf.Abs(_curDpadY) > 0.45f
+                    || _curLt > 0.35f || _curRt > 0.35f
+                    || AnyGamepadButtonDown();
+                if (padActive) LastInputWasGamepad = true;
+            }
+            else
+            {
+                _curMoveX = _curMoveY = _curLookX = _curLookY = 0f;
+                _curDpadX = _curDpadY = _curLt = _curRt = 0f;
+            }
+
+            if (Input.anyKeyDown && !AnyGamepadButtonDown())
+                LastInputWasGamepad = false;
+            else if (Mathf.Abs(SafeGetMouseAxis("Mouse X")) > 0.2f || Mathf.Abs(SafeGetMouseAxis("Mouse Y")) > 0.2f)
+                LastInputWasGamepad = false;
+        }
+
+        private static bool AnyGamepadButtonDown()
+        {
+            for (int i = 0; i <= 9; i++)
+                if (Input.GetKeyDown((KeyCode)((int)KeyCode.JoystickButton0 + i)))
+                    return true;
+            return false;
+        }
+
+        public bool HasConnectedGamepad()
+        {
+            return !string.IsNullOrEmpty(GetConnectedGamepadName());
+        }
+
+        public string GetConnectedGamepadName()
+        {
+            try
+            {
+                string[] names = Input.GetJoystickNames();
+                if (names != null)
+                {
+                    for (int i = 0; i < names.Length; i++)
+                    {
+                        if (!string.IsNullOrEmpty(names[i]) && names[i].Trim().Length > 0)
+                            return names[i].Trim();
+                    }
+                }
+            }
+            catch { }
+            return "";
+        }
+
+        private bool IsBoundKey(KeyAction a)
+        {
+            KeyCode k = Get(a);
+            return k != KeyCode.None && Input.GetKey(k);
+        }
+
+        private bool IsBoundKeyDown(KeyAction a)
+        {
+            KeyCode k = Get(a);
+            return k != KeyCode.None && Input.GetKeyDown(k);
+        }
+
+        // Movement (WASD / custom keys + Arrow keys + Gamepad Left Stick)
+        public bool IsMoveUp() { return IsBoundKey(KeyAction.MoveUp) || Input.GetKey(KeyCode.UpArrow) || _curMoveY > 0.30f; }
+        public bool IsMoveDown() { return IsBoundKey(KeyAction.MoveDown) || Input.GetKey(KeyCode.DownArrow) || _curMoveY < -0.30f; }
+        public bool IsMoveLeft() { return IsBoundKey(KeyAction.MoveLeft) || Input.GetKey(KeyCode.LeftArrow) || _curMoveX < -0.30f; }
+        public bool IsMoveRight() { return IsBoundKey(KeyAction.MoveRight) || Input.GetKey(KeyCode.RightArrow) || _curMoveX > 0.30f; }
+
+        // Combat actions (Keyboard/Mouse + Xbox/XInput Gamepad)
+        public bool IsDismantleHeld()
+        {
+            return IsBoundKey(KeyAction.Dismantle) || Input.GetKey(KeyCode.JoystickButton5) || _curRt > 0.45f;
+        }
+
+        public bool IsCleaveDown()
+        {
+            bool ltEdge = _curLt > 0.45f && _prevLt <= 0.45f;
+            return IsBoundKeyDown(KeyAction.Cleave) || ltEdge || Input.GetKeyDown(KeyCode.JoystickButton3);
+        }
+
+        public bool IsDashDown()
+        {
+            return IsBoundKeyDown(KeyAction.Dash) || Input.GetKeyDown(KeyCode.RightShift) || Input.GetKeyDown(KeyCode.JoystickButton1);
+        }
+
+        public bool IsDashHeld()
+        {
+            return IsBoundKey(KeyAction.Dash) || Input.GetKey(KeyCode.RightShift) || Input.GetKey(KeyCode.JoystickButton1);
+        }
+
+        public bool IsFugaDown()
+        {
+            return IsBoundKeyDown(KeyAction.Fuga) || Input.GetKeyDown(KeyCode.JoystickButton4);
+        }
+
+        public bool IsDomainDown()
+        {
+            bool dpadUp = _curDpadY > 0.50f && _prevDpadY <= 0.50f;
+            return IsBoundKeyDown(KeyAction.Domain) || dpadUp;
+        }
+
+        public bool IsTenShadowsDown()
+        {
+            bool dpadLeft = _curDpadX < -0.50f && _prevDpadX >= -0.50f;
+            return IsBoundKeyDown(KeyAction.TenShadows) || dpadLeft;
+        }
+
+        public bool IsRctDown()
+        {
+            return IsBoundKeyDown(KeyAction.Rct) || Input.GetKeyDown(KeyCode.JoystickButton2);
+        }
+
+        public bool IsWorldSlashZDown()
+        {
+            bool dpadRight = _curDpadX > 0.50f && _prevDpadX <= 0.50f;
+            return IsBoundKeyDown(KeyAction.WorldSlashZ) || dpadRight;
+        }
+
+        public bool IsHwbDown()
+        {
+            bool dpadDown = _curDpadY < -0.50f && _prevDpadY >= -0.50f;
+            return IsBoundKeyDown(KeyAction.Hwb) || dpadDown || Input.GetKeyDown(KeyCode.JoystickButton8);
+        }
+
+        public bool IsLockOnDown()
+        {
+            return IsBoundKeyDown(KeyAction.LockOn) || Input.GetKeyDown(KeyCode.JoystickButton9);
+        }
+
+        public bool IsConfirmOrSkipDown()
+        {
+            return IsBoundKeyDown(KeyAction.WorldSlashConfirm) || Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.JoystickButton0);
+        }
+
+        public bool IsCamToggleDown()
+        {
+            return IsBoundKeyDown(KeyAction.CamToggle) || Input.GetKeyDown(KeyCode.JoystickButton6);
+        }
+
+        public bool IsPauseDown()
+        {
+            return Input.GetKeyDown(KeyCode.Escape) || IsBoundKeyDown(KeyAction.Pause) || Input.GetKeyDown(KeyCode.JoystickButton7);
+        }
+
+        public bool IsEscapeOrBackDown()
+        {
+            return Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.JoystickButton1);
+        }
+
+        public bool IsPrimaryMouseClickDown()
+        {
+            return Input.GetMouseButtonDown(0);
+        }
+
+        public int GetTrialChoiceDown()
+        {
+            if (IsBoundKeyDown(KeyAction.Trial1) || Input.GetKeyDown(KeyCode.Keypad1) || Input.GetKeyDown(KeyCode.JoystickButton2)) return 0;
+            if (IsBoundKeyDown(KeyAction.Trial2) || Input.GetKeyDown(KeyCode.Keypad2) || Input.GetKeyDown(KeyCode.JoystickButton3)) return 1;
+            if (IsBoundKeyDown(KeyAction.Trial3) || Input.GetKeyDown(KeyCode.Keypad3) || Input.GetKeyDown(KeyCode.JoystickButton1)) return 2;
+            return -1;
+        }
+
+        public Vector2 GetLookDelta(float dt, bool mouseLocked)
+        {
+            float xSign = invertMouseX ? -1f : 1f;
+            float ySign = invertMouseY ? -1f : 1f;
+            float dYaw = 0f;
+            float dPitch = 0f;
+
+            if (mouseLocked)
+            {
+                dYaw += SafeGetMouseAxis("Mouse X") * 0.08f * mouseSensitivity * xSign;
+                dPitch += SafeGetMouseAxis("Mouse Y") * 0.05f * mouseSensitivity * ySign;
+            }
+            if (Mathf.Abs(_curLookX) > 0.18f)
+                dYaw += _curLookX * 2.6f * gamepadSensitivity * dt * xSign;
+            if (Mathf.Abs(_curLookY) > 0.18f)
+                dPitch += _curLookY * 1.9f * gamepadSensitivity * dt * ySign;
+
+            return new Vector2(dYaw, dPitch);
+        }
+
+        public bool TryCaptureRebindKey(out KeyCode captured)
+        {
+            for (int i = 0; i < CapturableKeys.Length; i++)
+            {
+                if (Input.GetKeyDown(CapturableKeys[i]))
+                {
+                    captured = CapturableKeys[i];
+                    return true;
+                }
+            }
+            captured = KeyCode.None;
+            return false;
+        }
+
+        public string FormatActionShort(KeyAction a)
+        {
+            if (LastInputWasGamepad)
+            {
+                switch (a)
+                {
+                    case KeyAction.Dismantle: return "RB/RT";
+                    case KeyAction.Cleave: return "LT/Y";
+                    case KeyAction.Dash: return "B";
+                    case KeyAction.Fuga: return "LB";
+                    case KeyAction.Domain: return "十字↑";
+                    case KeyAction.TenShadows: return "十字←";
+                    case KeyAction.Rct: return "X";
+                    case KeyAction.WorldSlashZ: return "十字→";
+                    case KeyAction.Hwb: return "十字↓";
+                    case KeyAction.WorldSlashConfirm: return "A";
+                    case KeyAction.LockOn: return "R3";
+                    case KeyAction.CamToggle: return "View";
+                    case KeyAction.Pause: return "Menu";
+                }
+            }
+            return FormatKey(Get(a), true);
+        }
+
         public static string GetActionLabel(KeyAction a)
         {
             switch (a)
@@ -318,23 +524,22 @@ namespace WarGod.Runtime
                 case KeyAction.MoveDown: return "后移";
                 case KeyAction.MoveLeft: return "左移";
                 case KeyAction.MoveRight: return "右移";
-                case KeyAction.Jump: return "跳跃";
-                case KeyAction.Attack: return "轻斩 / 连斩";
-                case KeyAction.Heavy: return "重斩";
-                case KeyAction.Dash: return "闪避 / 翻滚";
-                case KeyAction.Parry: return "枪反";
-                case KeyAction.Heal: return "血瓶回血";
-                case KeyAction.LockOn: return "目标锁定";
-                case KeyAction.Whirl: return "旋风斩";
-                case KeyAction.Rise: return "升龙斩";
-                case KeyAction.Wave: return "剑气波";
-                case KeyAction.Ult: return "战神之怒(大招)";
-                case KeyAction.Summon: return "召唤援军";
-                case KeyAction.CamLeft: return "镜头左转";
-                case KeyAction.CamRight: return "镜头右转";
+                case KeyAction.Dismantle: return "解 / 红肠";
+                case KeyAction.Cleave: return "捌 / 蜘蛛丝";
+                case KeyAction.Dash: return "闪避 / 攀梯";
+                case KeyAction.Fuga: return "灶「开」 / 砸口";
+                case KeyAction.Domain: return "伏魔御厨子 / 凄惨庭";
+                case KeyAction.TenShadows: return "十种影法术 / 蚁人";
+                case KeyAction.Rct: return "反转术式 / MJ！";
+                case KeyAction.WorldSlashZ: return "世界斩";
+                case KeyAction.Hwb: return "弥虚葛笼";
+                case KeyAction.WorldSlashConfirm: return "空间斩 / 跳过";
+                case KeyAction.LockOn: return "锁定目标";
                 case KeyAction.CamToggle: return "切换视角";
-                case KeyAction.MusicToggle: return "音乐开关";
-                case KeyAction.WeaponTransform: return "武器变形(巨剑/血刃)";
+                case KeyAction.Pause: return "暂停菜单";
+                case KeyAction.Trial1: return "法庭选项 1";
+                case KeyAction.Trial2: return "法庭选项 2";
+                case KeyAction.Trial3: return "法庭选项 3";
                 default: return a.ToString();
             }
         }
@@ -374,12 +579,6 @@ namespace WarGod.Runtime
                 case KeyCode.Period: return ".";
                 case KeyCode.Slash: return "/";
                 case KeyCode.BackQuote: return "`";
-                case KeyCode.Insert: return "Ins";
-                case KeyCode.Delete: return "Del";
-                case KeyCode.Home: return "Home";
-                case KeyCode.End: return "End";
-                case KeyCode.PageUp: return "PgUp";
-                case KeyCode.PageDown: return "PgDn";
                 case KeyCode.Alpha0: return "0";
                 case KeyCode.Alpha1: return "1";
                 case KeyCode.Alpha2: return "2";
