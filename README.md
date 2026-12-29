@@ -99,6 +99,13 @@
 - **Blender 5.3 高模细分雕刻 + 顶点 AO + 新宿废墟 2.0**：角色躯干与头部 Catmull-Clark 二级细分、四肢含密集肘膝变形环一级细分并烘焙曲率顶点 AO（单角色 4.5 万～6.6 万三角面，四手宿傩 10.5 万面）；战场全面升级为裸露扭曲钢筋断柱、御厨子斩裂镂空多层办公大厦、倾倒微光路灯残骸堆与破碎沥青弹坑环。
 - **全员双段肘膝 `SkinnedMeshRenderer` + 外部 Humanoid FBX 热替换**：运行时为全员手臂与双腿构建平滑权重双骨蒙皮（`Arm → Forearm`、`Leg → Shin`），全部手持武器/拳套/红肠锁定至前臂手腕，奔跑屈膝、攻击屈肘挥砍、结印双臂内收自然衔接；将外部 VRoid / MMD / Sketchfab 的 Humanoid FBX 放入 `Assets/Resources/CustomModels/<角色ID>.fbx` 即可零代码自动热替换（详见 [CustomModels/README.md](Assets/Resources/CustomModels/README.md)）。
 
+### 全链路性能与渲染优化
+
+- **离线高清贴图预烘焙 + 蒙皮瘦身 + 13 战按章懒加载**：编辑器构建期自动将全部 21 张 `1024×1024` / `512×512` 角色与漫威贴图预烘焙至 `Assets/Resources/Textures/BakedFaces/` 并以 `CompressedHQ`（BC7/DXT）+ `MipMap` + `isReadable = false` 导入（省去启动期 2000 万+ 像素绘制与约 80–90 MB 显存）；双骨蒙皮上传 GPU 后通过 `Mesh.UploadMeshData(true)` 释放重复 CPU 顶点缓冲；进入模式时仅优先加载第 1 战，第 2–13 战按章懒加载并在开场非战斗帧里静默预热。
+- **硬件 GPU Instancing + 静态合批 + 零对象实例化车流**：`WarGod/AnimeToon` 全通道与新增 `WarGod/InstancedUnlit` 均开启 `#pragma multi_compile_instancing`，共享材质统一启用 `enableInstancing = true`；天台 58 座摩天楼、审判法庭柱阵与地面网格裂痕执行 `StaticBatchingUtility.Combine` 静态合批，天台 64 辆动态车流改由双批次 `Graphics.DrawMeshInstanced` 无 `GameObject` 直接绘制。
+- **战斗零 GC 对象池 & uGUI 动态子画布隔离**：复用的 `_aliveIdsScratch` / `_deadIdsScratch` 集合与按类型分桶的法球/蛛丝对象池消除战斗循环每帧 GC 与 `lightning_orb` 材质泄漏；全屏闪光遮罩与 18 个高频 3D 飘字隔离至独立 `FlashOverlaySubCanvas` / `FloatTextSubCanvas` 子画布，零透明度全屏图元自动禁用以剔除 Overdraw。
+- **音频压缩导入 & 四档画质深度联动**：BGM 通过 `AudioImporter` 配置为 `CompressedInMemory` Vorbis 与后台加载，`AudioGainFilter` 无增益时自动关闭以跳过 DSP 线程 C# 回调；`低 / 中 / 高 / 极致` 四档画质全面联动全局描边缩放（`_WarGodOutlineReduce`）、MSAA（`0/2/4/8`）、阴影级联（`0/0/2/4`）、粒子预算（`0.45x–1.25x`）与低画质角色实时投影开关。
+
 ### 讨伐战绩、最短用时与结局收集徽章（本地 JSON 存档）
 
 - 本地存档保存于 `%USERPROFILE%\AppData\LocalLow\<CompanyName>\<ProductName>\shinjuku_records.json`（原子写入 UTF-8 JSON）。
@@ -114,12 +121,13 @@
 │   └── headless-tests.yml                 # Windows csc.exe 自动跑全 9 套无头测试 CI
 ├── Assets/
 │   ├── Editor/
-│   │   ├── ShinjukuBuildTool.cs           # 主场景生成、TMP 资源/AlwaysIncludedShaders 与 Windows x64 打包工具
-│   │   └── ShinjukuModelImportPostprocessor.cs # 自动为角色 FBX 开启 Read/Write 可读与低损网格压缩
+│   │   ├── ShinjukuBuildTool.cs           # 主场景生成、资源预烘焙/TMP/Shader 注册与 Windows x64 打包工具
+│   │   └── ShinjukuModelImportPostprocessor.cs # 自动处理角色 FBX 可读压缩、21 张人脸贴图离线预烘焙与音频 Vorbis 导入优化
 │   ├── Resources/
 │   │   ├── CustomModels/                  # 外部 Humanoid FBX 即插即用热替换目录（含 README.md）
 │   │   ├── Models/                        # 70 个 Blender 导出高模与新宿废墟 2.0 建筑残骸 FBX
-│   │   └── Shaders/                       # WarGodAnimeToon 三渲二描边与全部领域/特效自定义 Shader
+│   │   ├── Shaders/                       # WarGodAnimeToon / WarGodInstancedUnlit 硬件实例化与全部领域/特效 Shader
+│   │   └── Textures/BakedFaces/           # 21 张离线预烘焙高清压缩人脸与漫威贴图（BC7/DXT）
 │   ├── TextMesh Pro/                      # TMP 3.0.7 Essential Resources 与 SDF 着色器
 │   └── Scripts/
 │       ├── Core/                          # 纯 C# 5.0 战斗核心与战绩模型（零 UnityEngine 依赖）

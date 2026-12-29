@@ -57,13 +57,14 @@ namespace WarGod.Runtime
 
     public class ShinjukuTrafficCar
     {
-        public Transform tf;
         public bool alongX;
+        public bool isHeadlight;
         public float dir;
         public float laneCoord;
         public float pos;
         public float speed;
         public float limit;
+        public Vector3 scale;
     }
 
     public class ShinjukuRooftopView
@@ -73,8 +74,54 @@ namespace WarGod.Runtime
         public GameObject purpleBeaconHalo;
         public Light purpleBeaconLight;
         public Material purpleBeaconMat;
+        public Mesh carMesh;
+        public Material carHeadMat;
+        public Material carTailMat;
         public readonly List<ShinjukuTrafficCar> cars = new List<ShinjukuTrafficCar>();
+        public readonly Matrix4x4[] headMatrices = new Matrix4x4[32];
+        public readonly Matrix4x4[] tailMatrices = new Matrix4x4[32];
+        public int headCount;
+        public int tailCount;
         public readonly List<Material> dynamicMats = new List<Material>();
+
+        public void StepTraffic(float dt)
+        {
+            for (int i = 0; i < cars.Count; i++)
+            {
+                ShinjukuTrafficCar car = cars[i];
+                car.pos += car.dir * car.speed * dt;
+                if (car.pos > car.limit) car.pos = -car.limit;
+                else if (car.pos < -car.limit) car.pos = car.limit;
+            }
+        }
+
+        public void DrawTrafficInstanced()
+        {
+            if (root == null || !root.activeInHierarchy || carMesh == null) return;
+            Matrix4x4 rootMat = root.transform.localToWorldMatrix;
+            int hIdx = 0;
+            int tIdx = 0;
+            for (int i = 0; i < cars.Count; i++)
+            {
+                ShinjukuTrafficCar car = cars[i];
+                Vector3 lp = car.alongX ? new Vector3(car.pos, -47.2f, car.laneCoord) : new Vector3(car.laneCoord, -47.2f, car.pos);
+                Matrix4x4 m = rootMat * Matrix4x4.TRS(lp, Quaternion.identity, car.scale);
+                if (car.isHeadlight)
+                {
+                    if (hIdx < headMatrices.Length) headMatrices[hIdx++] = m;
+                }
+                else
+                {
+                    if (tIdx < tailMatrices.Length) tailMatrices[tIdx++] = m;
+                }
+            }
+            headCount = hIdx;
+            tailCount = tIdx;
+            if (headCount > 0 && carHeadMat != null)
+                Graphics.DrawMeshInstanced(carMesh, 0, carHeadMat, headMatrices, headCount, null, UnityEngine.Rendering.ShadowCastingMode.Off, false);
+            if (tailCount > 0 && carTailMat != null)
+                Graphics.DrawMeshInstanced(carMesh, 0, carTailMat, tailMatrices, tailCount, null, UnityEngine.Rendering.ShadowCastingMode.Off, false);
+        }
 
         public void Dispose()
         {
@@ -90,6 +137,17 @@ namespace WarGod.Runtime
         private static Sprite _wheelSprite;
         private static Texture2D _sukunaFaceTex, _gojoFaceTex, _kashimoFaceTex;
         private static readonly Texture2D[] _buildingTex = new Texture2D[4];
+        private static Mesh _unitCubeMesh;
+
+        private static Mesh GetUnitCubeMesh()
+        {
+            if (_unitCubeMesh != null) return _unitCubeMesh;
+            GameObject tmp = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            MeshFilter mf = tmp.GetComponent<MeshFilter>();
+            if (mf != null) _unitCubeMesh = mf.sharedMesh;
+            Object.Destroy(tmp);
+            return _unitCubeMesh;
+        }
 
         // -------------------------------------------------------------------
         // 1. Crisp Golden Mahoraga Eight-Handled Wheel UI Sprite (256x256)
@@ -697,6 +755,8 @@ namespace WarGod.Runtime
         {
             ShinjukuRooftopView view = new ShinjukuRooftopView();
             view.root = new GameObject("ShinjukuRooftopEnv");
+            GameObject staticCity = new GameObject("StaticCityBatch");
+            staticCity.transform.SetParent(view.root.transform, false);
 
             Material concreteM = ProceduralMaterials.Pbr("stone_wall", 0x5c5e6a, 4f, 4f, 0.28f, 0.08f);
             Material ironM = ProceduralMaterials.Pbr("rust_iron", 0x3b3e48, 2f, 2f, 0.45f, 0.72f);
@@ -704,29 +764,29 @@ namespace WarGod.Runtime
             Material roadM = ProceduralMaterials.Solid(0x161820, 0.75f, 0.05f);
 
             // Player rooftop slab (y = 0) & building tower shaft going down to street level (-50m)
-            Box(view.root.transform, "HeroRoofSlab", new Vector3(0f, -0.5f, 0f), new Vector3(24f, 1.0f, 24f), concreteM);
+            Box(staticCity.transform, "HeroRoofSlab", new Vector3(0f, -0.5f, 0f), new Vector3(24f, 1.0f, 24f), concreteM);
             Material heroTowerM = ProceduralMaterials.Textured("bldg_hero", GetSkyscraperWindowTexture(0), 0xffffff, 0.35f, 0.2f, true, 1f);
             view.dynamicMats.Add(heroTowerM);
-            Box(view.root.transform, "HeroTowerShaft", new Vector3(0f, -26f, 0f), new Vector3(23f, 50f, 23f), heroTowerM, default, false);
+            Box(staticCity.transform, "HeroTowerShaft", new Vector3(0f, -26f, 0f), new Vector3(23f, 50f, 23f), heroTowerM, default, false);
 
             // Rooftop parapet railings, HVAC units, vents, water tank & red aircraft warning lights
-            Box(view.root.transform, "ParapetN", new Vector3(0f, 0.55f, -11.7f), new Vector3(24f, 1.1f, 0.6f), ironM);
-            Box(view.root.transform, "ParapetS", new Vector3(0f, 0.55f, 11.7f), new Vector3(24f, 1.1f, 0.6f), ironM);
-            Box(view.root.transform, "ParapetW", new Vector3(-11.7f, 0.55f, 0f), new Vector3(0.6f, 1.1f, 24f), ironM);
-            Box(view.root.transform, "ParapetE", new Vector3(11.7f, 0.55f, 0f), new Vector3(0.6f, 1.1f, 24f), ironM);
-            Box(view.root.transform, "HvacA", new Vector3(-7.2f, 0.9f, 6.2f), new Vector3(3.4f, 1.8f, 2.2f), ironM);
-            Box(view.root.transform, "HvacB", new Vector3(7.6f, 1.1f, 5.4f), new Vector3(2.8f, 2.2f, 3.6f), concreteM);
-            Box(view.root.transform, "WaterTank", new Vector3(-7.8f, 2.2f, -6.8f), new Vector3(2.8f, 2.4f, 2.8f), concreteM);
+            Box(staticCity.transform, "ParapetN", new Vector3(0f, 0.55f, -11.7f), new Vector3(24f, 1.1f, 0.6f), ironM);
+            Box(staticCity.transform, "ParapetS", new Vector3(0f, 0.55f, 11.7f), new Vector3(24f, 1.1f, 0.6f), ironM);
+            Box(staticCity.transform, "ParapetW", new Vector3(-11.7f, 0.55f, 0f), new Vector3(0.6f, 1.1f, 24f), ironM);
+            Box(staticCity.transform, "ParapetE", new Vector3(11.7f, 0.55f, 0f), new Vector3(0.6f, 1.1f, 24f), ironM);
+            Box(staticCity.transform, "HvacA", new Vector3(-7.2f, 0.9f, 6.2f), new Vector3(3.4f, 1.8f, 2.2f), ironM);
+            Box(staticCity.transform, "HvacB", new Vector3(7.6f, 1.1f, 5.4f), new Vector3(2.8f, 2.2f, 3.6f), concreteM);
+            Box(staticCity.transform, "WaterTank", new Vector3(-7.8f, 2.2f, -6.8f), new Vector3(2.8f, 2.4f, 2.8f), concreteM);
             for (int sx = -1; sx <= 1; sx += 2)
                 for (int sz = -1; sz <= 1; sz += 2)
-                    Sph(view.root.transform, "WarnBeacon", new Vector3(sx * 11.5f, 1.45f, sz * 11.5f), Vector3.one * 0.45f, redBeacon, false);
+                    Sph(staticCity.transform, "WarnBeacon", new Vector3(sx * 11.5f, 1.45f, sz * 11.5f), Vector3.one * 0.45f, redBeacon, false);
 
             // Opposite skyscraper (z = -78m) at matching rooftop height (y = 0) with glowing Purple Orb!
             Material oppTowerM = ProceduralMaterials.Textured("bldg_opp", GetSkyscraperWindowTexture(1), 0xffffff, 0.3f, 0.25f, true, 1f);
             view.dynamicMats.Add(oppTowerM);
-            Box(view.root.transform, "OppRoofSlab", new Vector3(0f, -0.5f, -78f), new Vector3(26f, 1.0f, 24f), concreteM);
-            Box(view.root.transform, "OppTowerShaft", new Vector3(0f, -26f, -78f), new Vector3(25f, 50f, 23f), oppTowerM, default, false);
-            Box(view.root.transform, "OppAntenna", new Vector3(0f, 4.5f, -86f), new Vector3(0.4f, 9f, 0.4f), ironM);
+            Box(staticCity.transform, "OppRoofSlab", new Vector3(0f, -0.5f, -78f), new Vector3(26f, 1.0f, 24f), concreteM);
+            Box(staticCity.transform, "OppTowerShaft", new Vector3(0f, -26f, -78f), new Vector3(25f, 50f, 23f), oppTowerM, default, false);
+            Box(staticCity.transform, "OppAntenna", new Vector3(0f, 4.5f, -86f), new Vector3(0.4f, 9f, 0.4f), ironM);
 
             view.purpleBeaconMat = new Material(ProceduralMaterials.GetShader("Unlit/Color"));
             view.purpleBeaconMat.color = new Color(0.76f, 0.28f, 1.0f);
@@ -755,13 +815,13 @@ namespace WarGod.Runtime
             view.purpleBeaconLight.range = 65f;
 
             // Ground city avenues (y = -48m)
-            Box(view.root.transform, "CityGround", new Vector3(0f, -49f, 0f), new Vector3(520f, 2f, 520f), roadM, default, false);
+            Box(staticCity.transform, "CityGround", new Vector3(0f, -49f, 0f), new Vector3(520f, 2f, 520f), roadM, default, false);
             Material laneGlow = ProceduralMaterials.Unlit(0xffe09a, 1.3f);
             for (int l = -2; l <= 2; l++)
             {
                 if (l == 0) continue;
-                Box(view.root.transform, "AveZ_" + l, new Vector3(l * 46f, -47.9f, 0f), new Vector3(0.5f, 0.1f, 380f), laneGlow, default, false);
-                Box(view.root.transform, "AveX_" + l, new Vector3(0f, -47.9f, l * 46f), new Vector3(380f, 0.1f, 0.5f), laneGlow, default, false);
+                Box(staticCity.transform, "AveZ_" + l, new Vector3(l * 46f, -47.9f, 0f), new Vector3(0.5f, 0.1f, 380f), laneGlow, default, false);
+                Box(staticCity.transform, "AveX_" + l, new Vector3(0f, -47.9f, l * 46f), new Vector3(380f, 0.1f, 0.5f), laneGlow, default, false);
             }
 
             // 58 densely packed Shinjuku skyscrapers with neon billboards encircling the horizon
@@ -786,19 +846,23 @@ namespace WarGod.Runtime
                 float bw = 12f + (float)rng.NextDouble() * 16f;
                 float bd = 12f + (float)rng.NextDouble() * 16f;
                 float bh = 42f + (float)rng.NextDouble() * 68f;
-                Box(view.root.transform, "SkyTower_" + i, new Vector3(bx, -48f + bh * 0.5f, bz), new Vector3(bw, bh, bd), winMats[i % 4], default, false);
-                Sph(view.root.transform, "TowerBeacon_" + i, new Vector3(bx, -48f + bh + 1.1f, bz), Vector3.one * 0.65f, redBeacon, false);
+                Box(staticCity.transform, "SkyTower_" + i, new Vector3(bx, -48f + bh * 0.5f, bz), new Vector3(bw, bh, bd), winMats[i % 4], default, false);
+                Sph(staticCity.transform, "TowerBeacon_" + i, new Vector3(bx, -48f + bh + 1.1f, bz), Vector3.one * 0.65f, redBeacon, false);
 
                 if (i % 3 == 0)
                 {
                     Material signM = ProceduralMaterials.Unlit(neonHex[i % neonHex.Length], 1.8f);
-                    Box(view.root.transform, "NeonSign_" + i, new Vector3(bx, -48f + bh * 0.68f, bz + bd * 0.52f), new Vector3(bw * 0.62f, 3.8f, 0.45f), signM, default, false);
+                    Box(staticCity.transform, "NeonSign_" + i, new Vector3(bx, -48f + bh * 0.68f, bz + bd * 0.52f), new Vector3(bw * 0.62f, 3.8f, 0.45f), signM, default, false);
                 }
             }
 
-            // 64 animated bustling traffic light streaks (white headlights + red taillights) below!
-            Material headM = ProceduralMaterials.Unlit(0xfff4c8, 2.4f);
-            Material tailM = ProceduralMaterials.Unlit(0xff2a36, 2.4f);
+            // Combine all static primitive city meshes into batched draw calls!
+            StaticBatchingUtility.Combine(staticCity);
+
+            // 64 animated bustling traffic light streaks rendered via 2 GPU-instanced DrawMeshInstanced calls (zero GameObjects!)
+            view.carMesh = GetUnitCubeMesh();
+            view.carHeadMat = ProceduralMaterials.Unlit(0xfff4c8, 2.4f);
+            view.carTailMat = ProceduralMaterials.Unlit(0xff2a36, 2.4f);
             for (int c = 0; c < 64; c++)
             {
                 bool alongX = (c % 2 == 0);
@@ -808,20 +872,16 @@ namespace WarGod.Runtime
                 float pos = ((float)rng.NextDouble() * 2f - 1f) * 160f;
                 float spd = 18f + (float)rng.NextDouble() * 16f;
 
-                GameObject carGo = Box(view.root.transform, "TrafficCar_" + c,
-                    alongX ? new Vector3(pos, -47.2f, laneCoord) : new Vector3(laneCoord, -47.2f, pos),
-                    alongX ? new Vector3(4.2f, 0.65f, 1.4f) : new Vector3(1.4f, 0.65f, 4.2f),
-                    dir > 0 ? headM : tailM, default, false);
-
                 view.cars.Add(new ShinjukuTrafficCar
                 {
-                    tf = carGo.transform,
                     alongX = alongX,
+                    isHeadlight = dir > 0f,
                     dir = dir,
                     laneCoord = laneCoord,
                     pos = pos,
                     speed = spd,
-                    limit = 165f
+                    limit = 165f,
+                    scale = alongX ? new Vector3(4.2f, 0.65f, 1.4f) : new Vector3(1.4f, 0.65f, 4.2f)
                 });
             }
 

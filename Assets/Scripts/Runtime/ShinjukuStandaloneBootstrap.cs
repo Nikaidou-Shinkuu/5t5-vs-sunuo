@@ -274,6 +274,7 @@ namespace WarGod.Runtime
 
             _shinjuku = gameObject.AddComponent<ShinjukuController>();
             _shinjuku.Init(_cam, _audio, _vfx, _keybinds, _canvas.transform, _uiFont, _dirLight, _fillLight, OnExitShinjukuToTitle, _records);
+            _shinjuku.SetQualityTier(_qualityId);
             _shinjuku.SetTitleButtonVisible(false);
         }
 
@@ -656,7 +657,11 @@ namespace WarGod.Runtime
             if (qid == "low")
             {
                 QualitySettings.shadows = ShadowQuality.Disable;
+                QualitySettings.shadowCascades = 0;
                 QualitySettings.antiAliasing = 0;
+                QualitySettings.anisotropicFiltering = AnisotropicFiltering.Disable;
+                QualitySettings.pixelLightCount = 1;
+                Shader.SetGlobalFloat("_WarGodOutlineReduce", 0.50f);
 #if UNITY_POST_PROCESSING_STACK_V2
                 if (_ppLayer != null) _ppLayer.enabled = false;
 #endif
@@ -664,8 +669,13 @@ namespace WarGod.Runtime
             else if (qid == "med")
             {
                 QualitySettings.shadows = ShadowQuality.HardOnly;
-                QualitySettings.shadowDistance = 38f;
+                QualitySettings.shadowResolution = ShadowResolution.Medium;
+                QualitySettings.shadowCascades = 0;
+                QualitySettings.shadowDistance = 42f;
                 QualitySettings.antiAliasing = 2;
+                QualitySettings.anisotropicFiltering = AnisotropicFiltering.Enable;
+                QualitySettings.pixelLightCount = 2;
+                Shader.SetGlobalFloat("_WarGodOutlineReduce", 0.18f);
 #if UNITY_POST_PROCESSING_STACK_V2
                 if (_ppLayer != null) _ppLayer.enabled = false;
 #endif
@@ -674,8 +684,12 @@ namespace WarGod.Runtime
             {
                 QualitySettings.shadows = ShadowQuality.All;
                 QualitySettings.shadowResolution = ShadowResolution.VeryHigh;
-                QualitySettings.shadowDistance = 95f;
-                QualitySettings.antiAliasing = 4;
+                QualitySettings.shadowCascades = 4;
+                QualitySettings.shadowDistance = 96f;
+                QualitySettings.antiAliasing = 8;
+                QualitySettings.anisotropicFiltering = AnisotropicFiltering.ForceEnable;
+                QualitySettings.pixelLightCount = 6;
+                Shader.SetGlobalFloat("_WarGodOutlineReduce", -0.08f);
 #if UNITY_POST_PROCESSING_STACK_V2
                 if (_ppLayer != null) _ppLayer.enabled = true;
                 if (_bloom != null) _bloom.intensity.Override(0.55f);
@@ -686,13 +700,20 @@ namespace WarGod.Runtime
                 _qualityId = "high";
                 QualitySettings.shadows = ShadowQuality.All;
                 QualitySettings.shadowResolution = ShadowResolution.High;
-                QualitySettings.shadowDistance = 65f;
+                QualitySettings.shadowCascades = 2;
+                QualitySettings.shadowDistance = 68f;
                 QualitySettings.antiAliasing = 4;
+                QualitySettings.anisotropicFiltering = AnisotropicFiltering.ForceEnable;
+                QualitySettings.pixelLightCount = 4;
+                Shader.SetGlobalFloat("_WarGodOutlineReduce", 0.0f);
 #if UNITY_POST_PROCESSING_STACK_V2
                 if (_ppLayer != null) _ppLayer.enabled = true;
                 if (_bloom != null) _bloom.intensity.Override(0.42f);
 #endif
             }
+            if (_cam != null) _cam.allowMSAA = (QualitySettings.antiAliasing > 0);
+            if (_vfx != null) _vfx.SetQualityTier(_qualityId);
+            if (_shinjuku != null) _shinjuku.SetQualityTier(_qualityId);
             RefreshSettingsVisuals();
         }
 

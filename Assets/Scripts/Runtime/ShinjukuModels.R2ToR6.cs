@@ -481,10 +481,13 @@ namespace WarGod.Runtime
             Material jmM = ProceduralMaterials.Solid(0x1a1820, 0.42f, 0.32f, 0x3b2c1a, 0.24f);
             Material goldTrimM = ProceduralMaterials.Unlit(0xffd24c, 1.8f);
 
-            // Polished dark wooden courtroom floor disk
+            // Polished dark wooden courtroom floor disk + static barrier pillars batched together
+            GameObject staticBatch = new GameObject("CourtStaticBatch");
+            staticBatch.transform.SetParent(root.transform, false);
+
             GameObject fl = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             Object.Destroy(fl.GetComponent<Collider>());
-            fl.transform.SetParent(root.transform, false);
+            fl.transform.SetParent(staticBatch.transform, false);
             fl.transform.localPosition = new Vector3(0f, 0.02f, -4f);
             fl.transform.localScale = new Vector3(38f, 0.05f, 38f);
             fl.GetComponent<Renderer>().sharedMaterial = floorM;
@@ -501,11 +504,12 @@ namespace WarGod.Runtime
             for (int i = 0; i < 8; i++)
             {
                 float a = (i / 8f) * Mathf.PI * 2f + 0.39f;
-                Box(root.transform, "BarrierPillar_" + i, new Vector3(Mathf.Cos(a) * 18.5f, 4.5f, -4f + Mathf.Sin(a) * 18.5f),
+                Box(staticBatch.transform, "BarrierPillar_" + i, new Vector3(Mathf.Cos(a) * 18.5f, 4.5f, -4f + Mathf.Sin(a) * 18.5f),
                     new Vector3(0.45f, 9f, 0.45f), woodM);
-                Box(root.transform, "GoldBand_" + i, new Vector3(Mathf.Cos(a) * 18.5f, 8.8f, -4f + Mathf.Sin(a) * 18.5f),
+                Box(staticBatch.transform, "GoldBand_" + i, new Vector3(Mathf.Cos(a) * 18.5f, 8.8f, -4f + Mathf.Sin(a) * 18.5f),
                     new Vector3(0.65f, 0.25f, 0.65f), goldTrimM, default, false);
             }
+            StaticBatchingUtility.Combine(staticBatch);
 
             // Dramatic warm golden judicial spotlight overhead
             GameObject lg = new GameObject("CourtSpotLight");
@@ -548,6 +552,7 @@ namespace WarGod.Runtime
                 Box(root.transform, "SX_" + i, new Vector3(0f, 0.04f, i * 2.6f), new Vector3(19f, 0.02f, 0.08f), scarM, new Vector3(0f, 18f, 0f), false);
                 Box(root.transform, "SZ_" + i, new Vector3(i * 2.6f, 0.04f, 0f), new Vector3(0.08f, 0.02f, 19f), scarM, new Vector3(0f, 18f, 0f), false);
             }
+            StaticBatchingUtility.Combine(root);
             root.SetActive(false);
             return root;
         }

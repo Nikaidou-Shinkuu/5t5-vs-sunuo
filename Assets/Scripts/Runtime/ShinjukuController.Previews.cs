@@ -12,6 +12,7 @@ namespace WarGod.Runtime
         public void EnterYujiHigurumaPreview()
         {
             if (!IsActive) Enter();
+            EnsureRoundAssets(3);
             _paused = false;
             _isFps = false;
             _camYaw = 0f; _camPitch = -0.10f;
@@ -54,6 +55,7 @@ namespace WarGod.Runtime
         public void EnterYutaYujiPreview()
         {
             if (!IsActive) Enter();
+            EnsureRoundAssets(4);
             _paused = false;
             _isFps = false;
             _camYaw = 0f; _camPitch = -0.10f;
@@ -129,6 +131,7 @@ namespace WarGod.Runtime
         public void EnterMakiPreview()
         {
             if (!IsActive) Enter();
+            EnsureRoundAssets(5);
             PreparePreviewArena();
             _engine.StartMakiPreview();
             ResetRunTrackers(5, false);
@@ -140,6 +143,7 @@ namespace WarGod.Runtime
         public void EnterKusakabePreview()
         {
             if (!IsActive) Enter();
+            EnsureRoundAssets(6);
             PreparePreviewArena();
             _engine.StartKusakabePreview();
             ResetRunTrackers(6, false);
@@ -151,6 +155,7 @@ namespace WarGod.Runtime
         public void EnterMiguelLaruePreview()
         {
             if (!IsActive) Enter();
+            EnsureRoundAssets(7);
             PreparePreviewArena();
             _engine.StartMiguelLaruePreview();
             ResetRunTrackers(7, false);
@@ -162,6 +167,7 @@ namespace WarGod.Runtime
         public void EnterAwakenedYujiPreview()
         {
             if (!IsActive) Enter();
+            EnsureRoundAssets(8);
             PreparePreviewArena();
             _engine.StartAwakenedYujiPreview();
             ResetRunTrackers(8, false);
@@ -173,6 +179,7 @@ namespace WarGod.Runtime
         public void EnterTodoYujiPreview()
         {
             if (!IsActive) Enter();
+            EnsureRoundAssets(9);
             PreparePreviewArena();
             _engine.StartTodoYujiPreview();
             ResetRunTrackers(9, false);
@@ -184,6 +191,7 @@ namespace WarGod.Runtime
         public void EnterYujoPreview()
         {
             if (!IsActive) Enter();
+            EnsureRoundAssets(10);
             _showcaseMode = false;
             PreparePreviewArena();
             _engine.StartYujoPreview();
@@ -202,6 +210,7 @@ namespace WarGod.Runtime
         public void EnterAngelPreview()
         {
             if (!IsActive) Enter();
+            EnsureRoundAssets(11);
             _showcaseMode = false;
             PreparePreviewArena();
             _engine.StartAngelPreview();
@@ -214,6 +223,7 @@ namespace WarGod.Runtime
         public void EnterYujiDomainPreview()
         {
             if (!IsActive) Enter();
+            EnsureRoundAssets(12);
             _showcaseMode = false;
             PreparePreviewArena();
             _engine.StartYujiDomainPreview();
@@ -226,6 +236,7 @@ namespace WarGod.Runtime
         public void EnterNobaraCutscenePreview()
         {
             if (!IsActive) Enter();
+            EnsureRoundAssets(12);
             _showcaseMode = false;
             PreparePreviewArena();
             _engine.StartYujiDomainPreview();
@@ -240,6 +251,7 @@ namespace WarGod.Runtime
         public void EnterMarvelPreview()
         {
             if (!IsActive) Enter();
+            EnsureRoundAssets(13);
             _showcaseMode = false;
             PreparePreviewArena();
             _engine.StartMarvelPreview();
@@ -252,6 +264,7 @@ namespace WarGod.Runtime
         public void EnterMarvelBattlePreview()
         {
             if (!IsActive) Enter();
+            EnsureRoundAssets(13);
             _showcaseMode = false;
             PreparePreviewArena();
             _engine.StartMarvelBattlePreview();
@@ -266,6 +279,7 @@ namespace WarGod.Runtime
         public void EnterMarvelUltPreview()
         {
             if (!IsActive) Enter();
+            EnsureRoundAssets(13);
             _showcaseMode = false;
             PreparePreviewArena();
             _engine.StartMarvelBattlePreview();
@@ -285,6 +299,7 @@ namespace WarGod.Runtime
         public void EnterMarvelFinisherPreview()
         {
             if (!IsActive) Enter();
+            EnsureRoundAssets(13);
             _showcaseMode = false;
             PreparePreviewArena();
             _engine.StartMarvelBattlePreview();
@@ -298,6 +313,7 @@ namespace WarGod.Runtime
         public void EnterCastShowcase(int group)
         {
             if (!IsActive) Enter();
+            EnsureAllCastAssets();
             _showcaseMode = true;
             PreparePreviewArena();
             if (_gojoCorpseGo != null) _gojoCorpseGo.SetActive(false);
@@ -473,6 +489,7 @@ namespace WarGod.Runtime
         private void PreviewKashimoGauntlet()
         {
             if (!IsActive || _engine == null) return;
+            EnsureRoundAssets(2);
             _paused = false;
             _isFps = false;
             _camYaw = 0f; _camPitch = -0.10f;

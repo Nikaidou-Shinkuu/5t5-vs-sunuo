@@ -76,6 +76,7 @@ namespace WarGod.Runtime
         private void SyncVisuals(float dt)
         {
             ShinjukuEngine e = _engine;
+            EnsureAssetsForPhase(e.phase);
             if (e.IsMarvelPhase())
             {
                 SyncMarvelVisuals(dt);
@@ -107,6 +108,7 @@ namespace WarGod.Runtime
                 _rooftopView.purpleBeaconHalo.transform.LookAt(_cam.transform.position);
                 _rooftopView.purpleBeaconLight.intensity = 4.2f + (e.phase == ShinjukuPhase.OpeningCharge ? e.openingFlare * 28f : 0f);
                 _rooftopView.purpleBeaconMat.color = Color.Lerp(new Color(0.66f, 0.24f, 0.96f), new Color(1f, 0.85f, 1f), e.openingFlare);
+                _rooftopView.DrawTrafficInstanced();
             }
 
             // Giant opening 200% Purple Sphere rushing across the skyline!
@@ -1019,56 +1021,72 @@ namespace WarGod.Runtime
                 }
             }
 
-            // Sync Orbs (Blue / Red / Special Blue / Special Red / MBA Peashooter Lightning Orb)
-            HashSet<int> aliveOrbs = new HashSet<int>();
+            // Sync Orbs (Blue / Red / Special Blue / Special Red / MBA Peashooter Lightning Orb) — zero-GC pooled by kind!
+            _aliveIdsScratch.Clear();
             for (int i = 0; i < e.orbs.Count; i++)
             {
-                ShinjukuOrb o = e.orbs[i]; aliveOrbs.Add(o.id);
+                ShinjukuOrb o = e.orbs[i]; _aliveIdsScratch.Add(o.id);
                 if (!_orbViews.TryGetValue(o.id, out GameObject go))
                 {
-                    if (o.type == "lightning_orb")
+                    string orbKey = o.type == "lightning_orb"
+                        ? "lightning_orb"
+                        : (((o.type == "blue" || o.type == "special_blue") ? "blue" : "red") + (o.neverExpires ? "_perm" : ""));
+                    if (_orbPools.TryGetValue(orbKey, out Stack<GameObject> pool) && pool.Count > 0)
                     {
-                        go = new GameObject("Orb_lightning_orb");
-                        go.transform.SetParent(_root.transform, false);
-                        ProceduralMeshes.AttachMesh(go.transform, "Core",
-                            ProceduralMeshes.GetSmoothSphere(18, 12), Vector3.zero, Vector3.one * 0.62f,
-                            ProceduralMaterials.Unlit(0xe8ffff, 4.0f), default, false);
-                        Shader std = ProceduralMaterials.GetShader("Standard");
-                        Material outerM = new Material(std);
-                        outerM.SetFloat("_Mode", 3f);
-                        outerM.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
-                        outerM.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
-                        outerM.SetInt("_ZWrite", 0);
-                        outerM.EnableKeyword("_ALPHABLEND_ON");
-                        outerM.EnableKeyword("_EMISSION");
-                        outerM.renderQueue = 3060;
-                        outerM.color = new Color(0.22f, 0.91f, 1.0f, 0.48f);
-                        outerM.SetColor("_EmissionColor", new Color(0.32f, 0.95f, 1.0f) * 2.2f);
-                        ProceduralMeshes.AttachMesh(go.transform, "Shell",
-                            ProceduralMeshes.GetSmoothSphere(18, 12), Vector3.zero, Vector3.one,
-                            outerM, default, false);
-                        for (int hi = 0; hi < 2; hi++)
+                        go = pool.Pop();
+                        if (go != null)
                         {
-                            GameObject ringQ = GameObject.CreatePrimitive(PrimitiveType.Quad);
-                            Destroy(ringQ.GetComponent<Collider>());
-                            ringQ.transform.SetParent(go.transform, false);
-                            ringQ.transform.localEulerAngles = hi == 0 ? new Vector3(38f, 0f, 22f) : new Vector3(-42f, 68f, 0f);
-                            ringQ.transform.localScale = Vector3.one * 1.95f;
-                            Material rm = ProceduralMaterials.FromShader("Shaders/WarGodShockRing");
-                            rm.SetColor("_Color", hi == 0 ? new Color(0.28f, 0.94f, 1f) : new Color(0.85f, 0.98f, 1f));
-                            rm.SetColor("_InnerColor", Color.white);
-                            ringQ.GetComponent<Renderer>().sharedMaterial = rm;
-                            ringQ.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                            go.transform.localRotation = Quaternion.identity;
+                            go.SetActive(true);
                         }
                     }
-                    else
+                    if (go == null)
                     {
-                        int hex = (o.type == "blue" || o.type == "special_blue") ? 0x2299ff : 0xff2634;
-                        go = ProceduralMeshes.AttachMesh(_root.transform, "Orb_" + o.type,
-                            ProceduralMeshes.GetSmoothSphere(22, 14), Vector3.zero, Vector3.one * (o.r * 2f),
-                            ProceduralMaterials.Unlit(hex, o.neverExpires ? 3.2f : 2.5f), default, false);
+                        if (o.type == "lightning_orb")
+                        {
+                            go = new GameObject("Orb_lightning_orb");
+                            go.transform.SetParent(_root.transform, false);
+                            ProceduralMeshes.AttachMesh(go.transform, "Core",
+                                ProceduralMeshes.GetSmoothSphere(18, 12), Vector3.zero, Vector3.one * 0.62f,
+                                ProceduralMaterials.Unlit(0xe8ffff, 4.0f), default, false);
+                            Shader std = ProceduralMaterials.GetShader("Standard");
+                            Material outerM = new Material(std);
+                            outerM.SetFloat("_Mode", 3f);
+                            outerM.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
+                            outerM.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+                            outerM.SetInt("_ZWrite", 0);
+                            outerM.EnableKeyword("_ALPHABLEND_ON");
+                            outerM.EnableKeyword("_EMISSION");
+                            outerM.renderQueue = 3060;
+                            outerM.color = new Color(0.22f, 0.91f, 1.0f, 0.48f);
+                            outerM.SetColor("_EmissionColor", new Color(0.32f, 0.95f, 1.0f) * 2.2f);
+                            ProceduralMeshes.AttachMesh(go.transform, "Shell",
+                                ProceduralMeshes.GetSmoothSphere(18, 12), Vector3.zero, Vector3.one,
+                                outerM, default, false);
+                            for (int hi = 0; hi < 2; hi++)
+                            {
+                                GameObject ringQ = GameObject.CreatePrimitive(PrimitiveType.Quad);
+                                Destroy(ringQ.GetComponent<Collider>());
+                                ringQ.transform.SetParent(go.transform, false);
+                                ringQ.transform.localEulerAngles = hi == 0 ? new Vector3(38f, 0f, 22f) : new Vector3(-42f, 68f, 0f);
+                                ringQ.transform.localScale = Vector3.one * 1.95f;
+                                Material rm = ProceduralMaterials.FromShader("Shaders/WarGodShockRing");
+                                rm.SetColor("_Color", hi == 0 ? new Color(0.28f, 0.94f, 1f) : new Color(0.85f, 0.98f, 1f));
+                                rm.SetColor("_InnerColor", Color.white);
+                                ringQ.GetComponent<Renderer>().sharedMaterial = rm;
+                                ringQ.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                            }
+                        }
+                        else
+                        {
+                            int hex = (o.type == "blue" || o.type == "special_blue") ? 0x2299ff : 0xff2634;
+                            go = ProceduralMeshes.AttachMesh(_root.transform, "Orb_" + orbKey,
+                                ProceduralMeshes.GetSmoothSphere(22, 14), Vector3.zero, Vector3.one * (o.r * 2f),
+                                ProceduralMaterials.Unlit(hex, o.neverExpires ? 3.2f : 2.5f), default, false);
+                        }
                     }
                     _orbViews[o.id] = go;
+                    _orbViewKinds[o.id] = orbKey;
                 }
                 float pulse = 1f + Mathf.Sin(e.realT * 14f + o.id) * 0.10f;
                 go.transform.position = new Vector3(o.x, o.y, o.z);
@@ -1080,13 +1098,13 @@ namespace WarGod.Runtime
                         _vfx.EmitBurst(go.transform.position, 0x7ef6ff, 2, 3.5f);
                 }
             }
-            CleanupViews(_orbViews, aliveOrbs);
+            RecycleOrbsByKind(_aliveIdsScratch);
 
             // Sync Slashes (Dismantle invisible shimmering blade / Fuga flaming arrow)
-            HashSet<int> aliveSl = new HashSet<int>();
+            _aliveIdsScratch.Clear();
             for (int i = 0; i < e.slashes.Count; i++)
             {
-                ShinjukuSlash sl = e.slashes[i]; aliveSl.Add(sl.id);
+                ShinjukuSlash sl = e.slashes[i]; _aliveIdsScratch.Add(sl.id);
                 if (!_slashViews.TryGetValue(sl.id, out GameObject go))
                 {
                     if (_slashPool.Count > 0)
@@ -1116,7 +1134,7 @@ namespace WarGod.Runtime
                 go.transform.position = new Vector3(sl.x, sl.y, sl.z);
                 go.transform.eulerAngles = new Vector3(0f, sl.yaw * Mathf.Rad2Deg, sl.type == "dismantle" ? (sl.id % 2 == 0 ? 18f : -22f) : 0f);
             }
-            RecycleViews(_slashViews, aliveSl, _slashPool, MAX_SLASH_POOL);
+            RecycleViews(_slashViews, _aliveIdsScratch, _slashPool, MAX_SLASH_POOL);
         }
 
         private void SyncMarvelVisuals(float dt)
@@ -1381,26 +1399,34 @@ namespace WarGod.Runtime
                 }
             }
 
-            // Flying white spider web shots
-            HashSet<int> aliveWebs = new HashSet<int>();
+            // Flying white spider web shots (pooled zero-GC)
+            _aliveIdsScratch.Clear();
             for (int i = 0; i < e.marvelWebShots.Count; i++)
             {
                 MarvelWebShot ws = e.marvelWebShots[i];
-                aliveWebs.Add(ws.id);
+                _aliveIdsScratch.Add(ws.id);
                 if (!_webShotViews.TryGetValue(ws.id, out GameObject wGo) || wGo == null)
                 {
-                    wGo = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-                    Destroy(wGo.GetComponent<Collider>());
-                    wGo.transform.SetParent(_root.transform, false);
-                    wGo.transform.localScale = new Vector3(0.45f, 0.45f, 1.35f);
-                    wGo.GetComponent<Renderer>().sharedMaterial = ProceduralMaterials.Unlit(0xfafcff, 2.8f);
-                    wGo.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                    if (_webShotPool.Count > 0)
+                    {
+                        wGo = _webShotPool.Pop();
+                        if (wGo != null) wGo.SetActive(true);
+                    }
+                    if (wGo == null)
+                    {
+                        wGo = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                        Destroy(wGo.GetComponent<Collider>());
+                        wGo.transform.SetParent(_root.transform, false);
+                        wGo.transform.localScale = new Vector3(0.45f, 0.45f, 1.35f);
+                        wGo.GetComponent<Renderer>().sharedMaterial = ProceduralMaterials.Unlit(0xfafcff, 2.8f);
+                        wGo.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                    }
                     _webShotViews[ws.id] = wGo;
                 }
                 wGo.transform.position = new Vector3(ws.x, ws.y, ws.z);
                 wGo.transform.rotation = Quaternion.Euler(0f, Mathf.Atan2(ws.vx, ws.vz) * Mathf.Rad2Deg, 0f);
             }
-            CleanupViews(_webShotViews, aliveWebs);
+            RecycleViews(_webShotViews, _aliveIdsScratch, _webShotPool, MAX_WEB_POOL);
 
             // Boss Mahoraga & Agito
             if (_mahoRig != null)
@@ -1423,10 +1449,10 @@ namespace WarGod.Runtime
             }
 
             // Boss Sukuna flying slashes / Fuga / World Slash
-            HashSet<int> aliveSl = new HashSet<int>();
+            _aliveIdsScratch.Clear();
             for (int i = 0; i < e.slashes.Count; i++)
             {
-                ShinjukuSlash sl = e.slashes[i]; aliveSl.Add(sl.id);
+                ShinjukuSlash sl = e.slashes[i]; _aliveIdsScratch.Add(sl.id);
                 if (!_slashViews.TryGetValue(sl.id, out GameObject go))
                 {
                     if (_slashPool.Count > 0) { go = _slashPool.Pop(); if (go != null) go.SetActive(true); }
@@ -1457,7 +1483,7 @@ namespace WarGod.Runtime
                 go.transform.position = new Vector3(sl.x, sl.y, sl.z);
                 go.transform.eulerAngles = new Vector3(0f, sl.yaw * Mathf.Rad2Deg, 0f);
             }
-            RecycleViews(_slashViews, aliveSl, _slashPool, MAX_SLASH_POOL);
+            RecycleViews(_slashViews, _aliveIdsScratch, _slashPool, MAX_SLASH_POOL);
         }
 
     }

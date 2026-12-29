@@ -7,7 +7,13 @@ namespace WarGod.Runtime
 {
     public static class ShinjukuFaceTextures
     {
+        public static bool AllowPrebakedLoad = true;
         private static readonly Dictionary<string, Texture2D> _cache = new Dictionary<string, Texture2D>();
+
+        public static void ClearCache()
+        {
+            _cache.Clear();
+        }
 
         private static float Smoothstep(float a, float b, float x)
         {
@@ -56,6 +62,15 @@ namespace WarGod.Runtime
             bool leftEyepatch = false)
         {
             if (_cache.TryGetValue(key, out Texture2D cached) && cached != null) return cached;
+            if (AllowPrebakedLoad)
+            {
+                Texture2D baked = Resources.Load<Texture2D>("Textures/BakedFaces/" + key);
+                if (baked != null)
+                {
+                    _cache[key] = baked;
+                    return baked;
+                }
+            }
 
             const int sz = 1024;
             Texture2D tex = new Texture2D(sz, sz, TextureFormat.RGBA32, true);

@@ -88,6 +88,7 @@ namespace WarGod.Runtime
                 Matrix4x4.Translate(new Vector3(0f, -jointY, 0f))
             };
             m.RecalculateBounds();
+            m.UploadMeshData(true);
             _skinnedMeshCache[key] = m;
             return m;
         }

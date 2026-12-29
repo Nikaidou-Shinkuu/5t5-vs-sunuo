@@ -182,6 +182,7 @@ namespace WarGod.Runtime
             else
                 m.SetColor("_EmissionColor", Color.black);
 
+            m.enableInstancing = true;
             _cache[key] = m;
             return m;
         }
@@ -307,6 +308,7 @@ namespace WarGod.Runtime
             else
                 m.SetColor("_EmissionColor", Color.black);
             if (doubleSided && m.HasProperty("_Cull")) m.SetFloat("_Cull", 0f);
+            m.enableInstancing = true;
             _cache[key] = m;
             return m;
         }
@@ -330,6 +332,7 @@ namespace WarGod.Runtime
             m.EnableKeyword("_EMISSION");
             m.SetColor("_EmissionColor", Color.black);
             if (doubleSided && m.HasProperty("_Cull")) m.SetFloat("_Cull", 0f);
+            m.enableInstancing = true;
             _cache[fullKey] = m;
             return m;
         }
@@ -338,12 +341,23 @@ namespace WarGod.Runtime
         {
             string key = $"unlit|{hex}|{intensity:F2}|{additive}";
             if (_cache.TryGetValue(key, out Material m) && m != null) return m;
-            Shader sh = additive ? GetShader("Particles/Additive") : GetShader("Unlit/Color");
+            Shader sh;
+            if (additive)
+            {
+                sh = GetShader("Particles/Additive");
+            }
+            else
+            {
+                sh = GetShader("WarGod/InstancedUnlit");
+                if (sh == null) sh = GetResourceShader("Shaders/WarGodInstancedUnlit");
+                if (sh == null) sh = GetShader("Unlit/Color");
+            }
             if (sh == null) sh = StdShader;
             m = new Material(sh);
             Color c = HexColor(hex) * intensity;
             if (m.HasProperty("_Color")) m.SetColor("_Color", c);
             if (m.HasProperty("_TintColor")) m.SetColor("_TintColor", c);
+            if (!additive) m.enableInstancing = true;
             _cache[key] = m;
             return m;
         }
@@ -408,6 +422,7 @@ namespace WarGod.Runtime
                     m.SetFloat("_Glossiness", Mathf.Clamp01(smoothness + 0.12f));
                 }
             }
+            m.enableInstancing = true;
             _cache[key] = m;
             return m;
         }

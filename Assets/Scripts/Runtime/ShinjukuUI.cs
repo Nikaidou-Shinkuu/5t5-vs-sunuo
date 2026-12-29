@@ -21,6 +21,9 @@ namespace WarGod.Runtime
         private GameObject _root;
 
         private Image _flashPurpleImg, _flashRedImg, _flashWhiteImg, _worldSlashLineImg, _heartCatchOverlay;
+        private float _cFlashPurpleA = -1f, _cFlashRedA = -1f, _cFlashWhiteA = -1f, _cHeartCatchA = -1f, _cWorldSlashA = -1f;
+        private int _cHeartCatchMode = -1, _cWorldSlashMode = -1;
+        private RectTransform _floatCanvasRt;
         private GameObject _introBlackPanel;
         private TextMeshProUGUI _introBlackLbl;
 
@@ -183,6 +186,47 @@ namespace WarGod.Runtime
             }
             _cSukunaName = _cBoss1Name = _cBoss2Name = _cSubtitle = _cCamBtn = _cLockBtn = null;
             _cEndTitle = _cEndSub = null;
+            _cFlashPurpleA = _cFlashRedA = _cFlashWhiteA = _cHeartCatchA = _cWorldSlashA = -1f;
+            _cHeartCatchMode = _cWorldSlashMode = -1;
+        }
+
+        private static RectTransform CreateIsolatedSubCanvas(Transform parent, string name)
+        {
+            GameObject go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            RectTransform rt = go.AddComponent<RectTransform>();
+            rt.anchorMin = Vector2.zero;
+            rt.anchorMax = Vector2.one;
+            rt.offsetMin = Vector2.zero;
+            rt.offsetMax = Vector2.zero;
+            Canvas c = go.AddComponent<Canvas>();
+            c.overrideSorting = false;
+            c.pixelPerfect = false;
+            return rt;
+        }
+
+        private static void SetOverlayFlash(Image img, ref float cachedAlpha, ref int cachedMode, int mode, float r, float g, float b, float alpha)
+        {
+            if (img == null) return;
+            float a = Mathf.Clamp01(alpha);
+            if (a <= 0.001f)
+            {
+                if (cachedAlpha != 0f || img.gameObject.activeSelf)
+                {
+                    cachedAlpha = 0f;
+                    cachedMode = mode;
+                    img.color = new Color(r, g, b, 0f);
+                    img.gameObject.SetActive(false);
+                }
+                return;
+            }
+            if (!img.gameObject.activeSelf) img.gameObject.SetActive(true);
+            if (cachedMode != mode || Mathf.Abs(a - cachedAlpha) > 0.0015f)
+            {
+                cachedMode = mode;
+                cachedAlpha = a;
+                img.color = new Color(r, g, b, a);
+            }
         }
 
         private static void SetTextCached(TextMeshProUGUI lbl, ref string cache, string val)
@@ -233,14 +277,19 @@ namespace WarGod.Runtime
             RectTransform rRt = _root.AddComponent<RectTransform>();
             rRt.anchorMin = Vector2.zero; rRt.anchorMax = Vector2.one; rRt.offsetMin = Vector2.zero; rRt.offsetMax = Vector2.zero;
 
-            // Full-screen juice overlays
-            _flashPurpleImg = MakeFullImg(_root.transform, "FlashPurple", new Color(0.68f, 0.16f, 1.0f, 0f));
-            _flashRedImg = MakeFullImg(_root.transform, "FlashRed", new Color(0.95f, 0.08f, 0.14f, 0f));
-            _flashWhiteImg = MakeFullImg(_root.transform, "FlashWhite", new Color(1f, 0.98f, 1f, 0f));
-            _heartCatchOverlay = MakeFullImg(_root.transform, "HeartCatchOverlay", new Color(1f, 0.30f, 0.66f, 0f));
+            // Full-screen juice overlays isolated on their own sub-Canvas (zero GraphicRaycaster, disabled at alpha=0)
+            RectTransform flashSubCanvas = CreateIsolatedSubCanvas(_root.transform, "FlashOverlaySubCanvas");
+            _flashPurpleImg = MakeFullImg(flashSubCanvas, "FlashPurple", new Color(0.68f, 0.16f, 1.0f, 0f));
+            _flashPurpleImg.gameObject.SetActive(false);
+            _flashRedImg = MakeFullImg(flashSubCanvas, "FlashRed", new Color(0.95f, 0.08f, 0.14f, 0f));
+            _flashRedImg.gameObject.SetActive(false);
+            _flashWhiteImg = MakeFullImg(flashSubCanvas, "FlashWhite", new Color(1f, 0.98f, 1f, 0f));
+            _flashWhiteImg.gameObject.SetActive(false);
+            _heartCatchOverlay = MakeFullImg(flashSubCanvas, "HeartCatchOverlay", new Color(1f, 0.30f, 0.66f, 0f));
+            _heartCatchOverlay.gameObject.SetActive(false);
 
             GameObject wsLine = new GameObject("WorldSlashLine");
-            wsLine.transform.SetParent(_root.transform, false);
+            wsLine.transform.SetParent(flashSubCanvas, false);
             _worldSlashLineImg = wsLine.AddComponent<Image>();
             _worldSlashLineImg.raycastTarget = false;
             _worldSlashLineImg.color = new Color(1f, 1f, 1f, 0f);
@@ -248,6 +297,7 @@ namespace WarGod.Runtime
             wslRt.anchorMin = new Vector2(0.5f, 0.5f); wslRt.anchorMax = new Vector2(0.5f, 0.5f);
             wslRt.sizeDelta = new Vector2(2400f, 18f);
             wslRt.localEulerAngles = new Vector3(0f, 0f, -14f);
+            wsLine.SetActive(false);
 
             // Black Intro Overlay ("时间很快来到12月24号")
             _introBlackPanel = MakePanel(_root.transform, "IntroBlackPanel", new Color(0f, 0f, 0f, 1f),
@@ -595,11 +645,12 @@ namespace WarGod.Runtime
             MakeBtn(ec.transform, "返回标题", new Color(0.32f, 0.26f, 0.38f), new Vector2(0.54f, 0.07f), new Vector2(0.86f, 0.21f), Vector2.zero, Vector2.zero, () => onExitTitle?.Invoke(), 16);
             _endModal.SetActive(false);
 
-            // Pooled floating damage / status combat texts (18 slots, GPU SDF outline!)
+            // Pooled floating damage / status combat texts isolated on their own sub-Canvas (zero static HUD rebuilds!)
+            _floatCanvasRt = CreateIsolatedSubCanvas(_hudRoot.transform, "FloatTextSubCanvas");
             for (int i = 0; i < _floatPool.Length; i++)
             {
                 GameObject fg = new GameObject("FloatTxt_" + i);
-                fg.transform.SetParent(_hudRoot.transform, false);
+                fg.transform.SetParent(_floatCanvasRt, false);
                 TextMeshProUGUI ft = fg.AddComponent<TextMeshProUGUI>();
                 if (_tmpFont != null) ft.font = _tmpFont;
                 ft.fontSize = 22;
@@ -675,7 +726,7 @@ namespace WarGod.Runtime
         public void TickFloatTexts(Camera cam, float dt)
         {
             if (cam == null || _root == null || !_root.activeSelf) return;
-            RectTransform cRt = _root.GetComponent<RectTransform>();
+            RectTransform cRt = _floatCanvasRt != null ? _floatCanvasRt : _root.GetComponent<RectTransform>();
             for (int i = 0; i < _floatPool.Length; i++)
             {
                 FloatItem fi = _floatPool[i];
@@ -800,10 +851,11 @@ namespace WarGod.Runtime
                 if (_toastTimer <= 0f && _toastBox != null) _toastBox.SetActive(false);
             }
 
-            // Full-screen flashes
-            _flashPurpleImg.color = new Color(0.68f, 0.16f, 1.0f, Mathf.Clamp01(e.flashPurple) * 0.68f);
-            _flashRedImg.color = new Color(0.95f, 0.08f, 0.14f, Mathf.Clamp01(e.flashRed) * 0.45f);
-            _flashWhiteImg.color = new Color(1f, 0.98f, 1f, Mathf.Clamp01(e.flashWhite) * 0.72f);
+            // Full-screen flashes (dirty-checked & disabled at alpha 0 for zero overdraw / zero Canvas dirtying)
+            int dummyMode = 0;
+            SetOverlayFlash(_flashPurpleImg, ref _cFlashPurpleA, ref dummyMode, 0, 0.68f, 0.16f, 1.0f, Mathf.Clamp01(e.flashPurple) * 0.68f);
+            SetOverlayFlash(_flashRedImg, ref _cFlashRedA, ref dummyMode, 0, 0.95f, 0.08f, 0.14f, Mathf.Clamp01(e.flashRed) * 0.45f);
+            SetOverlayFlash(_flashWhiteImg, ref _cFlashWhiteA, ref dummyMode, 0, 1f, 0.98f, 1f, Mathf.Clamp01(e.flashWhite) * 0.72f);
 
             // World-slash spatial cut line
             bool showGojoSlash = e.phase == ShinjukuPhase.WorldSlash && e.worldSlashT >= 0.72f && e.worldSlashT <= 1.35f;
@@ -813,10 +865,14 @@ namespace WarGod.Runtime
             {
                 float t0 = showGojoSlash ? (e.worldSlashT - 0.72f) / 0.63f : (showYutaSlash ? (e.yutaSlashFinisherT - 1.10f) / 0.68f : (e.kusaFinisherT - 1.10f) / 0.75f);
                 float u = 1f - Mathf.Clamp01(t0);
-                _worldSlashLineImg.color = new Color(1f, showKusaSlash ? 0.35f : 1f, showKusaSlash ? 0.38f : 1f, u);
+                int wsMode = showKusaSlash ? 2 : 1;
+                SetOverlayFlash(_worldSlashLineImg, ref _cWorldSlashA, ref _cWorldSlashMode, wsMode, 1f, showKusaSlash ? 0.35f : 1f, showKusaSlash ? 0.38f : 1f, u);
                 _worldSlashLineImg.rectTransform.sizeDelta = new Vector2(2600f, 6f + u * 34f);
             }
-            else _worldSlashLineImg.color = new Color(1f, 1f, 1f, 0f);
+            else
+            {
+                SetOverlayFlash(_worldSlashLineImg, ref _cWorldSlashA, ref _cWorldSlashMode, 0, 1f, 1f, 1f, 0f);
+            }
 
             // Intro Black Panel
             bool showBlack = e.phase == ShinjukuPhase.IntroBlack;
@@ -882,12 +938,12 @@ namespace WarGod.Runtime
                 if (isR10 && e.phase == ShinjukuPhase.YujoPurpleClimax)
                 {
                     float pa = 0.22f + Mathf.Abs(Mathf.Sin(Time.unscaledTime * 10f)) * 0.18f;
-                    _heartCatchOverlay.color = new Color(0.62f, 0.16f, 0.96f, pa);
+                    SetOverlayFlash(_heartCatchOverlay, ref _cHeartCatchA, ref _cHeartCatchMode, 2, 0.62f, 0.16f, 0.96f, pa);
                 }
                 else
                 {
                     float hcA = (isR7 && e.larueHeartPullT > 0f) ? (0.14f + Mathf.Abs(Mathf.Sin(Time.unscaledTime * 8f)) * 0.14f) : 0f;
-                    _heartCatchOverlay.color = new Color(1f, 0.30f, 0.66f, hcA);
+                    SetOverlayFlash(_heartCatchOverlay, ref _cHeartCatchA, ref _cHeartCatchMode, 1, 1f, 0.30f, 0.66f, hcA);
                 }
             }
             if (_heianBannerBox != null) _heianBannerBox.SetActive(e.phase == ShinjukuPhase.HeianTransform);
@@ -1815,7 +1871,8 @@ namespace WarGod.Runtime
             if (_uvStunOverlay != null) _uvStunOverlay.SetActive(false);
             if (_worldSlashBtnGo != null) _worldSlashBtnGo.SetActive(false);
             if (_chantBox != null) _chantBox.SetActive(false);
-            if (_heartCatchOverlay != null) _heartCatchOverlay.color = new Color(0f, 0f, 0f, 0f);
+            if (_heartCatchOverlay != null)
+                SetOverlayFlash(_heartCatchOverlay, ref _cHeartCatchA, ref _cHeartCatchMode, 0, 0f, 0f, 0f, 0f);
 
             bool curPad = _kb != null && _kb.LastInputWasGamepad;
             bool inBattle = e.phase == ShinjukuPhase.MarvelBattle;

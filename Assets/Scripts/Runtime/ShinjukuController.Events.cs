@@ -930,50 +930,53 @@ namespace WarGod.Runtime
             }
         }
 
-        private static void CleanupViews(Dictionary<int, GameObject> dict, HashSet<int> alive)
+        private void RecycleOrbsByKind(HashSet<int> alive)
         {
-            List<int> dead = null;
-            foreach (var kv in dict)
+            _deadIdsScratch.Clear();
+            foreach (var kv in _orbViews)
             {
-                if (!alive.Contains(kv.Key))
-                {
-                    if (dead == null) dead = new List<int>();
-                    dead.Add(kv.Key);
-                }
+                if (!alive.Contains(kv.Key)) _deadIdsScratch.Add(kv.Key);
             }
-            if (dead != null)
+            for (int i = 0; i < _deadIdsScratch.Count; i++)
             {
-                for (int i = 0; i < dead.Count; i++)
+                int id = _deadIdsScratch[i];
+                GameObject go = _orbViews[id];
+                if (go != null)
                 {
-                    if (dict[dead[i]] != null) Destroy(dict[dead[i]]);
-                    dict.Remove(dead[i]);
+                    if (_orbViewKinds.TryGetValue(id, out string kind))
+                    {
+                        if (!_orbPools.TryGetValue(kind, out Stack<GameObject> pool))
+                        {
+                            pool = new Stack<GameObject>();
+                            _orbPools[kind] = pool;
+                        }
+                        if (pool.Count < MAX_ORB_POOL_PER_KIND) { go.SetActive(false); pool.Push(go); }
+                        else Destroy(go);
+                    }
+                    else Destroy(go);
                 }
+                _orbViews.Remove(id);
+                _orbViewKinds.Remove(id);
             }
         }
 
-        private static void RecycleViews(Dictionary<int, GameObject> dict, HashSet<int> alive, Stack<GameObject> pool, int maxPool)
+        private void RecycleViews(Dictionary<int, GameObject> dict, HashSet<int> alive, Stack<GameObject> pool, int maxPool)
         {
-            List<int> dead = null;
+            _deadIdsScratch.Clear();
             foreach (var kv in dict)
             {
-                if (!alive.Contains(kv.Key))
-                {
-                    if (dead == null) dead = new List<int>();
-                    dead.Add(kv.Key);
-                }
+                if (!alive.Contains(kv.Key)) _deadIdsScratch.Add(kv.Key);
             }
-            if (dead != null)
+            for (int i = 0; i < _deadIdsScratch.Count; i++)
             {
-                for (int i = 0; i < dead.Count; i++)
+                int id = _deadIdsScratch[i];
+                GameObject go = dict[id];
+                if (go != null)
                 {
-                    GameObject go = dict[dead[i]];
-                    if (go != null)
-                    {
-                        if (pool.Count < maxPool) { go.SetActive(false); pool.Push(go); }
-                        else Destroy(go);
-                    }
-                    dict.Remove(dead[i]);
+                    if (pool.Count < maxPool) { go.SetActive(false); pool.Push(go); }
+                    else Destroy(go);
                 }
+                dict.Remove(id);
             }
         }
     }

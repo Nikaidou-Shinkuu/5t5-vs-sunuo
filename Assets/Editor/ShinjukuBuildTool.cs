@@ -49,7 +49,8 @@ namespace Shinjuku.Editor
                 "WarGod/Dissolve",
                 "WarGod/UnlimitedVoid",
                 "WarGod/BlackHole",
-                "WarGod/AnimeToon"
+                "WarGod/AnimeToon",
+                "WarGod/InstancedUnlit"
             };
             var gfx = AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/GraphicsSettings.asset");
             if (gfx == null || gfx.Length == 0) return;
@@ -85,10 +86,21 @@ namespace Shinjuku.Editor
             Debug.Log("[ShinjukuBuildTool] TMP essentials & shaders verified!");
         }
 
+        [MenuItem("Shinjuku/0. 预烘焙高清贴图与音频优化")]
+        public static void OptimizeAssetsMenu()
+        {
+            ShinjukuModelImportPostprocessor.EnsureAllCharModelsReadable();
+            ShinjukuModelImportPostprocessor.EnsureBakedFaceTextures(false);
+            ShinjukuModelImportPostprocessor.EnsureAllAudioOptimized();
+            Debug.Log("[ShinjukuBuildTool] Assets optimized (baked faces + audio + char FBXs)!");
+        }
+
         [MenuItem("Shinjuku/1. 生成主场景 (ShinjukuMain.unity)")]
         public static void CreateMainScene()
         {
             ShinjukuModelImportPostprocessor.EnsureAllCharModelsReadable();
+            ShinjukuModelImportPostprocessor.EnsureBakedFaceTextures(false);
+            ShinjukuModelImportPostprocessor.EnsureAllAudioOptimized();
             EnsureAlwaysIncludedShaders();
             Directory.CreateDirectory("Assets/Scenes");
             var scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);

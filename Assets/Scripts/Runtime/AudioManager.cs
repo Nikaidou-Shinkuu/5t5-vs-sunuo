@@ -60,6 +60,7 @@ namespace WarGod.Runtime
             _bgmSource = bgmGo.AddComponent<AudioSource>();
             _bgmSource.loop = true; _bgmSource.playOnAwake = false; _bgmSource.spatialBlend = 0f;
             _bgmGain = bgmGo.AddComponent<AudioGainFilter>();
+            _bgmGain.enabled = false;
 
             _deathSource = gameObject.AddComponent<AudioSource>();
             _deathSource.loop = false; _deathSource.playOnAwake = false; _deathSource.spatialBlend = 0f; _deathSource.priority = 0;
@@ -210,6 +211,8 @@ namespace WarGod.Runtime
                     _bgmSource.volume = Mathf.Clamp01(0.36f * volBgm);
                     if (_bgmGain != null) _bgmGain.gain = 1f;
                 }
+                if (_bgmGain != null)
+                    _bgmGain.enabled = (musicOn && !isDeathPlaying && _bgmGain.gain > 1.001f);
             }
             if (_deathSource != null) _deathSource.volume = (!musicOn || !isDeathPlaying) ? 0f : Mathf.Clamp01(1.0f * volBgm);
             if (_ambSource != null)

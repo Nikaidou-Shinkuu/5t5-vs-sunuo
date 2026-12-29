@@ -6,7 +6,28 @@ namespace WarGod.Runtime
 {
     public static class MarvelTextures
     {
+        public static bool AllowPrebakedLoad = true;
         private static readonly Dictionary<string, Texture2D> _cache = new Dictionary<string, Texture2D>();
+
+        public static void ClearCache()
+        {
+            _cache.Clear();
+        }
+
+        private static Texture2D TryGetCachedOrBaked(string key)
+        {
+            if (_cache.TryGetValue(key, out Texture2D cached) && cached != null) return cached;
+            if (AllowPrebakedLoad)
+            {
+                Texture2D baked = Resources.Load<Texture2D>("Textures/BakedFaces/" + key);
+                if (baked != null)
+                {
+                    _cache[key] = baked;
+                    return baked;
+                }
+            }
+            return null;
+        }
 
         private static float Smoothstep(float a, float b, float x)
         {
@@ -31,7 +52,8 @@ namespace WarGod.Runtime
         public static Texture2D FatSpideyMask()
         {
             const string key = "marvel_spidey_mask";
-            if (_cache.TryGetValue(key, out Texture2D cached) && cached != null) return cached;
+            Texture2D pre = TryGetCachedOrBaked(key);
+            if (pre != null) return pre;
 
             const int sz = 1024;
             Texture2D tex = new Texture2D(sz, sz, TextureFormat.RGBA32, true);
@@ -112,7 +134,8 @@ namespace WarGod.Runtime
         public static Texture2D ClownFace()
         {
             const string key = "marvel_clown_face";
-            if (_cache.TryGetValue(key, out Texture2D cached) && cached != null) return cached;
+            Texture2D pre = TryGetCachedOrBaked(key);
+            if (pre != null) return pre;
 
             const int sz = 1024;
             Texture2D tex = new Texture2D(sz, sz, TextureFormat.RGBA32, true);
@@ -177,7 +200,8 @@ namespace WarGod.Runtime
         public static Texture2D DogGuardFace()
         {
             const string key = "marvel_dog_face";
-            if (_cache.TryGetValue(key, out Texture2D cached) && cached != null) return cached;
+            Texture2D pre = TryGetCachedOrBaked(key);
+            if (pre != null) return pre;
 
             const int sz = 1024;
             Texture2D tex = new Texture2D(sz, sz, TextureFormat.RGBA32, true);
@@ -226,7 +250,8 @@ namespace WarGod.Runtime
         public static Texture2D NarratorFace()
         {
             const string key = "marvel_narrator_face";
-            if (_cache.TryGetValue(key, out Texture2D cached) && cached != null) return cached;
+            Texture2D pre = TryGetCachedOrBaked(key);
+            if (pre != null) return pre;
 
             const int sz = 1024;
             Texture2D tex = new Texture2D(sz, sz, TextureFormat.RGBA32, true);
@@ -279,7 +304,8 @@ namespace WarGod.Runtime
         public static Texture2D RaccoonFace()
         {
             const string key = "marvel_raccoon_face";
-            if (_cache.TryGetValue(key, out Texture2D cached) && cached != null) return cached;
+            Texture2D pre = TryGetCachedOrBaked(key);
+            if (pre != null) return pre;
 
             const int sz = 512;
             Texture2D tex = new Texture2D(sz, sz, TextureFormat.RGBA32, true);
@@ -318,7 +344,8 @@ namespace WarGod.Runtime
         public static Texture2D CheckeredDinerFloor()
         {
             const string key = "marvel_diner_floor";
-            if (_cache.TryGetValue(key, out Texture2D cached) && cached != null) return cached;
+            Texture2D pre = TryGetCachedOrBaked(key);
+            if (pre != null) return pre;
 
             const int sz = 512;
             Texture2D tex = new Texture2D(sz, sz, TextureFormat.RGBA32, true);

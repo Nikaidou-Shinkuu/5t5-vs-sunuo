@@ -70,12 +70,25 @@ namespace WarGod.Runtime
         private LineRenderer _healTetherLr;
 
         private readonly Dictionary<int, GameObject> _orbViews = new Dictionary<int, GameObject>();
+        private readonly Dictionary<int, string> _orbViewKinds = new Dictionary<int, string>();
+        private readonly Dictionary<string, Stack<GameObject>> _orbPools = new Dictionary<string, Stack<GameObject>>();
+        private const int MAX_ORB_POOL_PER_KIND = 12;
         private const int MAX_SLASH_POOL = 32;
         private const int MAX_BOLT_POOL = 32;
+        private const int MAX_WEB_POOL = 24;
         private readonly Dictionary<int, GameObject> _slashViews = new Dictionary<int, GameObject>();
         private readonly Stack<GameObject> _slashPool = new Stack<GameObject>();
+        private readonly Stack<GameObject> _webShotPool = new Stack<GameObject>();
         private readonly List<FxBolt> _tempBolts = new List<FxBolt>();
         private readonly Stack<FxBolt> _boltPool = new Stack<FxBolt>();
+        private readonly HashSet<int> _aliveIdsScratch = new HashSet<int>();
+        private readonly List<int> _deadIdsScratch = new List<int>();
+
+        // Lazy per-chapter asset instantiation + idle pre-warming + quality tier shadow toggle
+        private readonly bool[] _roundAssetsReady = new bool[15];
+        private int _prewarmNextRound = 2;
+        private int _prewarmFrameCounter;
+        private string _qualityTier = "high";
 
         private class FxBolt
         {
@@ -152,6 +165,32 @@ namespace WarGod.Runtime
         public void SetTitleButtonVisible(bool visible)
         {
             if (_ui != null) _ui.SetTitleButtonVisible(!IsActive && visible);
+        }
+
+        public void SetQualityTier(string qid)
+        {
+            _qualityTier = string.IsNullOrEmpty(qid) ? "high" : qid;
+            if (_vfx != null) _vfx.SetQualityTier(_qualityTier);
+            ApplyShadowTierToHierarchy(_root);
+        }
+
+        private void ApplyShadowTierToHierarchy(GameObject target)
+        {
+            if (target == null) return;
+            UnityEngine.Rendering.ShadowCastingMode mode = _qualityTier == "low"
+                ? UnityEngine.Rendering.ShadowCastingMode.Off
+                : UnityEngine.Rendering.ShadowCastingMode.On;
+            SkinnedMeshRenderer[] smrs = target.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+            for (int i = 0; i < smrs.Length; i++)
+            {
+                if (smrs[i] != null) smrs[i].shadowCastingMode = mode;
+            }
+        }
+
+        private void ApplyShadowTierToRig(ShinjukuCharRig rig)
+        {
+            if (rig != null && rig.root != null && _qualityTier == "low")
+                ApplyShadowTierToHierarchy(rig.root);
         }
 
         public void Enter()
@@ -346,7 +385,11 @@ namespace WarGod.Runtime
         {
             ClearSceneObjects();
             _root = new GameObject("ShinjukuShowdownRoot");
+            for (int i = 0; i < _roundAssetsReady.Length; i++) _roundAssetsReady[i] = false;
+            _prewarmNextRound = 2;
+            _prewarmFrameCounter = 0;
 
+            // Core shared arenas & Round 1 rigs only on immediate Enter() for near-instant startup!
             _rooftopView = ShinjukuModels.BuildShinjukuRooftop();
             _rooftopView.root.transform.SetParent(_root.transform, false);
 
@@ -356,212 +399,13 @@ namespace WarGod.Runtime
 
             _sukunaRig = ShinjukuModels.CreateSukuna();
             _sukunaRig.root.transform.SetParent(_root.transform, false);
-
-            _heianRig = ShinjukuModels.CreateHeianSukuna();
-            _heianRig.root.transform.SetParent(_root.transform, false);
-            _heianRig.root.SetActive(false);
-
-            _waffleGridGo = ShinjukuModels.CreateWaffleSlashGrid();
-            _waffleGridGo.transform.SetParent(_root.transform, false);
-            _waffleGridGo.SetActive(false);
+            ApplyShadowTierToRig(_sukunaRig);
 
             if (_fpHands == null && _cam != null) _fpHands = ShinjukuModels.CreateSukunaFirstPersonHands(_cam.transform);
-
-            _gojoRig = ShinjukuModels.CreateGojo();
-            _gojoRig.root.transform.SetParent(_root.transform, false);
-            _gojoRig.root.SetActive(false);
-
-            _gojoCorpseGo = ShinjukuModels.CreateGojoBisectedCorpse();
-            _gojoCorpseGo.transform.SetParent(_root.transform, false);
-            _gojoCorpseGo.SetActive(false);
-
-            _kashimoRig = ShinjukuModels.CreateKashimo();
-            _kashimoRig.root.transform.SetParent(_root.transform, false);
-            _kashimoRig.root.SetActive(false);
-
-            _yujiRig = ShinjukuModels.CreateYuji();
-            _yujiRig.root.transform.SetParent(_root.transform, false);
-            _yujiRig.root.SetActive(false);
-
-            _higuRig = ShinjukuModels.CreateHiguruma();
-            _higuRig.root.transform.SetParent(_root.transform, false);
-            _higuRig.root.SetActive(false);
-
-            _yutaRig = ShinjukuModels.CreateYuta();
-            _yutaRig.root.transform.SetParent(_root.transform, false);
-            _yutaRig.root.SetActive(false);
-
-            _rikaRig = ShinjukuModels.CreateRika();
-            _rikaRig.root.transform.SetParent(_root.transform, false);
-            _rikaRig.root.SetActive(false);
-
-            _yutaDomainGo = ShinjukuModels.CreateYutaDomainScene();
-            _yutaDomainGo.transform.SetParent(_root.transform, false);
-            _yutaDomainGo.SetActive(false);
-
-            _hwbSphereGo = ShinjukuModels.CreateHwbSphere();
-            _hwbSphereGo.transform.SetParent(_root.transform, false);
-            _hwbSphereGo.SetActive(false);
-
-            _jacobPillarGo = ShinjukuModels.CreateJacobLadderPillar();
-            _jacobPillarGo.transform.SetParent(_root.transform, false);
-            _jacobPillarGo.SetActive(false);
-
-            _makiRig = ShinjukuModels.CreateMaki();
-            _makiRig.root.transform.SetParent(_root.transform, false);
-            _makiRig.root.SetActive(false);
-
-            _kusaRig = ShinjukuModels.CreateKusakabe();
-            _kusaRig.root.transform.SetParent(_root.transform, false);
-            _kusaRig.root.SetActive(false);
-
-            _simpleDomainGo = ShinjukuModels.CreateSimpleDomainRing();
-            _simpleDomainGo.transform.SetParent(_root.transform, false);
-            _simpleDomainGo.SetActive(false);
-
-            _xSlashGo = ShinjukuModels.CreateXSlashVfx();
-            _xSlashGo.transform.SetParent(_root.transform, false);
-            _xSlashGo.SetActive(false);
-
-            _miguelRig = ShinjukuModels.CreateMiguel();
-            _miguelRig.root.transform.SetParent(_root.transform, false);
-            _miguelRig.root.SetActive(false);
-
-            _larueRig = ShinjukuModels.CreateLarue();
-            _larueRig.root.transform.SetParent(_root.transform, false);
-            _larueRig.root.SetActive(false);
-
-            _chosoRig = ShinjukuModels.CreateChoso();
-            _chosoRig.root.transform.SetParent(_root.transform, false);
-            _chosoRig.root.SetActive(false);
-
-            _larueHandGo = ShinjukuModels.CreateLarueSpectralHand();
-            _larueHandGo.transform.SetParent(_root.transform, false);
-            _larueHandGo.SetActive(false);
-
-            _scissorLineGo = ShinjukuModels.CreateScissorLineVfx();
-            _scissorLineGo.transform.SetParent(_root.transform, false);
-            _scissorLineGo.SetActive(false);
-
-            _supernovaGo = ShinjukuModels.CreateSupernovaOrbs();
-            _supernovaGo.transform.SetParent(_root.transform, false);
-            _supernovaGo.SetActive(false);
-
-            _fugaPillarGo = ShinjukuModels.CreateFugaInfernoPillar();
-            _fugaPillarGo.transform.SetParent(_root.transform, false);
-            _fugaPillarGo.SetActive(false);
-
-            _bloodDomeGo = ShinjukuModels.CreateBloodShieldDome();
-            _bloodDomeGo.transform.SetParent(_root.transform, false);
-            _bloodDomeGo.SetActive(false);
-
-            _todoRig = ShinjukuModels.CreateTodo();
-            _todoRig.root.transform.SetParent(_root.transform, false);
-            _todoRig.root.SetActive(false);
-
-            _yujoRig = ShinjukuModels.CreateYujoSilhouette();
-            _yujoRig.root.transform.SetParent(_root.transform, false);
-            _yujoRig.root.SetActive(false);
-
-            _boogieRingGo = ShinjukuModels.CreateBoogieClapRing();
-            _boogieRingGo.transform.SetParent(_root.transform, false);
-            _boogieRingGo.SetActive(false);
-
-            _yujoDomainDomeGo = ShinjukuModels.CreateYujoDomainDome();
-            _yujoDomainDomeGo.transform.SetParent(_root.transform, false);
-            _yujoDomainDomeGo.SetActive(false);
-
-            _inumakiRecorderGo = ShinjukuModels.CreateInumakiRecorder();
-            _inumakiRecorderGo.transform.SetParent(_root.transform, false);
-            _inumakiRecorderGo.SetActive(false);
-
-            _yujoPurpleOrbGo = ShinjukuModels.CreateYujoUnstablePurple();
-            _yujoPurpleOrbGo.transform.SetParent(_root.transform, false);
-            _yujoPurpleOrbGo.SetActive(false);
-
-            _angelRig = ShinjukuModels.CreateAngel();
-            _angelRig.root.transform.SetParent(_root.transform, false);
-            _angelRig.root.SetActive(false);
-
-            _nobaraChamberGo = ShinjukuModels.CreateNobaraResonanceChamber(out _nobaraChamberRig, out _nobaraChamberSpot, out _nobaraChamberFlashGo);
-            _nobaraChamberGo.transform.SetParent(_root.transform, false);
-            _nobaraChamberGo.SetActive(false);
-
-            _blobkunaGo = ShinjukuModels.CreateBlobkuna();
-            _blobkunaGo.transform.SetParent(_root.transform, false);
-            _blobkunaGo.SetActive(false);
-
-            _yujiDomainEnvGo = ShinjukuModels.CreateYujiDomainEnv();
-            _yujiDomainEnvGo.transform.SetParent(_root.transform, false);
-            _yujiDomainEnvGo.SetActive(false);
-
-            _megumiPuddleGo = ShinjukuModels.CreateMegumiShadowPuddle();
-            _megumiPuddleGo.transform.SetParent(_root.transform, false);
-            _megumiPuddleGo.SetActive(false);
-
-            _resonanceNailsGo = ShinjukuModels.CreateResonanceNails();
-            _resonanceNailsGo.transform.SetParent(_root.transform, false);
-            _resonanceNailsGo.SetActive(false);
-
-            _jacobStonesGo = ShinjukuModels.CreateJacobSteppingStones();
-            _jacobStonesGo.transform.SetParent(_root.transform, false);
-            _jacobStonesGo.SetActive(false);
-
-            // Marvel Crossover Easter Egg (Round 13) rigs & environments
-            _fatSpideyRig = MarvelModels.CreateFatSpidey(out _fatSpideySausage);
-            _fatSpideyRig.root.transform.SetParent(_root.transform, false);
-            _clownSpideyRig = MarvelModels.CreateClownSpidey(out _clownSpideySausage);
-            _clownSpideyRig.root.transform.SetParent(_root.transform, false);
-            _mjSpideyRig = MarvelModels.CreateMjSpidey();
-            _mjSpideyRig.root.transform.SetParent(_root.transform, false);
-            _dogGuardRig = MarvelModels.CreateDogGuard();
-            _dogGuardRig.root.transform.SetParent(_root.transform, false);
-            _narratorRig = MarvelModels.CreateNarrator();
-            _narratorRig.root.transform.SetParent(_root.transform, false);
-            _antManRig = MarvelModels.CreateAntMan();
-            _antManRig.root.transform.SetParent(_root.transform, false);
-            for (int rc = 0; rc < _raccoonPool.Length; rc++)
-            {
-                _raccoonPool[rc] = MarvelModels.CreateRaccoon();
-                _raccoonPool[rc].transform.SetParent(_root.transform, false);
-            }
-            _phoneRoomGo = MarvelModels.CreatePhoneCutsceneRoom(out _phoneRoomSpidey, out _phonePropPivot, out _phoneRoomLight);
-            _phoneRoomGo.transform.SetParent(_root.transform, false);
-            _restaurant67Go = MarvelModels.CreateRestaurant67Env(_uiFontCache);
-            _restaurant67Go.transform.SetParent(_root.transform, false);
-            _poopFaceGo = MarvelModels.CreatePoopFaceSplatter();
-            _poopFaceGo.transform.SetParent(_root.transform, false);
-            _webWrapGo = MarvelModels.CreateWebWrapOverlay();
-            _webWrapGo.transform.SetParent(_root.transform, false);
-            _cryTearsGo = MarvelModels.CreateCryTearsEffect();
-            _cryTearsGo.transform.SetParent(_root.transform, false);
-
-            for (int r = 0; r < _cursedRocks.Length; r++)
-            {
-                _cursedRocks[r] = ShinjukuModels.CreateCursedRock(r);
-                _cursedRocks[r].transform.SetParent(_root.transform, false);
-                _cursedRocks[r].SetActive(false);
-            }
-
-            _courtroomGo = ShinjukuModels.CreateCourtroomScene();
-            _courtroomGo.transform.SetParent(_root.transform, false);
-            _courtroomGo.SetActive(false);
 
             _lockReticleGo = ShinjukuModels.CreateLockReticle();
             _lockReticleGo.transform.SetParent(_root.transform, false);
             _lockReticleGo.SetActive(false);
-
-            _waffleScarsGo = ShinjukuModels.CreateWaffleFloorScars();
-            _waffleScarsGo.transform.SetParent(_root.transform, false);
-            _waffleScarsGo.SetActive(false);
-
-            _mahoRig = ShinjukuModels.CreateMahoraga();
-            _mahoRig.root.transform.SetParent(_root.transform, false);
-            _mahoRig.root.SetActive(false);
-
-            _agitoRig = ShinjukuModels.CreateAgito();
-            _agitoRig.root.transform.SetParent(_root.transform, false);
-            _agitoRig.root.SetActive(false);
 
             _shrineGo = ShinjukuModels.CreateMalevolentShrine(out _shrineRuneMat);
             _shrineGo.transform.SetParent(_root.transform, false);
@@ -607,12 +451,567 @@ namespace WarGod.Runtime
             _healTetherLr.startWidth = 0.14f; _healTetherLr.endWidth = 0.08f;
             _healTetherLr.material = ProceduralMaterials.Unlit(0x38ffaa, 2.2f);
             _healTetherLr.enabled = false;
+
+            EnsureRoundAssets(1);
+        }
+
+        private void EnsureHeianRig()
+        {
+            if (_root == null || _heianRig != null) return;
+            _heianRig = ShinjukuModels.CreateHeianSukuna();
+            _heianRig.root.transform.SetParent(_root.transform, false);
+            _heianRig.root.SetActive(false);
+            ApplyShadowTierToRig(_heianRig);
+        }
+
+        private void EnsureYujiRig()
+        {
+            if (_root == null || _yujiRig != null) return;
+            _yujiRig = ShinjukuModels.CreateYuji();
+            _yujiRig.root.transform.SetParent(_root.transform, false);
+            _yujiRig.root.SetActive(false);
+            ApplyShadowTierToRig(_yujiRig);
+        }
+
+        private void EnsureWaffleScars()
+        {
+            if (_root == null || _waffleScarsGo != null) return;
+            _waffleScarsGo = ShinjukuModels.CreateWaffleFloorScars();
+            _waffleScarsGo.transform.SetParent(_root.transform, false);
+            _waffleScarsGo.SetActive(false);
+        }
+
+        private void EnsureBlobkuna()
+        {
+            if (_root == null || _blobkunaGo != null) return;
+            _blobkunaGo = ShinjukuModels.CreateBlobkuna();
+            _blobkunaGo.transform.SetParent(_root.transform, false);
+            _blobkunaGo.SetActive(false);
+        }
+
+        private void EnsureJacobPillar()
+        {
+            if (_root == null || _jacobPillarGo != null) return;
+            _jacobPillarGo = ShinjukuModels.CreateJacobLadderPillar();
+            _jacobPillarGo.transform.SetParent(_root.transform, false);
+            _jacobPillarGo.SetActive(false);
+        }
+
+        private void EnsureHwbSphere()
+        {
+            if (_root == null || _hwbSphereGo != null) return;
+            _hwbSphereGo = ShinjukuModels.CreateHwbSphere();
+            _hwbSphereGo.transform.SetParent(_root.transform, false);
+            _hwbSphereGo.SetActive(false);
+        }
+
+        private void EnsureScissorLine()
+        {
+            if (_root == null || _scissorLineGo != null) return;
+            _scissorLineGo = ShinjukuModels.CreateScissorLineVfx();
+            _scissorLineGo.transform.SetParent(_root.transform, false);
+            _scissorLineGo.SetActive(false);
+        }
+
+        private void EnsureTodoAndRocks()
+        {
+            if (_root == null) return;
+            if (_todoRig == null)
+            {
+                _todoRig = ShinjukuModels.CreateTodo();
+                _todoRig.root.transform.SetParent(_root.transform, false);
+                _todoRig.root.SetActive(false);
+                ApplyShadowTierToRig(_todoRig);
+            }
+            if (_boogieRingGo == null)
+            {
+                _boogieRingGo = ShinjukuModels.CreateBoogieClapRing();
+                _boogieRingGo.transform.SetParent(_root.transform, false);
+                _boogieRingGo.SetActive(false);
+            }
+            for (int r = 0; r < _cursedRocks.Length; r++)
+            {
+                if (_cursedRocks[r] == null)
+                {
+                    _cursedRocks[r] = ShinjukuModels.CreateCursedRock(r);
+                    _cursedRocks[r].transform.SetParent(_root.transform, false);
+                    _cursedRocks[r].SetActive(false);
+                }
+            }
+        }
+
+        public void EnsureRoundAssets(int round)
+        {
+            if (_root == null || round < 1 || round > 13 || _roundAssetsReady[round]) return;
+            switch (round)
+            {
+                case 1:
+                    if (_gojoRig == null)
+                    {
+                        _gojoRig = ShinjukuModels.CreateGojo();
+                        _gojoRig.root.transform.SetParent(_root.transform, false);
+                        _gojoRig.root.SetActive(false);
+                        ApplyShadowTierToRig(_gojoRig);
+                    }
+                    if (_gojoCorpseGo == null)
+                    {
+                        _gojoCorpseGo = ShinjukuModels.CreateGojoBisectedCorpse();
+                        _gojoCorpseGo.transform.SetParent(_root.transform, false);
+                        _gojoCorpseGo.SetActive(false);
+                    }
+                    if (_mahoRig == null)
+                    {
+                        _mahoRig = ShinjukuModels.CreateMahoraga();
+                        _mahoRig.root.transform.SetParent(_root.transform, false);
+                        _mahoRig.root.SetActive(false);
+                        ApplyShadowTierToRig(_mahoRig);
+                    }
+                    if (_agitoRig == null)
+                    {
+                        _agitoRig = ShinjukuModels.CreateAgito();
+                        _agitoRig.root.transform.SetParent(_root.transform, false);
+                        _agitoRig.root.SetActive(false);
+                        ApplyShadowTierToRig(_agitoRig);
+                    }
+                    break;
+                case 2:
+                    EnsureHeianRig();
+                    EnsureWaffleScars();
+                    if (_kashimoRig == null)
+                    {
+                        _kashimoRig = ShinjukuModels.CreateKashimo();
+                        _kashimoRig.root.transform.SetParent(_root.transform, false);
+                        _kashimoRig.root.SetActive(false);
+                        ApplyShadowTierToRig(_kashimoRig);
+                    }
+                    if (_waffleGridGo == null)
+                    {
+                        _waffleGridGo = ShinjukuModels.CreateWaffleSlashGrid();
+                        _waffleGridGo.transform.SetParent(_root.transform, false);
+                        _waffleGridGo.SetActive(false);
+                    }
+                    break;
+                case 3:
+                    EnsureHeianRig();
+                    EnsureYujiRig();
+                    EnsureWaffleScars();
+                    if (_higuRig == null)
+                    {
+                        _higuRig = ShinjukuModels.CreateHiguruma();
+                        _higuRig.root.transform.SetParent(_root.transform, false);
+                        _higuRig.root.SetActive(false);
+                        ApplyShadowTierToRig(_higuRig);
+                    }
+                    if (_courtroomGo == null)
+                    {
+                        _courtroomGo = ShinjukuModels.CreateCourtroomScene();
+                        _courtroomGo.transform.SetParent(_root.transform, false);
+                        _courtroomGo.SetActive(false);
+                    }
+                    break;
+                case 4:
+                    EnsureHeianRig();
+                    EnsureYujiRig();
+                    EnsureWaffleScars();
+                    EnsureHwbSphere();
+                    EnsureJacobPillar();
+                    if (_yutaRig == null)
+                    {
+                        _yutaRig = ShinjukuModels.CreateYuta();
+                        _yutaRig.root.transform.SetParent(_root.transform, false);
+                        _yutaRig.root.SetActive(false);
+                        ApplyShadowTierToRig(_yutaRig);
+                    }
+                    if (_rikaRig == null)
+                    {
+                        _rikaRig = ShinjukuModels.CreateRika();
+                        _rikaRig.root.transform.SetParent(_root.transform, false);
+                        _rikaRig.root.SetActive(false);
+                        ApplyShadowTierToRig(_rikaRig);
+                    }
+                    if (_yutaDomainGo == null)
+                    {
+                        _yutaDomainGo = ShinjukuModels.CreateYutaDomainScene();
+                        _yutaDomainGo.transform.SetParent(_root.transform, false);
+                        _yutaDomainGo.SetActive(false);
+                    }
+                    break;
+                case 5:
+                    EnsureHeianRig();
+                    EnsureWaffleScars();
+                    if (_makiRig == null)
+                    {
+                        _makiRig = ShinjukuModels.CreateMaki();
+                        _makiRig.root.transform.SetParent(_root.transform, false);
+                        _makiRig.root.SetActive(false);
+                        ApplyShadowTierToRig(_makiRig);
+                    }
+                    break;
+                case 6:
+                    EnsureHeianRig();
+                    EnsureWaffleScars();
+                    if (_kusaRig == null)
+                    {
+                        _kusaRig = ShinjukuModels.CreateKusakabe();
+                        _kusaRig.root.transform.SetParent(_root.transform, false);
+                        _kusaRig.root.SetActive(false);
+                        ApplyShadowTierToRig(_kusaRig);
+                    }
+                    if (_simpleDomainGo == null)
+                    {
+                        _simpleDomainGo = ShinjukuModels.CreateSimpleDomainRing();
+                        _simpleDomainGo.transform.SetParent(_root.transform, false);
+                        _simpleDomainGo.SetActive(false);
+                    }
+                    if (_xSlashGo == null)
+                    {
+                        _xSlashGo = ShinjukuModels.CreateXSlashVfx();
+                        _xSlashGo.transform.SetParent(_root.transform, false);
+                        _xSlashGo.SetActive(false);
+                    }
+                    break;
+                case 7:
+                    EnsureHeianRig();
+                    EnsureYujiRig();
+                    EnsureWaffleScars();
+                    if (_miguelRig == null)
+                    {
+                        _miguelRig = ShinjukuModels.CreateMiguel();
+                        _miguelRig.root.transform.SetParent(_root.transform, false);
+                        _miguelRig.root.SetActive(false);
+                        ApplyShadowTierToRig(_miguelRig);
+                    }
+                    if (_larueRig == null)
+                    {
+                        _larueRig = ShinjukuModels.CreateLarue();
+                        _larueRig.root.transform.SetParent(_root.transform, false);
+                        _larueRig.root.SetActive(false);
+                        ApplyShadowTierToRig(_larueRig);
+                    }
+                    if (_larueHandGo == null)
+                    {
+                        _larueHandGo = ShinjukuModels.CreateLarueSpectralHand();
+                        _larueHandGo.transform.SetParent(_root.transform, false);
+                        _larueHandGo.SetActive(false);
+                    }
+                    break;
+                case 8:
+                    EnsureHeianRig();
+                    EnsureYujiRig();
+                    EnsureWaffleScars();
+                    EnsureScissorLine();
+                    if (_chosoRig == null)
+                    {
+                        _chosoRig = ShinjukuModels.CreateChoso();
+                        _chosoRig.root.transform.SetParent(_root.transform, false);
+                        _chosoRig.root.SetActive(false);
+                        ApplyShadowTierToRig(_chosoRig);
+                    }
+                    if (_supernovaGo == null)
+                    {
+                        _supernovaGo = ShinjukuModels.CreateSupernovaOrbs();
+                        _supernovaGo.transform.SetParent(_root.transform, false);
+                        _supernovaGo.SetActive(false);
+                    }
+                    if (_fugaPillarGo == null)
+                    {
+                        _fugaPillarGo = ShinjukuModels.CreateFugaInfernoPillar();
+                        _fugaPillarGo.transform.SetParent(_root.transform, false);
+                        _fugaPillarGo.SetActive(false);
+                    }
+                    if (_bloodDomeGo == null)
+                    {
+                        _bloodDomeGo = ShinjukuModels.CreateBloodShieldDome();
+                        _bloodDomeGo.transform.SetParent(_root.transform, false);
+                        _bloodDomeGo.SetActive(false);
+                    }
+                    break;
+                case 9:
+                    EnsureHeianRig();
+                    EnsureYujiRig();
+                    EnsureWaffleScars();
+                    EnsureScissorLine();
+                    EnsureTodoAndRocks();
+                    if (_yujoRig == null)
+                    {
+                        _yujoRig = ShinjukuModels.CreateYujoSilhouette();
+                        _yujoRig.root.transform.SetParent(_root.transform, false);
+                        _yujoRig.root.SetActive(false);
+                        ApplyShadowTierToRig(_yujoRig);
+                    }
+                    break;
+                case 10:
+                    EnsureHeianRig();
+                    EnsureWaffleScars();
+                    EnsureHwbSphere();
+                    if (_yujoRig == null)
+                    {
+                        _yujoRig = ShinjukuModels.CreateYujoSilhouette();
+                        _yujoRig.root.transform.SetParent(_root.transform, false);
+                        _yujoRig.root.SetActive(false);
+                        ApplyShadowTierToRig(_yujoRig);
+                    }
+                    if (_yujoDomainDomeGo == null)
+                    {
+                        _yujoDomainDomeGo = ShinjukuModels.CreateYujoDomainDome();
+                        _yujoDomainDomeGo.transform.SetParent(_root.transform, false);
+                        _yujoDomainDomeGo.SetActive(false);
+                    }
+                    if (_inumakiRecorderGo == null)
+                    {
+                        _inumakiRecorderGo = ShinjukuModels.CreateInumakiRecorder();
+                        _inumakiRecorderGo.transform.SetParent(_root.transform, false);
+                        _inumakiRecorderGo.SetActive(false);
+                    }
+                    if (_yujoPurpleOrbGo == null)
+                    {
+                        _yujoPurpleOrbGo = ShinjukuModels.CreateYujoUnstablePurple();
+                        _yujoPurpleOrbGo.transform.SetParent(_root.transform, false);
+                        _yujoPurpleOrbGo.SetActive(false);
+                    }
+                    break;
+                case 11:
+                    EnsureHeianRig();
+                    EnsureYujiRig();
+                    EnsureWaffleScars();
+                    EnsureTodoAndRocks();
+                    EnsureJacobPillar();
+                    if (_angelRig == null)
+                    {
+                        _angelRig = ShinjukuModels.CreateAngel();
+                        _angelRig.root.transform.SetParent(_root.transform, false);
+                        _angelRig.root.SetActive(false);
+                        ApplyShadowTierToRig(_angelRig);
+                    }
+                    if (_jacobStonesGo == null)
+                    {
+                        _jacobStonesGo = ShinjukuModels.CreateJacobSteppingStones();
+                        _jacobStonesGo.transform.SetParent(_root.transform, false);
+                        _jacobStonesGo.SetActive(false);
+                    }
+                    break;
+                case 12:
+                    EnsureHeianRig();
+                    EnsureYujiRig();
+                    EnsureWaffleScars();
+                    EnsureHwbSphere();
+                    EnsureBlobkuna();
+                    if (_nobaraChamberGo == null)
+                    {
+                        _nobaraChamberGo = ShinjukuModels.CreateNobaraResonanceChamber(out _nobaraChamberRig, out _nobaraChamberSpot, out _nobaraChamberFlashGo);
+                        _nobaraChamberGo.transform.SetParent(_root.transform, false);
+                        _nobaraChamberGo.SetActive(false);
+                        ApplyShadowTierToRig(_nobaraChamberRig);
+                    }
+                    if (_yujiDomainEnvGo == null)
+                    {
+                        _yujiDomainEnvGo = ShinjukuModels.CreateYujiDomainEnv();
+                        _yujiDomainEnvGo.transform.SetParent(_root.transform, false);
+                        _yujiDomainEnvGo.SetActive(false);
+                    }
+                    if (_megumiPuddleGo == null)
+                    {
+                        _megumiPuddleGo = ShinjukuModels.CreateMegumiShadowPuddle();
+                        _megumiPuddleGo.transform.SetParent(_root.transform, false);
+                        _megumiPuddleGo.SetActive(false);
+                    }
+                    if (_resonanceNailsGo == null)
+                    {
+                        _resonanceNailsGo = ShinjukuModels.CreateResonanceNails();
+                        _resonanceNailsGo.transform.SetParent(_root.transform, false);
+                        _resonanceNailsGo.SetActive(false);
+                    }
+                    break;
+                case 13:
+                    EnsureHeianRig();
+                    EnsureWaffleScars();
+                    EnsureBlobkuna();
+                    if (_fatSpideyRig == null)
+                    {
+                        _fatSpideyRig = MarvelModels.CreateFatSpidey(out _fatSpideySausage);
+                        _fatSpideyRig.root.transform.SetParent(_root.transform, false);
+                        ApplyShadowTierToRig(_fatSpideyRig);
+                    }
+                    if (_clownSpideyRig == null)
+                    {
+                        _clownSpideyRig = MarvelModels.CreateClownSpidey(out _clownSpideySausage);
+                        _clownSpideyRig.root.transform.SetParent(_root.transform, false);
+                        ApplyShadowTierToRig(_clownSpideyRig);
+                    }
+                    if (_mjSpideyRig == null)
+                    {
+                        _mjSpideyRig = MarvelModels.CreateMjSpidey();
+                        _mjSpideyRig.root.transform.SetParent(_root.transform, false);
+                        ApplyShadowTierToRig(_mjSpideyRig);
+                    }
+                    if (_dogGuardRig == null)
+                    {
+                        _dogGuardRig = MarvelModels.CreateDogGuard();
+                        _dogGuardRig.root.transform.SetParent(_root.transform, false);
+                        ApplyShadowTierToRig(_dogGuardRig);
+                    }
+                    if (_narratorRig == null)
+                    {
+                        _narratorRig = MarvelModels.CreateNarrator();
+                        _narratorRig.root.transform.SetParent(_root.transform, false);
+                        ApplyShadowTierToRig(_narratorRig);
+                    }
+                    if (_antManRig == null)
+                    {
+                        _antManRig = MarvelModels.CreateAntMan();
+                        _antManRig.root.transform.SetParent(_root.transform, false);
+                        ApplyShadowTierToRig(_antManRig);
+                    }
+                    for (int rc = 0; rc < _raccoonPool.Length; rc++)
+                    {
+                        if (_raccoonPool[rc] == null)
+                        {
+                            _raccoonPool[rc] = MarvelModels.CreateRaccoon();
+                            _raccoonPool[rc].transform.SetParent(_root.transform, false);
+                        }
+                    }
+                    if (_phoneRoomGo == null)
+                    {
+                        _phoneRoomGo = MarvelModels.CreatePhoneCutsceneRoom(out _phoneRoomSpidey, out _phonePropPivot, out _phoneRoomLight);
+                        _phoneRoomGo.transform.SetParent(_root.transform, false);
+                        ApplyShadowTierToRig(_phoneRoomSpidey);
+                    }
+                    if (_restaurant67Go == null)
+                    {
+                        _restaurant67Go = MarvelModels.CreateRestaurant67Env(_uiFontCache);
+                        _restaurant67Go.transform.SetParent(_root.transform, false);
+                    }
+                    if (_poopFaceGo == null)
+                    {
+                        _poopFaceGo = MarvelModels.CreatePoopFaceSplatter();
+                        _poopFaceGo.transform.SetParent(_root.transform, false);
+                    }
+                    if (_webWrapGo == null)
+                    {
+                        _webWrapGo = MarvelModels.CreateWebWrapOverlay();
+                        _webWrapGo.transform.SetParent(_root.transform, false);
+                    }
+                    if (_cryTearsGo == null)
+                    {
+                        _cryTearsGo = MarvelModels.CreateCryTearsEffect();
+                        _cryTearsGo.transform.SetParent(_root.transform, false);
+                    }
+                    break;
+            }
+            _roundAssetsReady[round] = true;
+        }
+
+        public void EnsureAllCastAssets()
+        {
+            for (int r = 1; r <= 13; r++) EnsureRoundAssets(r);
+            _prewarmNextRound = 14;
+        }
+
+        public void EnsureAssetsForPhase(ShinjukuPhase phase)
+        {
+            switch (phase)
+            {
+                case ShinjukuPhase.IntroBlack:
+                case ShinjukuPhase.IntroOrbit:
+                case ShinjukuPhase.OpeningCharge:
+                case ShinjukuPhase.OpeningDodge:
+                case ShinjukuPhase.RuinTransition:
+                case ShinjukuPhase.GojoLanding:
+                case ShinjukuPhase.Battle:
+                case ShinjukuPhase.WorldSlash:
+                    EnsureRoundAssets(1);
+                    break;
+                case ShinjukuPhase.KashimoIntro:
+                case ShinjukuPhase.KashimoBattle:
+                case ShinjukuPhase.HeianTransform:
+                case ShinjukuPhase.KashimoWaffleFinisher:
+                    EnsureRoundAssets(2);
+                    break;
+                case ShinjukuPhase.YujiHigurumaIntro:
+                case ShinjukuPhase.YujiHigurumaBattle:
+                case ShinjukuPhase.DeadlySentencing:
+                case ShinjukuPhase.HigurumaPassSword:
+                    EnsureRoundAssets(3);
+                    break;
+                case ShinjukuPhase.YutaYujiIntro:
+                case ShinjukuPhase.YutaYujiBattle:
+                case ShinjukuPhase.YutaWorldSlashFinisher:
+                    EnsureRoundAssets(4);
+                    break;
+                case ShinjukuPhase.MakiAmbush:
+                case ShinjukuPhase.MakiBattle:
+                case ShinjukuPhase.MakiBlackFlashFinisher:
+                    EnsureRoundAssets(5);
+                    break;
+                case ShinjukuPhase.KusakabeIntro:
+                case ShinjukuPhase.KusakabeBattle:
+                case ShinjukuPhase.KusakabeXSlashFinisher:
+                    EnsureRoundAssets(6);
+                    break;
+                case ShinjukuPhase.MiguelLarueIntro:
+                case ShinjukuPhase.MiguelLarueBattle:
+                case ShinjukuPhase.YujiReturnBlackFlash:
+                    EnsureRoundAssets(7);
+                    break;
+                case ShinjukuPhase.AwakenedYujiBattle:
+                case ShinjukuPhase.FugaFurnaceClimax:
+                    EnsureRoundAssets(8);
+                    break;
+                case ShinjukuPhase.TodoYujiIntro:
+                case ShinjukuPhase.TodoYujiBattle:
+                case ShinjukuPhase.YujoTeaserOutro:
+                    EnsureRoundAssets(9);
+                    break;
+                case ShinjukuPhase.YujoBattle:
+                case ShinjukuPhase.YujoPurpleClimax:
+                case ShinjukuPhase.YujoCollapseOutro:
+                    EnsureRoundAssets(10);
+                    break;
+                case ShinjukuPhase.AngelIntro:
+                case ShinjukuPhase.AngelBattle:
+                case ShinjukuPhase.AngelClimbFinisher:
+                    EnsureRoundAssets(11);
+                    break;
+                case ShinjukuPhase.YujiDomainIntro:
+                case ShinjukuPhase.YujiDomainBattle:
+                case ShinjukuPhase.NobaraResonanceCutscene:
+                case ShinjukuPhase.FinaleLastStand:
+                case ShinjukuPhase.CanonEndingOutro:
+                case ShinjukuPhase.IfEndingOutro:
+                    EnsureRoundAssets(12);
+                    break;
+                case ShinjukuPhase.MarvelPhoneCutscene:
+                case ShinjukuPhase.MarvelBattle:
+                case ShinjukuPhase.MarvelFinisherOutro:
+                    EnsureRoundAssets(13);
+                    break;
+                default:
+                    EnsureRoundAssets(Mathf.Clamp(_activeRoundNum, 1, 13));
+                    break;
+            }
         }
 
         private void ClearDynamicObjects()
         {
-            foreach (var kv in _orbViews) if (kv.Value != null) Destroy(kv.Value);
+            foreach (var kv in _orbViews)
+            {
+                GameObject go = kv.Value;
+                if (go != null)
+                {
+                    if (_root != null && _orbViewKinds.TryGetValue(kv.Key, out string kind))
+                    {
+                        if (!_orbPools.TryGetValue(kind, out Stack<GameObject> pool))
+                        {
+                            pool = new Stack<GameObject>();
+                            _orbPools[kind] = pool;
+                        }
+                        if (pool.Count < MAX_ORB_POOL_PER_KIND) { go.SetActive(false); pool.Push(go); continue; }
+                    }
+                    Destroy(go);
+                }
+            }
             _orbViews.Clear();
+            _orbViewKinds.Clear();
             foreach (var kv in _slashViews)
             {
                 if (kv.Value != null)
@@ -632,7 +1031,14 @@ namespace WarGod.Runtime
                 }
             }
             _tempBolts.Clear();
-            foreach (var kv in _webShotViews) if (kv.Value != null) Destroy(kv.Value);
+            foreach (var kv in _webShotViews)
+            {
+                if (kv.Value != null)
+                {
+                    if (_root != null && _webShotPool.Count < MAX_WEB_POOL) { kv.Value.SetActive(false); _webShotPool.Push(kv.Value); }
+                    else Destroy(kv.Value);
+                }
+            }
             _webShotViews.Clear();
         }
 
@@ -704,8 +1110,16 @@ namespace WarGod.Runtime
             if (_uvSphereMat != null) { Destroy(_uvSphereMat); _uvSphereMat = null; }
             if (_uvBlackHoleMat != null) { Destroy(_uvBlackHoleMat); _uvBlackHoleMat = null; }
             if (_shrineRuneMat != null) { Destroy(_shrineRuneMat); _shrineRuneMat = null; }
+            _orbPools.Clear();
+            _orbViewKinds.Clear();
             _slashPool.Clear();
             _boltPool.Clear();
+            _webShotPool.Clear();
+            _aliveIdsScratch.Clear();
+            _deadIdsScratch.Clear();
+            for (int i = 0; i < _roundAssetsReady.Length; i++) _roundAssetsReady[i] = false;
+            _prewarmNextRound = 2;
+            _prewarmFrameCounter = 0;
             if (_root != null) { Destroy(_root); _root = null; }
         }
 
@@ -819,17 +1233,21 @@ namespace WarGod.Runtime
                 }
             }
 
-            // Animate bustling traffic on rooftop
+            // Background frame-sliced pre-warming of later chapters during non-combat cutscenes/intros
+            if (!_paused && !inActiveBattle && _prewarmNextRound <= 13 && _root != null)
+            {
+                _prewarmFrameCounter++;
+                if ((_prewarmFrameCounter & 3) == 0)
+                {
+                    while (_prewarmNextRound <= 13 && _roundAssetsReady[_prewarmNextRound]) _prewarmNextRound++;
+                    if (_prewarmNextRound <= 13) EnsureRoundAssets(_prewarmNextRound++);
+                }
+            }
+
+            // Animate bustling traffic on rooftop (GPU-instanced zero-GameObject streaks)
             if (_rooftopView != null && _rooftopView.root.activeSelf)
             {
-                for (int i = 0; i < _rooftopView.cars.Count; i++)
-                {
-                    ShinjukuTrafficCar car = _rooftopView.cars[i];
-                    car.pos += car.dir * car.speed * dt;
-                    if (car.pos > car.limit) car.pos = -car.limit;
-                    else if (car.pos < -car.limit) car.pos = car.limit;
-                    car.tf.localPosition = car.alongX ? new Vector3(car.pos, -47.2f, car.laneCoord) : new Vector3(car.laneCoord, -47.2f, car.pos);
-                }
+                _rooftopView.StepTraffic(dt);
             }
 
             // Capture discrete inputs once per frame via KeybindManager (Keyboard/Mouse + Xbox/XInput Gamepad)

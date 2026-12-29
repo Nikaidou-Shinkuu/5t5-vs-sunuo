@@ -19,6 +19,7 @@ namespace WarGod.Runtime
 
         private ParticleSystem _burstPS;
         private ParticleSystem _ambientPS;
+        private float _particleCountScale = 1f;
         private readonly List<FxItem> _fx = new List<FxItem>();
         private readonly Stack<FxItem> _arcPool = new Stack<FxItem>();
         private readonly Stack<FxItem> _ringPool = new Stack<FxItem>();
@@ -124,9 +125,55 @@ namespace WarGod.Runtime
             else m.startColor = new Color(1f, 0.68f, 0.38f, 0.55f);
         }
 
+        public void SetQualityTier(string qid)
+        {
+            int burstMax = 3200;
+            int ambMax = 450;
+            float ambRate = 75f;
+            if (qid == "low")
+            {
+                _particleCountScale = 0.45f;
+                burstMax = 1200;
+                ambMax = 160;
+                ambRate = 28f;
+            }
+            else if (qid == "med")
+            {
+                _particleCountScale = 0.75f;
+                burstMax = 2200;
+                ambMax = 300;
+                ambRate = 52f;
+            }
+            else if (qid == "ultra")
+            {
+                _particleCountScale = 1.25f;
+                burstMax = 4200;
+                ambMax = 600;
+                ambRate = 96f;
+            }
+            else
+            {
+                _particleCountScale = 1.0f;
+            }
+
+            if (_burstPS != null)
+            {
+                var bm = _burstPS.main;
+                bm.maxParticles = burstMax;
+            }
+            if (_ambientPS != null)
+            {
+                var am = _ambientPS.main;
+                am.maxParticles = ambMax;
+                var aem = _ambientPS.emission;
+                aem.rateOverTime = ambRate;
+            }
+        }
+
         public void EmitBurst(Vector3 pos, int hexColor, int count, float speed, float sizeScale = 1f)
         {
             if (_burstPS == null || count <= 0) return;
+            int emitCount = Mathf.Max(1, Mathf.RoundToInt(count * _particleCountScale));
             var ep = new ParticleSystem.EmitParams
             {
                 position = pos,
@@ -134,7 +181,7 @@ namespace WarGod.Runtime
                 startSize = UnityEngine.Random.Range(0.18f, 0.42f) * sizeScale,
                 startLifetime = UnityEngine.Random.Range(0.28f, 0.62f),
             };
-            for (int i = 0; i < count; i++)
+            for (int i = 0; i < emitCount; i++)
             {
                 ep.velocity = UnityEngine.Random.onUnitSphere * UnityEngine.Random.Range(speed * 0.4f, speed);
                 ep.velocity += Vector3.up * speed * 0.35f;

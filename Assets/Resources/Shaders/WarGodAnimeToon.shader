@@ -38,6 +38,7 @@ Shader "WarGod/AnimeToon"
             #pragma fragment frag
             #pragma multi_compile_fwdbase
             #pragma multi_compile_fog
+            #pragma multi_compile_instancing
             #include "UnityCG.cginc"
             #include "Lighting.cginc"
             #include "AutoLight.cginc"
@@ -67,6 +68,7 @@ Shader "WarGod/AnimeToon"
                 float4 tangent : TANGENT;
                 float2 uv : TEXCOORD0;
                 fixed4 color : COLOR;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
             struct v2f
@@ -86,6 +88,7 @@ Shader "WarGod/AnimeToon"
             v2f vert(appdata v)
             {
                 v2f o;
+                UNITY_SETUP_INSTANCE_ID(v);
                 o.pos = UnityObjectToClipPos(v.vertex);
                 o.uv = TRANSFORM_TEX(v.uv, _MainTex);
                 o.bumpUv = TRANSFORM_TEX(v.uv, _BumpMap);
@@ -180,6 +183,7 @@ Shader "WarGod/AnimeToon"
             #pragma fragment fragAdd
             #pragma multi_compile_fwdadd
             #pragma multi_compile_fog
+            #pragma multi_compile_instancing
             #include "UnityCG.cginc"
             #include "Lighting.cginc"
             #include "AutoLight.cginc"
@@ -196,6 +200,7 @@ Shader "WarGod/AnimeToon"
                 float3 normal : NORMAL;
                 float2 uv : TEXCOORD0;
                 fixed4 color : COLOR;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
             struct v2f
@@ -211,6 +216,7 @@ Shader "WarGod/AnimeToon"
             v2f vertAdd(appdata v)
             {
                 v2f o;
+                UNITY_SETUP_INSTANCE_ID(v);
                 o.pos = UnityObjectToClipPos(v.vertex);
                 o.uv = TRANSFORM_TEX(v.uv, _MainTex);
                 o.worldPos = mul(unity_ObjectToWorld, v.vertex).xyz;
@@ -253,15 +259,18 @@ Shader "WarGod/AnimeToon"
             #pragma vertex vertOutline
             #pragma fragment fragOutline
             #pragma multi_compile_fog
+            #pragma multi_compile_instancing
             #include "UnityCG.cginc"
 
             fixed4 _OutlineColor;
             float _OutlineWidth;
+            float _WarGodOutlineReduce;
 
             struct appdata
             {
                 float4 vertex : POSITION;
                 float3 normal : NORMAL;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
             struct v2f
@@ -274,20 +283,23 @@ Shader "WarGod/AnimeToon"
             {
                 v2f o;
                 UNITY_INITIALIZE_OUTPUT(v2f, o);
-                if (_OutlineWidth <= 0.001)
+                UNITY_SETUP_INSTANCE_ID(v);
+                float effOutlineWidth = _OutlineWidth * clamp(1.0 - _WarGodOutlineReduce, 0.0, 1.30);
+                if (effOutlineWidth <= 0.001)
                 {
                     o.pos = float4(0, 0, 0, 0);
                     return o;
                 }
 
                 float4 clipPos = UnityObjectToClipPos(v.vertex);
-                float3 viewNorm = normalize(mul((float3x3)UNITY_MATRIX_IT_MV, v.normal) + float3(0, 0, 1e-5));
+                float3 worldNorm = UnityObjectToWorldNormal(v.normal);
+                float3 viewNorm = normalize(mul((float3x3)UNITY_MATRIX_V, worldNorm) + float3(0, 0, 1e-5));
                 float2 xy = viewNorm.xy;
                 float xyLen = length(xy);
                 float2 ndcDir = xyLen > 1e-4 ? (xy / xyLen) : float2(0, 0);
 
                 // Exact screen-pixel thickness in clip space (1.6-2.4px close/mid, gently tapering far away)
-                float pxWidth = _OutlineWidth * lerp(1.28, 0.72, saturate((clipPos.w - 3.5) / 22.0));
+                float pxWidth = effOutlineWidth * lerp(1.28, 0.72, saturate((clipPos.w - 3.5) / 22.0));
                 float2 pxToClip = (2.0 / max(_ScreenParams.xy, float2(1.0, 1.0))) * clipPos.w;
                 clipPos.xy += ndcDir * (pxWidth * pxToClip * saturate(xyLen * 2.4));
                 o.pos = clipPos;
